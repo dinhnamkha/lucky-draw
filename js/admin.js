@@ -656,6 +656,162 @@
   }
 
   // ---------------------------------------------------------------
+  // Media from Google Drive — Logo / Background / Audio x3 all share the
+  // same "bấm nút -> Google Picker -> preview -> confirm" shape (see
+  // DriveImport.pickMediaFileFromDrive in js/drive-import.js — same
+  // OAuth + Picker mechanism as the Excel import buttons above, just a
+  // different mime-type filter). No URL/File ID ever touches the admin;
+  // the Picker is Google's own file-browsing UI. One generic binder
+  // parameterized per field instead of five near-duplicate handlers.
+  // Nothing is ever applied until the admin clicks "Áp dụng" on a
+  // successfully previewed file, so cancelling the Picker or picking a
+  // bad file always leaves whatever Logo/Background/Audio is currently
+  // configured untouched — never a blank or crashed state.
+  // ---------------------------------------------------------------
+  function bindDrivePickerMedia(opts) {
+    var pickBtn = $(opts.pickBtn), errorEl = $(opts.errorEl),
+      previewWrap = $(opts.previewWrap), applyBtn = $(opts.applyBtn), cancelBtn = $(opts.cancelBtn),
+      warningEl = opts.warningEl ? $(opts.warningEl) : null;
+    var pendingBlob = null;
+
+    function resetPreview() {
+      pendingBlob = null;
+      previewWrap.classList.add('hidden');
+      if (warningEl) warningEl.classList.add('hidden');
+    }
+
+    pickBtn.addEventListener('click', async function () {
+      errorEl.textContent = '';
+      var s = AppState.settings;
+      pickBtn.disabled = true;
+      try {
+        var result = await DriveImport.pickMediaFileFromDrive(s.googleClientId, s.googleApiKey, opts.pickerOpts);
+        if (!result) return; // admin cancelled the Picker — no error, no change
+        resetPreview();
+        // The Drive API's declared Content-Type is not always reliable
+        // (many uploads come back as generic application/octet-stream),
+        // so the real judge of "is this actually a usable file" is the
+        // <img>/<audio> element itself trying to load the bytes.
+        await opts.onPreview(result.blob, warningEl);
+        pendingBlob = result.blob;
+        previewWrap.classList.remove('hidden');
+      } catch (err) {
+        errorEl.textContent = err.message;
+      } finally {
+        pickBtn.disabled = false;
+      }
+    });
+
+    applyBtn.addEventListener('click', async function () {
+      if (!pendingBlob) return;
+      applyBtn.disabled = true;
+      try {
+        await opts.onApply(pendingBlob);
+        showToast(opts.appliedMessage);
+        resetPreview();
+      } catch (err) {
+        errorEl.textContent = 'Không thể áp dụng: ' + err.message;
+      } finally {
+        applyBtn.disabled = false;
+      }
+    });
+
+    cancelBtn.addEventListener('click', resetPreview);
+  }
+
+  var DRIVE_IMAGE_MIME_TYPES = 'image/png,image/jpeg,image/webp';
+  var DRIVE_AUDIO_MIME_TYPES = 'audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/mp4';
+
+  function bindLogoDriveImport() {
+    bindDrivePickerMedia({
+      pickBtn: 'adminLogoDriveBtn', errorEl: 'adminLogoDriveError',
+      previewWrap: 'adminLogoDrivePreviewWrap', applyBtn: 'adminLogoDriveApplyBtn', cancelBtn: 'adminLogoDriveCancelBtn',
+      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn Logo từ Google Drive', imagesView: true },
+      appliedMessage: 'Đã cập nhật logo từ Google Drive.',
+      onPreview: function (blob) {
+        return new Promise(function (resolve, reject) {
+          var img = $('adminLogoDrivePreviewImg');
+          var url = URL.createObjectURL(blob);
+          img.onload = function () { resolve(); };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải ảnh hợp lệ (cần PNG, JPG hoặc WEBP).')); };
+          img.src = url;
+        });
+      },
+      onApply: async function (blob) {
+        await AppState.saveLogo(blob);
+        fillSettingsForm();
+      }
+    });
+  }
+
+  function bindBackgroundDriveImport() {
+    bindDrivePickerMedia({
+      pickBtn: 'adminBgDriveBtn', errorEl: 'adminBgDriveError',
+      previewWrap: 'adminBgDrivePreviewWrap', applyBtn: 'adminBgDriveApplyBtn', cancelBtn: 'adminBgDriveCancelBtn',
+      warningEl: 'adminBgDriveWarning',
+      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn Background từ Google Drive', imagesView: true },
+      appliedMessage: 'Đã cập nhật background Live Draw từ Google Drive.',
+      onPreview: function (blob, warningEl) {
+        return new Promise(function (resolve, reject) {
+          var img = $('adminBgDrivePreviewImg');
+          var url = URL.createObjectURL(blob);
+          img.onload = function () {
+            var ratio = img.naturalWidth / img.naturalHeight;
+            var isWide = Math.abs(ratio - 16 / 9) < 0.08;
+            if (warningEl) warningEl.classList.toggle('hidden', isWide);
+            resolve();
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải ảnh hợp lệ (cần PNG, JPG hoặc WEBP).')); };
+          img.src = url;
+        });
+      },
+      onApply: async function (blob) {
+        var processed;
+        try {
+          // Same downscale-before-save step as the local upload path, so
+          // a large Drive photo doesn't bloat IndexedDB any more than a
+          // large local upload would.
+          processed = await BackgroundView.compressImage(blob, 2560, 0.85);
+        } catch (err) {
+          throw new Error('Không thể xử lý ảnh: ' + err.message);
+        }
+        await AppState.saveBackgroundImage(processed);
+        renderBackgroundAdmin();
+      }
+    });
+  }
+
+  function bindAudioDriveImports() {
+    ['background', 'countdown', 'victory'].forEach(function (kind) {
+      bindDrivePickerMedia({
+        pickBtn: 'adminAudioDriveBtn_' + kind,
+        errorEl: 'adminAudioDriveError_' + kind,
+        previewWrap: 'adminAudioDrivePreviewWrap_' + kind,
+        applyBtn: 'adminAudioDriveApplyBtn_' + kind,
+        cancelBtn: 'adminAudioDriveCancelBtn_' + kind,
+        pickerOpts: { mimeTypes: DRIVE_AUDIO_MIME_TYPES, title: 'Chọn âm thanh từ Google Drive' },
+        appliedMessage: 'Đã cập nhật âm thanh từ Google Drive.',
+        onPreview: function (blob) {
+          return new Promise(function (resolve, reject) {
+            // preload="none" + no .play() call here — the admin must
+            // press the native player's own play button, same autoplay-
+            // safe rule the rest of the app follows.
+            var player = $('adminAudioDrivePreviewPlayer_' + kind);
+            var url = URL.createObjectURL(blob);
+            player.onloadedmetadata = function () { resolve(); };
+            player.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải âm thanh hợp lệ hoặc định dạng không được trình duyệt hỗ trợ (cần MP3, WAV hoặc OGG).')); };
+            player.src = url;
+          });
+        },
+        onApply: async function (blob) {
+          await AppState.saveAudio(kind, blob);
+          updateAudioStatus();
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------
   document.addEventListener('DOMContentLoaded', async function () {
@@ -666,6 +822,9 @@
     bindPrizeExcelImport();
     bindAudioUploads();
     bindBackgroundAdmin();
+    bindLogoDriveImport();
+    bindBackgroundDriveImport();
+    bindAudioDriveImports();
     bindResultsExportReset();
 
     function refreshAdminPanel() {

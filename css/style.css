@@ -239,7 +239,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-soft);
   padding: 4px 0;
 }
-.drive-config-body {
+/* Author styles beat the browser's own UA stylesheet in the CSS cascade,
+   so an unconditional `display:flex` here would override the native
+   details:not([open]) rule that hides this block — the whole point of
+   using <details> instead of a JS-toggled panel. Gate on [open]. */
+.drive-config-body { display: none; }
+.drive-config[open] .drive-config-body {
   display: flex; flex-direction: column; gap: 10px;
   padding: 14px 16px; margin-top: 6px;
   background: var(--cream); border: 1px solid #eee2c2; border-radius: 10px;
@@ -312,6 +317,31 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
   background: var(--cream); padding: 14px; border-radius: 10px; border: 1px solid #eee2c2;
 }
+
+.admin-subhead {
+  font-size: 14px; color: var(--red-deep); font-weight: 700;
+  margin: 4px 0 2px;
+}
+.admin-divider { height: 1px; background: #eee2c2; margin: 20px 0; }
+
+/* Post-Picker preview, reused for Logo / Background / each Audio slot —
+   shown after the admin picks a file in Google's own Picker UI, before
+   it's actually applied. */
+.callout-warn {
+  color: #8a6412; background: #fdf3d8; border: 1px solid #f0dfa0;
+  border-radius: 8px; padding: 8px 10px; margin-top: 8px;
+}
+.drive-media-preview {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 8px; padding: 10px; background: #fff; border: 1px solid #eee2c2; border-radius: 10px;
+}
+.drive-media-preview-img {
+  height: 60px; max-width: 160px; object-fit: contain;
+  border-radius: 6px; background: var(--cream-dim); padding: 4px;
+}
+.drive-media-preview-img-wide { height: 90px; max-width: 220px; object-fit: cover; }
+.drive-media-preview audio { max-width: 260px; height: 36px; }
+.drive-media-preview-actions { display: flex; gap: 8px; }
 
 /* Live Draw Background admin controls */
 .bg-admin-grid { display: grid; grid-template-columns: 1fr 380px; gap: 26px; align-items: start; }
@@ -478,6 +508,16 @@ body.has-custom-bg .stage-light-sweep, body.has-custom-bg .live-lantern { displa
 .live-header-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
 .live-logo { height: 42px; object-fit: contain; }
 .live-header-text { flex: 0 1 auto; text-align: center; }
+/* Permanent system/product identity — smaller and quieter than
+   .live-company below it (which is admin-editable and blank by default),
+   so in the common case where companyName is left empty, this alone reads
+   as the header's brand line above the large event title. */
+.live-system-title {
+  font-family: var(--font-signage); font-size: 10px; font-weight: 700;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--gold-light); opacity: 0.85;
+}
+.live-system-title span { color: var(--gold); opacity: 0.7; margin: 0 2px; }
 .live-company { font-family: var(--font-signage); font-size: 12px; letter-spacing: 0.18em; opacity: 0.75; text-transform: uppercase; }
 
 .live-title-row {
