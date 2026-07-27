@@ -667,24 +667,32 @@
   }
 
   function renderWinnersPanel() {
-    var panel = document.getElementById('winnersPanel');
     // Yielded entries stay in AppState.winners for the audit trail (Admin
     // results + Excel export), but the on-stage list is meant to read as
     // "current happy winners" — showing someone who gave their prize away
     // here would just confuse the live audience.
     var active = AppState.winners.filter(function (w) { return w.status !== 'yielded'; });
+    var html;
     if (!active.length) {
-      panel.innerHTML = '<div class="empty-hint">Chưa có ai trúng thưởng.</div>';
-      return;
+      html = '<div class="empty-hint">Chưa có ai trúng thưởng.</div>';
+    } else {
+      var byPrizeOrder = active.slice().sort(function (a, b) { return new Date(b.drawTime) - new Date(a.drawTime); });
+      html = byPrizeOrder.map(function (w, idx) {
+        return '<div class="winner-card new-winner">' +
+          '<div class="winner-prize"><svg class="winner-prize-icon" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>' + escapeHtml(w.prizeNameVN) + '</div>' +
+          '<div class="winner-name"><span class="winner-rank">' + (idx + 1) + '</span>' + escapeHtml(w.employeeName) + '</div>' +
+          '<div class="winner-meta">' + escapeHtml(w.employeeId) + ' · ' + escapeHtml(w.department) + '</div>' +
+          '</div>';
+      }).join('');
     }
-    var byPrizeOrder = active.slice().sort(function (a, b) { return new Date(b.drawTime) - new Date(a.drawTime); });
-    panel.innerHTML = byPrizeOrder.map(function (w, idx) {
-      return '<div class="winner-card new-winner">' +
-        '<div class="winner-prize"><svg class="winner-prize-icon" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>' + escapeHtml(w.prizeNameVN) + '</div>' +
-        '<div class="winner-name"><span class="winner-rank">' + (idx + 1) + '</span>' + escapeHtml(w.employeeName) + '</div>' +
-        '<div class="winner-meta">' + escapeHtml(w.employeeId) + ' · ' + escapeHtml(w.department) + '</div>' +
-        '</div>';
-    }).join('');
+    // #winnersPanel is the always-visible desktop/tablet column;
+    // #winnersPanelModal is the same content inside the phone-only "XEM
+    // KẾT QUẢ" modal (index.html) — kept in lockstep here so callers never
+    // need to know a second target exists.
+    var panel = document.getElementById('winnersPanel');
+    if (panel) panel.innerHTML = html;
+    var modalPanel = document.getElementById('winnersPanelModal');
+    if (modalPanel) modalPanel.innerHTML = html;
   }
 
   // -----------------------------------------------------------------
@@ -1052,10 +1060,19 @@
   // Fullscreen + keyboard shortcuts
   // -----------------------------------------------------------------
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(function () {});
+    // Safari macOS < 16.4 only ever shipped the prefixed
+    // webkitRequestFullscreen/webkitExitFullscreen pair (no Promise
+    // return value) — the button is already hidden entirely on platforms
+    // with neither API (see the boot-time capability check), so this only
+    // needs to pick whichever of the two forms actually exists here.
+    var el = document.documentElement;
+    var isFullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!isFullscreen) {
+      if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
     } else {
-      document.exitFullscreen();
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
     }
   }
   global.toggleFullscreen = toggleFullscreen;
@@ -1092,11 +1109,33 @@
   global.openEmployeeModal = openEmployeeModal;
   global.closeEmployeeModal = closeEmployeeModal;
 
+  // Phone-only counterpart to the employee modal above — same on-demand
+  // pattern, for the results list (#viewResultsBtn only becomes visible at
+  // the phone breakpoint; renderWinnersPanel() already keeps this modal's
+  // content in sync on every winner change, so opening it here just needs
+  // one fresh render in case it was stale from before the panel existed).
+  function openResultsModal() {
+    var modal = document.getElementById('resultsListModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    renderWinnersPanel();
+  }
+  function closeResultsModal() {
+    var modal = document.getElementById('resultsListModal');
+    if (modal) modal.classList.add('hidden');
+  }
+  global.openResultsModal = openResultsModal;
+  global.closeResultsModal = closeResultsModal;
+
   document.addEventListener('keydown', function (e) {
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     var modal = document.getElementById('employeeListModal');
     var modalOpen = modal && !modal.classList.contains('hidden');
+    var resultsModal = document.getElementById('resultsListModal');
+    var resultsModalOpen = resultsModal && !resultsModal.classList.contains('hidden');
+    if (e.code === 'Escape' && resultsModalOpen) { closeResultsModal(); return; }
+    if (resultsModalOpen) return;
     if (e.code === 'Escape' && modalOpen) { closeEmployeeModal(); return; }
     // While the employee list modal is open, shortcuts below (draw/mute/
     // fullscreen) stay disabled — same reasoning as the existing "typing"
@@ -1127,7 +1166,13 @@
     LuckyWheel.init(document.getElementById('wheelContainer'));
 
     document.getElementById('unlockAudioOverlay').addEventListener('click', function () {
-      AudioSystem.ensureContext();
+      // Audio is a nice-to-have, never a gate — if AudioContext throws for
+      // any reason (unavailable, restricted permissions policy, a future
+      // WebKit quirk), the overlay must still dismiss. Before this guard,
+      // an exception here left `classList.add('hidden')` unreached, and
+      // since this listener is {once:true}, the overlay would stay stuck
+      // over the entire Live Draw screen with no way to retry or dismiss it.
+      try { AudioSystem.ensureContext(); } catch (e) { /* fall through to still unlocking the screen */ }
       document.getElementById('unlockAudioOverlay').classList.add('hidden');
     }, { once: true });
 
@@ -1139,7 +1184,20 @@
     document.getElementById('viewEmployeeListBtn').addEventListener('click', openEmployeeModal);
     document.getElementById('closeEmployeeModalBtn').addEventListener('click', closeEmployeeModal);
     document.getElementById('employeeModalBackdrop').addEventListener('click', closeEmployeeModal);
-    document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+    document.getElementById('viewResultsBtn').addEventListener('click', openResultsModal);
+    document.getElementById('closeResultsModalBtn').addEventListener('click', closeResultsModal);
+    document.getElementById('resultsModalBackdrop').addEventListener('click', closeResultsModal);
+    // iPhone Safari has no Fullscreen API for arbitrary elements at all
+    // (document.fullscreenEnabled is false there — iPadOS 13+ does support
+    // it). Leaving the button visible would mean a tap with zero visible
+    // response, which reads as broken rather than "not supported" — hiding
+    // it outright is the honest, spec-required behavior for that platform.
+    var fullscreenBtnEl = document.getElementById('fullscreenBtn');
+    if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+      fullscreenBtnEl.addEventListener('click', toggleFullscreen);
+    } else {
+      fullscreenBtnEl.classList.add('hidden');
+    }
     document.getElementById('muteToggle').addEventListener('click', function () {
       var muted = AudioSystem.toggleMuted();
       this.classList.toggle('is-muted', muted);
