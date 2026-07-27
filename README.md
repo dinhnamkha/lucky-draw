@@ -1,0 +1,131 @@
+# TẾT 2027 LUCKY DRAW
+
+Ứng dụng bốc thăm trúng thưởng offline cho sự kiện Tết công ty. Chạy 100% ngoại tuyến — không cần internet, không cần cài đặt gì.
+
+## Cách chạy ứng dụng
+
+1. Giải nén (nếu có) thư mục `tet-2027-lucky-draw`.
+2. Mở thư mục, double-click file **`index.html`**.
+3. Ứng dụng sẽ mở bằng trình duyệt mặc định (khuyến khích **Google Chrome** hoặc **Microsoft Edge**).
+
+Không cần internet, không cần cài Node.js/npm, không cần server. Toàn bộ dữ liệu (danh sách nhân viên, giải thưởng, kết quả, logo, âm thanh) được lưu ngay trong trình duyệt (IndexedDB) trên máy tính đang chạy — tắt máy hoặc đóng Chrome rồi mở lại vẫn còn nguyên dữ liệu, miễn là dùng đúng máy và đúng trình duyệt đó.
+
+⚠️ Lưu ý: hãy luôn mở ứng dụng bằng cùng một trình duyệt trên cùng một máy trong suốt sự kiện, vì dữ liệu lưu theo trình duyệt/máy đó.
+
+## Deploy lên GitHub Pages (tùy chọn)
+
+Ứng dụng tương thích 100% với GitHub Pages — không cần Node.js, không cần build, không cần cấu hình gì thêm:
+
+1. Đẩy toàn bộ nội dung thư mục `tet-2027-lucky-draw/` lên **gốc (root)** của một repository GitHub (file `index.html` phải nằm ngay ở root, không nằm trong thư mục con).
+2. Vào **Settings → Pages** của repo, chọn nguồn (Source) là nhánh chứa code (thường là `main`) và thư mục `/ (root)`.
+3. Chờ vài phút, GitHub sẽ cấp một địa chỉ dạng `https://<username>.github.io/<repo-name>/`.
+
+File `.nojekyll` ở gốc project đã được thêm sẵn để GitHub Pages phục vụ đúng các file tĩnh (bỏ qua bước xử lý Jekyll mặc định) — không cần xoá hay chỉnh sửa file này.
+
+Toàn bộ đường dẫn CSS/JS trong `index.html` đều là đường dẫn tương đối (`css/...`, `js/...`, `vendor/...`), không có CDN, không gọi API ngoài, nên chạy được cả khi host ở domain gốc lẫn ở dạng project page có tiền tố đường dẫn (`/repo-name/...`).
+
+⚠️ Lưu ý khi host online: dữ liệu (nhân viên, giải thưởng, kết quả, logo, âm thanh) vẫn được lưu trong **IndexedDB của trình duyệt**, theo từng trình duyệt/máy riêng biệt — không đồng bộ qua lại giữa các máy. Vì vậy hãy luôn chuẩn bị dữ liệu và chạy Live Draw trên **cùng một máy, cùng một trình duyệt** trong suốt sự kiện, dù là mở qua URL online hay mở file `index.html` offline.
+
+---
+
+## Hướng dẫn sử dụng nhanh (dành cho người không biết lập trình)
+
+### 1. Import danh sách nhân viên
+- Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
+- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **IMPORT EXCEL**, chọn file.
+- Nếu đã có danh sách cũ, hệ thống sẽ hỏi bạn muốn **thay thế** hay **thêm vào** danh sách hiện tại.
+- Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
+
+### 2. Tạo giải thưởng
+- Mục **"3. Quản lý giải thưởng"**: nhập Tên giải, **Chi tiết giải** (mô tả món quà, ví dụ "Tivi Sony 55 inch 4K"), tiếng Nhật tùy chọn, và **Số lượng người trúng**, bấm **+ THÊM GIẢI**.
+- Có thể **Sửa**, **Xóa**, hoặc đổi thứ tự bằng cách **kéo thả** hàng giải (giữ vào biểu tượng ⠿) hoặc dùng nút **↑ ↓**.
+- Giải thưởng sẽ hiện theo đúng thứ tự này trong Live Draw Mode, gồm cả tên giải và chi tiết giải.
+
+### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
+- Vẫn ở mục **"3. Quản lý giải thưởng"**: bấm **⬇ TẢI FILE EXCEL MẪU** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
+- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **IMPORT GIẢI THƯỞNG TỪ EXCEL** và chọn file.
+- Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **thay thế** hay **thêm vào**.
+- Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
+
+### 4. Upload Logo công ty
+- Mục **"1. Thông tin sự kiện"**: bấm **Upload Company Logo** (PNG/JPG/SVG, tối đa 5MB).
+- Đồng thời có thể nhập Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật, rồi bấm **Lưu thông tin sự kiện**.
+
+### 5. Upload Background cho Live Draw (tùy chọn)
+- Mục **"5. Background Live Draw"**: bấm **Upload Background** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu).
+- Chọn **chế độ hiển thị**: Cover (phủ toàn màn hình, mặc định) / Contain (hiện toàn bộ ảnh) / Center (giữ nguyên tỉ lệ, căn giữa).
+- Chọn **vị trí** bằng nút Top/Center/Bottom hoặc kéo slider X/Y tùy chỉnh — hữu ích khi ảnh nền có chi tiết quan trọng (logo, hoa mai...) cần tránh bị vòng quay che mất.
+- Chỉnh 4 lớp phủ (**Dark / Red / Gold Overlay**, **Vignette**) để đảm bảo chữ và vòng quay vẫn nổi bật dù ảnh nền sáng hay nhiều chi tiết.
+- Khung xem trước tỷ lệ 16:9 bên phải hiển thị đúng những gì sẽ chiếu trên Live Draw thật.
+- Bấm **Reset mặc định** để xóa background tùy chỉnh và quay về nền Tết mặc định của hệ thống.
+
+### 6. Upload âm thanh (tùy chọn)
+- Mục **"4. Âm thanh"**: upload Nhạc nền, Âm đếm ngược, Âm chiến thắng (.mp3/.wav/.ogg).
+- Nếu không upload, hệ thống tự dùng âm thanh mặc định (tạo trực tiếp bằng trình duyệt) — chương trình vẫn có tiếng đếm ngược và tiếng chiến thắng bình thường.
+
+### 7. Bắt đầu Live Draw
+- Bấm nút vàng **▶ START LIVE DRAW** ở góc trên bên phải Admin Panel.
+- Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
+
+### 8. Quay thưởng
+- Chọn giải cần quay ở dropdown nhỏ gọn góc trên trái màn hình.
+- (Tùy chọn) Bấm **🔀 Trộn vị trí** để xáo trộn ngẫu nhiên vị trí các mã nhân viên trên vòng quay trước khi bắt đầu — chỉ đổi cách hiển thị, không ảnh hưởng xác suất trúng thưởng. Nút này tự khóa trong lúc đang quay.
+- Bấm nút lớn **🎁 QUAY THƯỞNG** (hoặc phím **SPACE**/**ENTER**).
+- Mỗi lần bấm chỉ chọn **1 người thắng**. Nếu giải có 3 người, MC bấm 3 lần.
+- Người đã trúng sẽ **không** bao giờ được chọn lại ở các vòng sau.
+- Có thể kéo slider **◐** ở góc trên phải để chỉnh độ trong suốt của vòng quay (50–100%) nếu muốn nhìn rõ ảnh nền phía sau hơn — chỉ làm mờ phần ô/viền vòng quay, không ảnh hưởng chữ, kim chỉ hay hiệu ứng.
+
+### 9. Xuất kết quả ra Excel
+- Quay lại Admin Panel (bấm biểu tượng ⚙ nhỏ ở góc phải màn hình Live Draw).
+- Mục **"6. Kết quả quay thưởng"**, bấm **⬇ EXPORT TO EXCEL** để tải file `Lucky_Draw_Result_2027.xlsx`.
+
+### 10. Reset dữ liệu
+- **RESET ALL RESULTS**: chỉ xóa kết quả trúng thưởng, giữ nguyên danh sách nhân viên và giải thưởng — dùng khi muốn quay lại từ đầu với cùng danh sách.
+- **XÓA TOÀN BỘ DỮ LIỆU**: xóa hết mọi thứ (nhân viên, giải, kết quả, logo, âm thanh, background, cài đặt) — dùng khi chuẩn bị cho một sự kiện hoàn toàn mới.
+- Cả hai đều yêu cầu xác nhận trước khi xóa.
+
+### 11. Chạy toàn màn hình
+- Bấm biểu tượng **⛶** ở góc trên Live Draw Mode, hoặc phím tắt **F**.
+
+### Các phím tắt khác
+| Phím | Chức năng |
+|---|---|
+| `SPACE` / `ENTER` | Bắt đầu quay (trong Live Draw Mode) |
+| `F` | Bật/tắt toàn màn hình |
+| `M` | Bật/tắt âm thanh |
+
+---
+
+## Cấu trúc thư mục
+
+```
+tet-2027-lucky-draw/
+├── index.html              # Mở file này để chạy ứng dụng
+├── css/
+│   ├── style.css           # Giao diện chính (màu sắc, layout Admin + Live Draw)
+│   ├── animations.css      # Hiệu ứng chuyển động, glow, countdown, reveal...
+│   └── responsive.css      # Tối ưu cho Full HD, 4K, laptop, tablet
+├── js/
+│   ├── app.js               # Trạng thái ứng dụng, luồng quay thưởng, Live Draw Mode
+│   ├── admin.js              # Toàn bộ chức năng Admin Panel
+│   ├── wheel.js                # Lucky Wheel (SVG, animation, opacity, shuffle)
+│   ├── background.js            # Custom background Live Draw (ảnh nền + overlay)
+│   ├── excel.js                   # Import nhân viên + giải thưởng từ Excel
+│   ├── export.js                   # Xuất kết quả + mẫu Excel
+│   ├── lottery.js                   # Logic random công bằng, không trùng người thắng
+│   ├── audio.js                      # Âm thanh (mặc định + upload)
+│   ├── effects.js                     # Hiệu ứng confetti, pháo hoa, ánh sáng
+│   └── storage.js                      # Lưu trữ dữ liệu offline (IndexedDB)
+├── vendor/
+│   └── xlsx-lite.js         # Thư viện đọc/ghi Excel viết riêng, không phụ thuộc CDN
+└── assets/                  # (trống — logo/âm thanh/background do Admin tự upload)
+```
+
+## Ghi chú kỹ thuật
+
+- **Không dùng CDN, không dùng thư viện ngoài**: bộ đọc/ghi Excel (`vendor/xlsx-lite.js`) được viết từ đầu — tự cài đặt ZIP reader/writer và bộ giải nén DEFLATE — để không phải tải bất kỳ thư viện nào từ internet.
+- **Random công bằng**: người thắng được chọn bằng `crypto.getRandomValues` (bộ sinh số ngẫu nhiên bảo mật của trình duyệt), không dùng chỉ số cố định hay thiên vị theo thứ tự file Excel. Trộn vị trí (Shuffle) chỉ đổi thứ tự hiển thị, không đổi xác suất.
+- **Không thể chọn thủ công** người thắng trong Live Draw Mode — chỉ có nút quay ngẫu nhiên.
+- **Animation vòng quay**: một vòng quay liên tục (không chia nhiều đoạn) dùng easing vật lý tự thiết kế (tăng tốc → tốc độ cao → giảm tốc → dừng), điều khiển bằng CSS `transform` + `requestAnimationFrame`, tối ưu GPU (`will-change`, `backface-visibility`). Góc dừng được tính toán chính xác trước khi quay để đảm bảo luôn dừng đúng người thắng.
+- Ảnh background upload được tự động nén/resize (tối đa 2560px cạnh dài) trước khi lưu vào IndexedDB để tránh chậm máy.
+- Nếu file âm thanh upload quá lớn, trình duyệt có thể từ chối lưu — nên ưu tiên file dưới 15MB.

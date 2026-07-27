@@ -1,0 +1,158 @@
+/* ==========================================================================
+   TẾT 2027 LUCKY DRAW — keyframe animations
+   ========================================================================== */
+
+@keyframes gentle-glow {
+  0%, 100% { text-shadow: 0 0 18px rgba(244,209,96,0.5); }
+  50% { text-shadow: 0 0 32px rgba(244,209,96,0.85); }
+}
+.live-title { animation: gentle-glow 3.2s ease-in-out infinite; }
+
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.live-lantern-left { animation: lantern-sway 4.6s ease-in-out infinite; }
+.live-lantern-right { animation: lantern-sway 4.6s ease-in-out infinite; animation-delay: 1.3s; }
+
+@keyframes light-sweep {
+  0%, 100% { transform: translateX(-28%); }
+  50% { transform: translateX(28%); }
+}
+.stage-light-sweep { animation: light-sweep 9s ease-in-out infinite; }
+
+@keyframes button-breathe {
+  0%, 100% { box-shadow: 0 8px 22px rgba(0,0,0,0.5), inset 0 0 18px rgba(0,0,0,0.45), 0 0 0 6px rgba(244,209,96,0.12); }
+  50% { box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 0 18px rgba(0,0,0,0.45), 0 0 0 11px rgba(244,209,96,0.3); }
+}
+.draw-button:not(:disabled) { animation: button-breathe 2.4s ease-in-out infinite; }
+
+@keyframes stage-ready-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+.stage-ready { animation: stage-ready-in 0.35s ease-out; }
+
+@keyframes countdown-pop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-4deg); }
+  55% { opacity: 1; transform: scale(1.15) rotate(1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+.stage-countdown { animation: countdown-pop 0.55s cubic-bezier(.2,1.4,.4,1); }
+
+@keyframes reveal-sweep {
+  0% { opacity: 0; transform: translateY(24px) scale(0.92); filter: blur(6px); }
+  60% { filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+/* Sparkling frame around the popup — a slow pulse of its own border/glow,
+   separate from (and layered under) the one-shot entrance above so it
+   keeps a gentle "still celebrating" shimmer for as long as the card
+   stays on screen. */
+@keyframes reveal-border-shimmer {
+  0%, 100% { box-shadow: 0 0 24px rgba(212,175,55,0.25), inset 0 0 20px rgba(212,175,55,0.06); border-color: rgba(212,175,55,0.5); }
+  50% { box-shadow: 0 0 46px rgba(244,209,96,0.55), inset 0 0 28px rgba(212,175,55,0.14); border-color: rgba(244,209,96,0.85); }
+}
+.stage-reveal { animation: reveal-sweep 0.7s cubic-bezier(.2,1,.3,1), reveal-border-shimmer 2.2s ease-in-out 0.7s infinite; }
+
+@keyframes name-shimmer {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(212,175,55,0.4)); }
+  50% { filter: drop-shadow(0 0 34px rgba(212,175,55,0.75)); }
+}
+.reveal-name { animation: name-shimmer 1.6s ease-in-out infinite; }
+
+@keyframes winner-card-in {
+  from { opacity: 0; transform: translateX(24px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+.winner-card.new-winner { animation: winner-card-in 0.45s ease-out; }
+
+@keyframes celebrate-flash {
+  0%, 100% { background-color: transparent; }
+  15% { background-color: rgba(244,209,96,0.10); }
+}
+body.is-celebrating .live-view { animation: celebrate-flash 0.9s ease-out; }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 20px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes spotlight-pulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+.wheel-stage-glow { animation: spotlight-pulse 5s ease-in-out infinite; }
+body.is-drawing .wheel-stage-glow { animation-duration: 1.6s; }
+/* Cheap "energy" cue for the high-speed stretch of the spin — just a
+   faster/brighter version of the glow that's already there, no new
+   element and no per-frame cost. */
+body.is-fast-spin .wheel-stage-glow { animation-duration: 0.7s; filter: brightness(1.35); }
+
+/* Fairground marquee chase: each bulb (36 of them — see BULB_COUNT in
+   wheel.js) gets its own comet-like pulse (bright peak, soft trailing
+   decay), offset by the SAME per-bulb animation-delay wheel.js already
+   sets inline (i * CHASE_CYCLE_S / BULB_COUNT). That product always equals
+   CHASE_CYCLE_S — 2.52s here, matching the duration below — so the delays
+   land evenly all the way around the ring with no gap or overlap at the
+   wrap-around seam, whatever BULB_COUNT is. That's what turns "N things
+   blinking on a timer" into a single light that visibly travels around
+   the rim once per cycle, the way a real marquee/chaser string does. If
+   BULB_COUNT ever changes again, keep it in sync with CHASE_CYCLE_S in
+   wheel.js and the 2.52s durations below. A
+   second, slower, independent animation (bulb-ambient-shimmer) adds a
+   gentle brightness drift on top so the ring never looks fully "off"
+   between passes of the chase. Only opacity/filter are animated (no
+   layout-affecting properties), so these run on the compositor and don't
+   compete with the wheel's own rotation for main-thread time — confirmed
+   this doesn't touch spin FPS since the rotor's rAF loop (wheel.js) never
+   reads bulb state and the bulbs live in a sibling SVG group. Colors stay
+   within the app's existing red/gold palette (no blue) since that's what
+   the actual reference image shows — alternating gold/red chase pulses
+   between neighboring bulbs is what reads as "multi-colored lights" here,
+   not an off-palette hue. */
+@keyframes bulb-ambient-shimmer {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 0.92; }
+}
+@keyframes bulb-chase-pulse-gold {
+  0% { filter: brightness(0.8) drop-shadow(0 0 0 rgba(244,209,96,0)); }
+  6% { filter: brightness(2) drop-shadow(0 0 9px rgba(244,209,96,0.9)); }
+  16% { filter: brightness(0.85) drop-shadow(0 0 0 rgba(244,209,96,0)); }
+  100% { filter: brightness(0.8) drop-shadow(0 0 0 rgba(244,209,96,0)); }
+}
+@keyframes bulb-chase-pulse-red {
+  0% { filter: brightness(0.8) drop-shadow(0 0 0 rgba(255,138,138,0)); }
+  6% { filter: brightness(2) drop-shadow(0 0 9px rgba(255,138,138,0.85)); }
+  16% { filter: brightness(0.85) drop-shadow(0 0 0 rgba(255,138,138,0)); }
+  100% { filter: brightness(0.8) drop-shadow(0 0 0 rgba(255,138,138,0)); }
+}
+.wheel-bulb {
+  animation: bulb-ambient-shimmer 4s ease-in-out infinite, bulb-chase-pulse-gold 2.52s linear infinite;
+}
+.wheel-bulb:nth-of-type(3n+1) {
+  animation: bulb-ambient-shimmer 4s ease-in-out infinite, bulb-chase-pulse-red 2.52s linear infinite;
+}
+
+/* Pointer wobble, pointer flash, and the wheel's lock-in glow are all
+   driven via the Web Animations API directly in app.js (pingPointer,
+   flashPointer, lockGlowWheel) instead of CSS classes — that avoids the
+   forced synchronous reflow a classList-remove/re-add restart trick would
+   need, which matters since the pointer wobble can fire many times a
+   second during the spin. */
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.admin-card { animation: fade-in-up 0.35s ease-out; }
+
+@keyframes dropdown-open {
+  from { opacity: 0; transform: translateY(-6px) scaleY(0.96); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+.prize-dropdown-list:not(.hidden) { animation: dropdown-open 0.15s ease-out; transform-origin: top center; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

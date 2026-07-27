@@ -1,0 +1,84 @@
+/* ==========================================================================
+   TẾT 2027 LUCKY DRAW — responsive rules
+   Base sizing targets 1920x1080 (the expected show screen). This file scales
+   up for 4K projectors and scales down for laptops used to prep the event.
+   The wheel is sized entirely through the --wheel-size custom property set
+   on .wheel-stage (style.css) — the center draw-button and the pointer both
+   read the same variable, so overriding --wheel-size here is enough to keep
+   all three in lockstep at every breakpoint without touching their rules
+   directly.
+   ========================================================================== */
+
+/* ---- 4K / large venue screens ------------------------------------------ */
+@media (min-width: 2400px) {
+  html { font-size: 20px; }
+  .live-title { font-size: 34px; }
+  .wheel-stage { --wheel-size-base: clamp(780px, min(74vh, 44vw), 1200px); }
+  .live-body.wheel-layout { grid-template-columns: minmax(260px, 18%) 1fr minmax(260px, 18%); gap: 32px; }
+  .emp-row, .winner-name { font-size: 15px; }
+}
+
+/* ---- Standard laptop / smaller external monitor (incl. 1366x768) ------- */
+@media (max-width: 1400px) {
+  .admin-grid { grid-template-columns: 1fr; padding: 20px; }
+  .audio-upload-grid { grid-template-columns: 1fr 1fr; }
+
+  .live-body.wheel-layout { grid-template-columns: minmax(190px, 17%) 1fr minmax(190px, 17%); gap: 16px; padding: 16px 20px 18px; }
+  .live-title { font-size: 19px; }
+  .live-logo { height: 34px; }
+  .live-header { min-height: 52px; padding: 6px 18px; }
+  .wheel-stage { --wheel-size-base: clamp(360px, min(62vh, 42vw), 680px); }
+  .bg-admin-grid { grid-template-columns: 1fr; }
+  .bg-admin-preview { position: static; }
+  .prize-panel-desc { font-size: clamp(16px, 1.6vw, 22px); }
+  .action-pill-text small { display: none; }
+}
+
+@media (max-width: 1366px) {
+  .wheel-stage { --wheel-size-base: clamp(320px, min(60vh, 42vw), 600px); }
+  .emp-row { grid-template-columns: 40px 1fr 46px; font-size: 10px; }
+}
+
+/* ---- Tablet / narrow admin screens -------------------------------------- */
+@media (max-width: 1000px) {
+  .admin-topbar { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .form-row { grid-template-columns: 1fr; }
+  .audio-upload-grid { grid-template-columns: 1fr; }
+  .admin-emp-row, .admin-table-head.admin-emp-row { grid-template-columns: 90px 1fr 100px 70px; font-size: 12px; }
+  .admin-result-row, .admin-table-head.admin-result-row { grid-template-columns: 1fr 80px 1fr 100px 120px; font-size: 12px; }
+
+  .live-body.wheel-layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  .prize-panel { max-height: 160px; overflow-y: auto; }
+  .employee-panel, .winner-panel { max-height: 180px; }
+  .wheel-stage { --wheel-size-base: clamp(260px, min(48vh, 70vw), 460px); }
+  .live-logo { height: 32px; }
+  .live-title { font-size: 17px; }
+  .live-lantern { display: none; }
+  .action-row { max-width: 100%; }
+}
+
+/* ---- Small screens / mobile preview (setup only, not the show) --------- */
+@media (max-width: 640px) {
+  .admin-topbar { padding: 16px; }
+  .admin-card { padding: 16px; }
+  .list-toolbar { flex-direction: column; align-items: stretch; }
+  .prize-actions { flex-wrap: wrap; }
+  .live-header { flex-direction: column; gap: 6px; padding: 10px; }
+  /* Stacked rows, not side-by-side — the equal-flex-share centering trick
+     (style.css) doesn't apply here and isn't needed since title already
+     gets its own row. */
+  .live-header-side, .live-controls { flex: none; }
+  .live-controls { order: 3; justify-content: center; flex-wrap: wrap; }
+  .live-title-ornament { display: none; }
+  .wheel-stage { --wheel-size-base: clamp(220px, 78vw, 340px); }
+  .stage-curtain, .stage-light-sweep { display: none; }
+  .action-row { flex-direction: column; }
+  .control-pill-text { display: none; }
+}
+
+/* Fullscreen API view — Chrome/Edge apply :fullscreen to the requesting
+   element (documentElement here); make sure it always fills the screen. */
+:fullscreen, :-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+}

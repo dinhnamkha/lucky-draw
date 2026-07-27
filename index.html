@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TẾT 2027 — LUCKY DRAW</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/animations.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="mode-admin">
+
+<canvas id="effectsCanvas" aria-hidden="true"></canvas>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="unlockAudioOverlay" class="unlock-audio-overlay">
+  <div class="unlock-audio-card">
+    <div class="unlock-audio-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </div>
+    <div>Nhấn vào đây để bật âm thanh cho chương trình</div>
+  </div>
+</div>
+
+<!-- ============================= ADMIN PANEL ============================= -->
+<section id="adminView" class="admin-view">
+  <header class="admin-topbar">
+    <div class="admin-topbar-title">
+      <span class="admin-topbar-emblem">✿</span>
+      <div>
+        <h1>CONDOR LUCKY DRAW — ADMIN PANEL</h1>
+        <p>Quản trị chương trình bốc thăm may mắn</p>
+      </div>
+    </div>
+    <button id="goLiveBtn" type="button" class="btn btn-gold btn-large">▶ START LIVE DRAW</button>
+  </header>
+
+  <div class="admin-grid">
+
+    <!-- Event Settings -->
+    <section class="admin-card">
+      <h2>1. Thông tin sự kiện <span class="jp">/ イベント情報</span></h2>
+      <form id="adminSettingsForm" class="admin-form">
+        <label>Tên công ty (Company Name)
+          <input type="text" id="adminCompanyName" placeholder="VD: Condor Vietnam Co., Ltd">
+        </label>
+        <div class="form-row">
+          <label>Tên sự kiện - Tiếng Việt
+            <input type="text" id="adminTitleVN" placeholder="TẾT SUM VẦY 2027">
+          </label>
+          <label>Tên sự kiện - Tiếng Nhật
+            <input type="text" id="adminTitleJP" placeholder="お楽しみ抽選会">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Phụ đề - Tiếng Việt
+            <input type="text" id="adminSubtitleVN" placeholder="LUCKY DRAW">
+          </label>
+          <label>Phụ đề - Tiếng Nhật
+            <input type="text" id="adminSubtitleJP" placeholder="">
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Lưu thông tin sự kiện</button>
+      </form>
+      <div class="logo-upload-row">
+        <img id="adminLogoPreview" class="logo-preview hidden" alt="Logo công ty">
+        <label class="btn btn-outline file-btn">
+          Upload Company Logo
+          <input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml" hidden>
+        </label>
+        <span class="hint">PNG, JPG hoặc SVG — tối đa 5MB</span>
+      </div>
+    </section>
+
+    <!-- Employee Management -->
+    <section class="admin-card">
+      <h2>2. Danh sách nhân viên <span class="jp">/ 従業員リスト</span></h2>
+      <div class="import-row">
+        <label class="btn btn-primary file-btn">
+          IMPORT EXCEL
+          <input type="file" id="adminImportInput" accept=".xlsx" hidden>
+        </label>
+        <span class="hint">File .xlsx với cột: MNV | Họ và tên | Bộ phận</span>
+      </div>
+      <div id="adminImportSummary" class="import-summary"></div>
+      <div class="list-toolbar">
+        <input type="search" id="adminEmployeeSearch" placeholder="Tìm theo MNV, tên, bộ phận...">
+        <span id="adminEmployeeCount" class="count-badge">0 nhân viên</span>
+        <button type="button" id="adminClearEmployeesBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ</button>
+      </div>
+      <div class="admin-table-head admin-emp-row">
+        <span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Trạng thái</span>
+      </div>
+      <div id="adminEmployeeList" class="admin-scroll-list"></div>
+    </section>
+
+    <!-- Prize Management -->
+    <section class="admin-card admin-card-wide">
+      <h2>3. Quản lý giải thưởng <span class="jp">/ 賞品管理</span></h2>
+
+      <div class="import-row">
+        <label class="btn btn-primary file-btn">
+          IMPORT GIẢI THƯỞNG TỪ EXCEL
+          <input type="file" id="adminPrizeImportInput" accept=".xlsx" hidden>
+        </label>
+        <button type="button" id="adminPrizeTemplateBtn" class="btn btn-outline">⬇ TẢI FILE EXCEL MẪU</button>
+        <span class="hint">Cột: STT | Tên giải | Chi tiết giải | Số lượng</span>
+      </div>
+      <div id="adminPrizeImportSummary" class="import-summary"></div>
+      <div id="adminPrizeImportPreview" class="prize-import-preview hidden"></div>
+
+      <form id="adminPrizeForm" class="admin-form prize-form">
+        <div class="form-row">
+          <label>Tên giải - Tiếng Việt
+            <input type="text" id="adminPrizeNameVN" placeholder="GIẢI ĐẶC BIỆT" required>
+          </label>
+          <label>Tên giải - Tiếng Nhật
+            <input type="text" id="adminPrizeNameJP" placeholder="特賞">
+          </label>
+          <label class="qty-field">Số lượng người trúng
+            <input type="number" id="adminPrizeQuantity" min="1" value="1" required>
+          </label>
+        </div>
+        <label>Chi tiết giải (mô tả món quà)
+          <input type="text" id="adminPrizeDescription" placeholder="VD: Tivi Sony 55 inch 4K">
+        </label>
+        <div class="form-actions">
+          <button type="submit" id="adminPrizeSubmitBtn" class="btn btn-primary">+ THÊM GIẢI</button>
+          <button type="button" id="adminPrizeCancelEditBtn" class="btn btn-outline">Hủy</button>
+        </div>
+      </form>
+      <div id="adminPrizeList" class="admin-scroll-list prize-list"></div>
+    </section>
+
+    <!-- Audio -->
+    <section class="admin-card">
+      <h2>4. Âm thanh <span class="jp">/ 音声</span></h2>
+      <div class="audio-upload-grid">
+        <div class="audio-upload-item">
+          <strong>Nhạc nền (Background Music)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <span id="adminAudioStatus_background" class="hint">Chưa có (dùng âm mặc định)</span>
+        </div>
+        <div class="audio-upload-item">
+          <strong>Âm đếm ngược (Countdown)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_countdown" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <span id="adminAudioStatus_countdown" class="hint">Chưa có (dùng âm mặc định)</span>
+        </div>
+        <div class="audio-upload-item">
+          <strong>Âm chiến thắng (Victory)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_victory" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <span id="adminAudioStatus_victory" class="hint">Chưa có (dùng âm mặc định)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Draw Background -->
+    <section class="admin-card admin-card-wide">
+      <h2>5. Background Live Draw <span class="jp">/ 背景画像</span></h2>
+      <div class="bg-admin-grid">
+        <div class="bg-admin-controls">
+          <div class="import-row">
+            <label class="btn btn-primary file-btn">
+              Upload Background
+              <input type="file" id="adminBgInput" accept="image/png,image/jpeg,image/webp" hidden>
+            </label>
+            <button type="button" id="adminBgResetBtn" class="btn btn-outline btn-danger-outline">Reset mặc định</button>
+          </div>
+          <span id="adminBgStatus" class="hint">Đang dùng nền Tết mặc định (chưa upload)</span>
+          <span class="hint">PNG, JPG hoặc WEBP — khuyến nghị 1920×1080 (16:9), tối đa 8MB</span>
+
+          <label>Chế độ hiển thị
+            <select id="adminBgFitMode">
+              <option value="cover">Cover — phủ toàn màn hình</option>
+              <option value="contain">Contain — hiện toàn bộ ảnh</option>
+              <option value="center">Center — giữ nguyên tỉ lệ, căn giữa</option>
+            </select>
+          </label>
+
+          <div class="bg-position-row">
+            <span class="bg-field-label">Vị trí nhanh</span>
+            <div class="bg-position-presets">
+              <button type="button" class="btn-icon" data-pos="50,0">Top</button>
+              <button type="button" class="btn-icon" data-pos="50,50">Center</button>
+              <button type="button" class="btn-icon" data-pos="50,100">Bottom</button>
+            </div>
+          </div>
+          <label class="bg-slider-label">Vị trí ngang (X): <span id="adminBgPosXValue">50%</span>
+            <input type="range" id="adminBgPosX" min="0" max="100" value="50">
+          </label>
+          <label class="bg-slider-label">Vị trí dọc (Y): <span id="adminBgPosYValue">50%</span>
+            <input type="range" id="adminBgPosY" min="0" max="100" value="50">
+          </label>
+          <label class="bg-slider-label">Dark Overlay: <span id="adminBgDarkValue">45%</span>
+            <input type="range" id="adminBgDark" min="0" max="80" value="45">
+          </label>
+          <label class="bg-slider-label">Red Overlay: <span id="adminBgRedValue">0%</span>
+            <input type="range" id="adminBgRed" min="0" max="50" value="0">
+          </label>
+          <label class="bg-slider-label">Gold Glow: <span id="adminBgGoldValue">10%</span>
+            <input type="range" id="adminBgGold" min="0" max="30" value="10">
+          </label>
+          <label class="bg-slider-label">Vignette: <span id="adminBgVignetteValue">35%</span>
+            <input type="range" id="adminBgVignette" min="0" max="100" value="35">
+          </label>
+        </div>
+
+        <div class="bg-admin-preview">
+          <div class="bg-preview-frame">
+            <div class="stage-bg-image" id="adminBgPreviewImage"></div>
+            <div class="stage-bg-overlay overlay-dark" id="adminBgPreviewOverlayDark"></div>
+            <div class="stage-bg-overlay overlay-red" id="adminBgPreviewOverlayRed"></div>
+            <div class="stage-bg-overlay overlay-gold" id="adminBgPreviewOverlayGold"></div>
+            <div class="stage-bg-vignette" id="adminBgPreviewVignette"></div>
+            <div class="bg-preview-wheel-mock" aria-hidden="true"></div>
+            <div class="bg-preview-prize-mock">🏆 GIẢI 1<br><span>Tivi Sony 55 inch 4K</span></div>
+          </div>
+          <p class="hint">Xem trước tỷ lệ 16:9 — giống hệt Live Draw thật</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Draw Results -->
+    <section class="admin-card admin-card-wide">
+      <h2>6. Kết quả quay thưởng <span class="jp">/ 抽選結果</span></h2>
+      <div class="list-toolbar">
+        <span id="adminResultsCount" class="count-badge">0 người đã trúng</span>
+        <button type="button" id="adminExportBtn" class="btn btn-gold">⬇ EXPORT TO EXCEL</button>
+      </div>
+      <div class="admin-table-head admin-result-row">
+        <span>Giải</span><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Thời gian</span>
+      </div>
+      <div id="adminResultsList" class="admin-scroll-list"></div>
+      <div class="reset-row">
+        <button type="button" id="adminResetResultsBtn" class="btn btn-outline btn-danger-outline">RESET ALL RESULTS</button>
+        <button type="button" id="adminResetAllBtn" class="btn btn-outline btn-danger-outline">XÓA TOÀN BỘ DỮ LIỆU</button>
+      </div>
+    </section>
+
+  </div>
+</section>
+
+<!-- ============================= LIVE DRAW MODE ============================= -->
+<section id="liveDrawView" class="live-view">
+  <div class="live-bg-decor" aria-hidden="true"></div>
+  <div class="stage-light-sweep" aria-hidden="true"></div>
+  <div class="stage-curtain stage-curtain-left" aria-hidden="true"></div>
+  <div class="stage-curtain stage-curtain-right" aria-hidden="true"></div>
+  <div class="live-lantern live-lantern-left" aria-hidden="true"></div>
+  <div class="live-lantern live-lantern-right" aria-hidden="true"></div>
+
+  <!-- Custom background (Mode B) — hidden unless the admin uploads an
+       image; see js/background.js. Sits behind everything else. -->
+  <div class="stage-bg-image" id="liveBgImage" aria-hidden="true"></div>
+  <div class="stage-bg-overlay overlay-dark" id="liveBgOverlayDark" aria-hidden="true"></div>
+  <div class="stage-bg-overlay overlay-red" id="liveBgOverlayRed" aria-hidden="true"></div>
+  <div class="stage-bg-overlay overlay-gold" id="liveBgOverlayGold" aria-hidden="true"></div>
+  <div class="stage-bg-vignette" id="liveBgVignette" aria-hidden="true"></div>
+
+  <header class="live-header live-header-compact">
+    <!-- Always present (even with no logo) so it keeps equal flex share
+         with .live-controls on the other side — that symmetry is what
+         keeps the title block truly centered on the page, not just
+         centered within whatever space happens to be left over. -->
+    <div class="live-header-side live-header-side-left">
+      <img id="liveLogo" class="live-logo" alt="Logo" style="display:none">
+    </div>
+    <div class="live-header-text">
+      <div id="liveCompanyName" class="live-company"></div>
+      <div class="live-title-row">
+        <span class="live-title-ornament left" aria-hidden="true"></span>
+        <h1 id="liveTitleVN" class="live-title">TẾT SUM VẦY 2027</h1>
+        <span class="live-title-ornament right" aria-hidden="true"></span>
+      </div>
+      <div id="liveSubtitleCombined" class="live-subtitle-combined"></div>
+    </div>
+    <div class="live-controls">
+      <button id="muteToggle" type="button" class="control-pill" title="Bật/tắt âm thanh (M)">
+        <svg class="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="icon-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+        <span class="control-pill-text">
+          <span class="control-pill-label">Âm thanh</span>
+          <span class="control-pill-value"><span class="status-on">BẬT</span><span class="status-off">TẮT</span></span>
+        </span>
+      </button>
+      <input type="range" id="volumeSlider" min="0" max="100" value="70" title="Âm lượng">
+      <span class="wheel-opacity-control" title="Độ trong suốt vòng quay">
+        <svg class="wheel-opacity-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>
+        <input type="range" id="wheelOpacitySlider" min="50" max="100" step="10" value="100">
+      </span>
+      <span class="wheel-zoom-control" title="Thu / phóng vòng quay">
+        <svg class="wheel-zoom-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2 21 21"/><path d="M8 10.5h5M10.5 8v5"/></svg>
+        <input type="range" id="wheelZoomSlider" min="70" max="130" step="5" value="100">
+        <span class="wheel-zoom-text">
+          <span class="wheel-zoom-label">THU / PHÓNG</span>
+          <span class="wheel-zoom-value" id="wheelZoomValue">100%</span>
+        </span>
+      </span>
+      <button id="fullscreenBtn" type="button" class="control-pill" title="Toàn màn hình (F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <span class="control-pill-text">
+          <span class="control-pill-label">Toàn màn hình</span>
+        </span>
+      </button>
+      <button id="backToAdminBtn" type="button" class="btn-icon-round admin-return" title="Về Admin Panel">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.94 2.44-1.62-.28a7.03 7.03 0 0 0-.52-1.26l.96-1.34a1 1 0 0 0-.1-1.28l-1.42-1.42a1 1 0 0 0-1.28-.1l-1.34.96a7.03 7.03 0 0 0-1.26-.52l-.28-1.62A1 1 0 0 0 13.1 3h-2.2a1 1 0 0 0-.98.84l-.28 1.62c-.44.14-.87.32-1.26.52l-1.34-.96a1 1 0 0 0-1.28.1L4.34 6.9a1 1 0 0 0-.1 1.28l.96 1.34c-.2.4-.38.82-.52 1.26l-1.62.28A1 1 0 0 0 2.22 12v2.2a1 1 0 0 0 .84.98l1.62.28c.14.44.32.86.52 1.26l-.96 1.34a1 1 0 0 0 .1 1.28l1.42 1.42a1 1 0 0 0 1.28.1l1.34-.96c.4.2.82.38 1.26.52l.28 1.62a1 1 0 0 0 .98.84h2.2a1 1 0 0 0 .98-.84l.28-1.62c.44-.14.86-.32 1.26-.52l1.34.96a1 1 0 0 0 1.28-.1l1.42-1.42a1 1 0 0 0 .1-1.28l-.96-1.34c.2-.4.38-.82.52-1.26l1.62-.28a1 1 0 0 0 .84-.98V12a1 1 0 0 0-.84-.98z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="live-body wheel-layout">
+    <div class="left-column">
+      <aside class="panel prize-panel">
+        <h2 class="prize-panel-title">
+          <span class="prize-panel-title-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>
+          </span>
+          THÔNG TIN GIẢI THƯỞNG
+        </h2>
+        <div class="prize-panel-nav">
+          <button type="button" id="prizePrevBtn" class="prize-nav-btn" aria-label="Giải trước">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <span class="prize-ordinal" id="prizeOrdinal">GIẢI —/—</span>
+          <button type="button" id="prizeNextBtn" class="prize-nav-btn" aria-label="Giải sau">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="prize-panel-body">
+          <div id="currentPrizeName" class="prize-panel-name">CHỌN GIẢI ĐỂ BẮT ĐẦU</div>
+          <div id="currentPrizeDescription" class="prize-panel-desc"></div>
+          <div class="prize-panel-subline">
+            <span id="currentPrizeNameJP" class="prize-panel-jp"></span>
+            <span id="currentPrizeRemaining" class="prize-panel-round"></span>
+          </div>
+        </div>
+        <!-- Custom dropdown (not a native <select>) so the open menu can
+             carry the app's own red/gold theme instead of the OS's default
+             popup styling — see js/app.js for the keyboard/focus/click-
+             outside behavior that replicates a native select's UX. -->
+        <div class="prize-dropdown" id="prizeDropdown">
+          <button type="button" id="prizeDropdownBtn" class="prize-dropdown-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span id="prizeDropdownLabel" class="prize-dropdown-label is-placeholder">▼ Chọn giải</span>
+            <svg class="prize-dropdown-caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <ul id="prizeDropdownList" class="prize-dropdown-list hidden" role="listbox" tabindex="-1" aria-label="Chọn giải"></ul>
+        </div>
+      </aside>
+
+      <aside class="panel employee-panel">
+        <div class="emp-panel-header">
+          <h2 class="emp-panel-title">
+            <span class="emp-panel-title-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.4 3-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><circle cx="17" cy="8.5" r="2.6"/><path d="M15.7 13.9c2.2.3 4 1.9 4.5 5.1"/></svg>
+            </span>
+            DANH SÁCH NHÂN VIÊN
+          </h2>
+          <span class="emp-panel-total">Tổng: <strong id="employeeTotalCountInline">0</strong> người</span>
+        </div>
+        <label class="emp-search-row">
+          <svg class="emp-search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="liveEmployeeSearchInline" placeholder="Tìm theo họ tên / MNV / bộ phận">
+        </label>
+        <div id="employeeListInline" class="employee-list emp-inline-list"></div>
+        <button type="button" id="viewEmployeeListBtn" class="emp-inline-viewall-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          XEM DANH SÁCH
+        </button>
+      </aside>
+    </div>
+
+    <main class="draw-center wheel-center">
+      <div class="wheel-stage">
+        <div class="wheel-stage-glow" aria-hidden="true"></div>
+        <!-- #wheelContainer's innerHTML is fully owned/rebuilt by wheel.js
+             (LuckyWheel.init/setEmployees clear it) — the button must live
+             outside it as a sibling, never inside, or it would get wiped. -->
+        <div class="wheel-container" id="wheelContainer"></div>
+        <button id="drawButton" type="button" class="draw-button" disabled>
+          <span class="draw-button-vn">QUAY<br>THƯỞNG</span>
+          <span class="draw-button-jp">抽選スタート</span>
+        </button>
+        <!-- Fixed positioning lives ONLY on this outer element, set once via
+             CSS and never touched by JS/WAAPI — see .wheel-pointer-shape
+             below for why the wobble/flash effects target the inner child
+             instead of this one. -->
+        <div class="wheel-pointer" id="wheelPointer" aria-hidden="true">
+          <div class="wheel-pointer-shape"></div>
+        </div>
+        <div id="drawStage" class="draw-stage"></div>
+      </div>
+
+      <div class="action-row">
+        <button id="shuffleBtn" type="button" class="action-pill action-pill-side" title="Trộn ngẫu nhiên vị trí mã nhân viên trên vòng quay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3.5c1.2 0 2.3.6 3 1.6L15 17c.7 1 1.8 1.6 3 1.6H21M16 5h5v5M21 5l-6.5 6.5M3 18h3.5c1.2 0 2.3-.6 3-1.6L11 12M16 19h5v-5M21 19l-6.5-6.5"/></svg>
+          <span class="action-pill-text"><strong>TRỘN NHÂN VIÊN</strong><small>Trộn lại vị trí</small></span>
+        </button>
+
+        <button id="drawButtonMain" type="button" class="action-pill action-pill-primary" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span class="action-pill-text"><strong>QUAY NGAY</strong><small>Bấm SPACE / ENTER</small></span>
+        </button>
+      </div>
+
+      <p class="shortcut-hint">
+        <span class="shortcut-hint-label">Phím tắt</span>
+        <kbd>SPACE</kbd><kbd>ENTER</kbd> quay &nbsp;·&nbsp; <kbd>F</kbd> toàn màn hình &nbsp;·&nbsp; <kbd>M</kbd> âm thanh
+      </p>
+    </main>
+
+    <aside class="panel winner-panel">
+      <h2 class="winner-panel-title">
+        <span class="winner-panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>
+        </span>
+        KẾT QUẢ MAY MẮN
+      </h2>
+      <div id="winnersPanel" class="winners-list"></div>
+    </aside>
+  </div>
+
+  <div id="employeeListModal" class="employee-modal hidden">
+    <div class="employee-modal-backdrop" id="employeeModalBackdrop"></div>
+    <div class="employee-modal-card">
+      <div class="employee-modal-header">
+        <h2>DANH SÁCH NHÂN VIÊN</h2>
+        <button type="button" id="closeEmployeeModalBtn" class="employee-modal-close" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <input type="search" id="liveEmployeeSearch" class="live-search" placeholder="Tìm MNV / tên / bộ phận...">
+      <div id="employeeListPanel" class="employee-list"></div>
+      <div class="panel-footer">Tổng cộng: <strong id="employeeTotalCount">0</strong> người</div>
+    </div>
+  </div>
+</section>
+
+<script src="vendor/xlsx-lite.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/wheel.js"></script>
+<script src="js/lottery.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/export.js"></script>
+<script src="js/background.js"></script>
+<script src="js/app.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

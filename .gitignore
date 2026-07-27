@@ -1,0 +1,16 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local scratch / non-source files sitting in the project root — not
+# referenced by any code path (logo/audio/background are uploaded at
+# runtime into IndexedDB, not read from disk), and some may contain real
+# personal/company data that shouldn't land in a public repo.
+/Logo.jpg
+/Mau_Danh_Sach_*.xlsx
+/ChatGPT Image*.png
+
+# Claude Code project-local config (skills, settings) — not part of the
+# shipped app.
+.claude/

@@ -1,0 +1,1321 @@
+/* ==========================================================================
+   TẾT 2027 LUCKY DRAW — core stylesheet
+   Palette: đỏ son / đỏ đô (festive red), vàng kim (gold), trắng kem (cream),
+   xanh ngọc đậm (jade) as a quiet accent. No external fonts/images — every
+   decorative element below is drawn with CSS gradients or inline SVG.
+   ========================================================================== */
+
+:root {
+  --red: #c0142c;
+  --red-deep: #7a0e1f;
+  --red-darkest: #4a0812;
+  --gold: #d4af37;
+  --gold-light: #f4d160;
+  --gold-pale: #fff2c2;
+  --cream: #fdf6e8;
+  --cream-dim: #f1e6cc;
+  --jade: #0f6b52;
+  --ink: #2a1408;
+  --ink-soft: #5a4433;
+
+  /* Live-stage-only refinements: a darker void for the broadcast background
+     and a warmer "paper" cream for primary reveal text — layered on top of
+     the palette above rather than replacing it, so the admin panel is
+     untouched. */
+  --stage-void: #170706;
+  --paper: #f3e9d2;
+  /* Brighter than --jade so it stays legible as small badge/status text on
+     the dark stage — reserved for the "yielded prize" status, giving that
+     state its own quiet accent color distinct from gold (won) and red. */
+  --jade-bright: #3ecf9f;
+
+  --font-title: Cambria, Georgia, 'Times New Roman', serif;
+  --font-body: 'Segoe UI', Tahoma, Arial, sans-serif;
+  /* Geometric signage face (ships with Windows 10/11, no download/CDN
+     needed) — carries every label/numeral on the live stage, deliberately
+     distinct from the serif title, for a "corporate precision" voice. */
+  --font-signage: Bahnschrift, 'Segoe UI Semibold', Arial, sans-serif;
+
+  --radius: 14px;
+  --shadow-soft: 0 8px 30px rgba(0,0,0,0.25);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--cream);
+  overflow-x: hidden;
+}
+h1, h2, h3 { font-family: var(--font-title); margin: 0; }
+button { font-family: inherit; cursor: pointer; }
+input, select { font-family: inherit; }
+.hidden { display: none !important; }
+.jp { font-weight: 400; opacity: 0.85; }
+
+/* ---------------------------------------------------------------------- */
+/* Global overlays                                                        */
+/* ---------------------------------------------------------------------- */
+#effectsCanvas {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 9000;
+}
+
+.toast {
+  position: fixed;
+  left: 50%; bottom: 32px;
+  transform: translate(-50%, 20px);
+  background: var(--ink);
+  color: var(--gold-pale);
+  padding: 14px 26px;
+  border-radius: 999px;
+  font-size: 15px;
+  box-shadow: var(--shadow-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 9500;
+  max-width: 90vw;
+  text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.unlock-audio-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(20, 6, 8, 0.82);
+  z-index: 9800;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+body.mode-live .unlock-audio-overlay:not(.hidden) { display: flex; }
+.unlock-audio-card {
+  text-align: center;
+  color: var(--gold-pale);
+  font-size: 20px;
+  padding: 40px 60px;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, rgba(122,14,31,0.9), rgba(74,8,18,0.95));
+}
+.unlock-audio-icon { width: 48px; height: 48px; margin: 0 auto 12px; color: var(--gold-light); }
+.unlock-audio-icon svg { width: 100%; height: 100%; }
+
+/* ---------------------------------------------------------------------- */
+/* View switching                                                         */
+/* ---------------------------------------------------------------------- */
+.admin-view, .live-view { display: none; min-height: 100vh; }
+body.mode-admin .admin-view { display: block; }
+body.mode-live .live-view { display: block; }
+
+/* ---------------------------------------------------------------------- */
+/* Buttons                                                                 */
+/* ---------------------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: none; border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 14px; font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--red); color: var(--cream); }
+.btn-primary:hover { background: var(--red-deep); }
+.btn-outline { background: transparent; color: var(--red); border: 1.5px solid var(--red); }
+.btn-outline:hover { background: rgba(192,20,44,0.08); }
+.btn-danger-outline { color: var(--red-deep); border-color: var(--red-deep); }
+.btn-gold {
+  background: linear-gradient(160deg, var(--gold-light), var(--gold));
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(212,175,55,0.45);
+}
+.btn-gold:hover { box-shadow: 0 6px 20px rgba(212,175,55,0.6); }
+.btn-large { padding: 14px 32px; font-size: 16px; }
+.file-btn { position: relative; }
+.btn-icon {
+  background: var(--cream-dim); border: 1px solid #ddd0ac;
+  border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--ink-soft);
+}
+.btn-icon:hover { background: #e9dcb8; }
+.btn-icon:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-icon.btn-danger { color: var(--red-deep); }
+
+.btn-icon-round {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 1px solid rgba(212,175,55,0.5);
+  background: rgba(255,255,255,0.06);
+  color: var(--gold-pale);
+  font-size: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.btn-icon-round svg { width: 46%; height: 46%; }
+.btn-icon-round:hover { background: rgba(212,175,55,0.18); }
+.btn-icon-round.admin-return { opacity: 0.35; }
+.btn-icon-round.admin-return:hover { opacity: 1; }
+
+/* Mute toggle shows exactly one of its two SVG states at a time */
+#muteToggle .icon-vol-off { display: none; }
+#muteToggle.is-muted .icon-vol-on { display: none; }
+#muteToggle.is-muted .icon-vol-off { display: block; }
+
+/* focus visibility for keyboard users */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------- */
+/* ADMIN PANEL                                                             */
+/* ---------------------------------------------------------------------- */
+.admin-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 36px;
+  background: linear-gradient(120deg, var(--red-deep), var(--red));
+  color: var(--cream);
+}
+.admin-topbar-title { display: flex; align-items: center; gap: 16px; }
+.admin-topbar-emblem { font-size: 34px; color: var(--gold-light); }
+.admin-topbar-title h1 { font-size: 22px; letter-spacing: 0.03em; }
+.admin-topbar-title p { margin: 2px 0 0; opacity: 0.85; font-size: 13px; }
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+  padding: 28px 36px 60px;
+}
+.admin-card {
+  background: #fff;
+  border: 1px solid #eadfc0;
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: 0 2px 10px rgba(74,8,18,0.05);
+}
+.admin-card-wide { grid-column: 1 / -1; }
+.admin-card h2 {
+  font-size: 17px; color: var(--red-deep);
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--gold-pale);
+}
+
+.admin-form { display: flex; flex-direction: column; gap: 14px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-row .qty-field { grid-column: span 1; max-width: 160px; }
+.admin-form label {
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 13px; color: var(--ink-soft); font-weight: 600;
+}
+.admin-form input[type=text], .admin-form input[type=number], .admin-form input[type=search] {
+  padding: 10px 12px;
+  border: 1.5px solid #e3d6ab;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--cream);
+}
+.admin-form input:focus { border-color: var(--red); outline: none; }
+.form-actions { display: flex; gap: 10px; }
+
+.logo-upload-row { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.logo-preview { height: 52px; max-width: 160px; object-fit: contain; border-radius: 6px; background: var(--cream-dim); padding: 4px; }
+.hint { font-size: 12px; color: var(--ink-soft); opacity: 0.8; }
+
+.import-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.import-summary { font-size: 13px; margin-bottom: 12px; }
+.text-success { color: var(--jade); font-weight: 600; }
+.text-error { color: var(--red-deep); font-weight: 600; }
+
+.list-toolbar { display: flex; align-items: center; gap: 12px; margin: 8px 0 10px; flex-wrap: wrap; }
+.list-toolbar input[type=search] {
+  flex: 1; min-width: 180px; padding: 8px 12px;
+  border: 1.5px solid #e3d6ab; border-radius: 8px; background: var(--cream);
+}
+.count-badge {
+  background: var(--gold-pale); color: var(--red-deep);
+  font-size: 12px; font-weight: 700;
+  padding: 5px 12px; border-radius: 999px;
+}
+
+.admin-table-head, .admin-emp-row, .admin-result-row {
+  display: grid; gap: 10px; font-size: 13px; padding: 8px 10px;
+}
+.admin-emp-row { grid-template-columns: 110px 1fr 140px 90px; }
+.admin-result-row { grid-template-columns: 1fr 100px 1fr 130px 150px; }
+.admin-table-head { font-weight: 700; color: var(--red-deep); border-bottom: 2px solid var(--gold-pale); }
+.admin-scroll-list { max-height: 260px; overflow-y: auto; border: 1px solid #eee2c2; border-radius: 10px; }
+.admin-emp-row:nth-child(odd), .admin-result-row:nth-child(odd) { background: var(--cream); }
+/* Audit-trail marker for a yielded prize row — kept in the list (never
+   deleted) but visually receded so it doesn't read as a current winner. */
+.admin-result-row.is-yielded-row { opacity: 0.6; }
+.yielded-tag { color: var(--jade); font-style: normal; font-size: 11px; font-weight: 600; }
+
+.empty-hint { padding: 24px; text-align: center; color: var(--ink-soft); font-size: 13px; }
+
+.prize-list { max-height: none; }
+.admin-prize-row {
+  display: grid; grid-template-columns: 20px 40px 1fr 130px auto;
+  align-items: center; gap: 12px;
+  padding: 10px 12px; border-bottom: 1px solid #f1e6cc;
+  cursor: grab;
+}
+.admin-prize-row.dragging { opacity: 0.4; }
+.admin-prize-row.drag-over { border-top: 2px solid var(--red); }
+.prize-drag-handle { color: #ccb98a; font-size: 15px; text-align: center; }
+.prize-order { color: var(--gold); font-weight: 700; }
+.prize-names strong { color: var(--ink); }
+.prize-names em { color: var(--ink-soft); font-style: normal; font-size: 12px; }
+.prize-desc-preview { color: var(--ink-soft); font-size: 12px; }
+.prize-qty { font-size: 12px; color: var(--ink-soft); }
+.prize-actions { display: flex; gap: 6px; }
+
+.prize-import-preview { margin-bottom: 14px; }
+.admin-prize-preview-row {
+  display: grid; grid-template-columns: 40px 1fr 2fr 60px;
+  gap: 10px; font-size: 13px; padding: 6px 10px;
+}
+.admin-prize-preview-row:nth-child(odd) { background: var(--cream); }
+.prize-import-preview .admin-table-head { font-weight: 700; color: var(--red-deep); border-bottom: 2px solid var(--gold-pale); }
+
+.audio-upload-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.audio-upload-item {
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+  background: var(--cream); padding: 14px; border-radius: 10px; border: 1px solid #eee2c2;
+}
+
+/* Live Draw Background admin controls */
+.bg-admin-grid { display: grid; grid-template-columns: 1fr 380px; gap: 26px; align-items: start; }
+.bg-admin-controls { display: flex; flex-direction: column; gap: 12px; }
+.bg-admin-controls label {
+  display: flex; flex-direction: column; gap: 5px;
+  font-size: 12px; color: var(--ink-soft); font-weight: 600;
+}
+.bg-admin-controls select {
+  padding: 8px 10px; border: 1.5px solid #e3d6ab; border-radius: 8px;
+  background: var(--cream); color: var(--ink); font-size: 13px;
+}
+.bg-slider-label input[type=range] { accent-color: var(--red); width: 100%; }
+.bg-position-row { display: flex; align-items: center; gap: 10px; }
+.bg-field-label { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.bg-position-presets { display: flex; gap: 6px; }
+
+.bg-admin-preview { position: sticky; top: 12px; }
+.bg-preview-frame {
+  position: relative;
+  width: 100%; aspect-ratio: 16 / 9;
+  border-radius: 10px; overflow: hidden;
+  border: 1px solid #eadfc0;
+  background: linear-gradient(160deg, var(--red-darkest), var(--red-deep));
+}
+.bg-preview-wheel-mock {
+  position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%);
+  width: 34%; aspect-ratio: 1/1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(244,209,96,0.35), rgba(244,209,96,0.05) 70%);
+  border: 2px solid rgba(244,209,96,0.5);
+}
+.bg-preview-prize-mock {
+  position: absolute; left: 5%; top: 6%;
+  color: var(--gold-light); font-size: 12px; font-weight: 700;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+  line-height: 1.4;
+}
+.bg-preview-prize-mock span { display: block; color: var(--cream); font-size: 11px; font-weight: 600; margin-top: 2px; }
+
+.reset-row { display: flex; gap: 12px; margin-top: 16px; justify-content: flex-end; }
+
+/* ---------------------------------------------------------------------- */
+/* LIVE DRAW MODE                                                          */
+/* ---------------------------------------------------------------------- */
+body.mode-live .live-view {
+  display: flex; flex-direction: column;
+}
+.live-view {
+  position: relative;
+  height: 100vh;
+  /* A near-black "stage void" rather than a bright red field — restraint in
+     the background is what lets the gold wheel and text read as light
+     sources instead of competing paint. The red/gold/jade washes remain,
+     just pulled far back in intensity. */
+  background:
+    radial-gradient(circle at 15% 8%, rgba(212,175,55,0.09), transparent 42%),
+    radial-gradient(circle at 85% 12%, rgba(212,175,55,0.07), transparent 38%),
+    radial-gradient(circle at 50% 102%, rgba(15,107,82,0.10), transparent 52%),
+    linear-gradient(160deg, var(--stage-void) 0%, var(--red-darkest) 60%, #33070d 100%);
+  color: var(--cream);
+  overflow: hidden;
+}
+.live-bg-decor {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(circle, rgba(244,209,96,0.55) 0 2px, transparent 3px),
+    radial-gradient(circle, rgba(244,209,96,0.35) 0 1.5px, transparent 2.5px);
+  background-size: 140px 140px, 90px 90px;
+  background-position: 0 0, 45px 60px;
+  opacity: 0.5;
+}
+.live-bg-decor::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: var(--goat-silhouette, none);
+  background-repeat: no-repeat;
+  background-position: 96% 100%;
+  background-size: 260px auto;
+  opacity: 0.08;
+}
+
+/* Toned down from the previous pass: these remain (prior work is preserved)
+   but recede into the periphery rather than competing with the wheel — the
+   ornamental "budget" now belongs to the wheel's own gold trim. */
+.stage-curtain {
+  position: absolute; top: 0; bottom: 0; width: 6vw; z-index: 1;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-linear-gradient(90deg,
+    rgba(122,14,31,0.45) 0 14px, rgba(74,8,18,0.45) 14px 28px);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0.75), transparent);
+          mask-image: linear-gradient(90deg, rgba(0,0,0,0.75), transparent);
+}
+.stage-curtain-left { left: 0; }
+.stage-curtain-right { right: 0; transform: scaleX(-1); }
+
+/* Slow diagonal beam of light sweeping across the stage, like real venue
+   lighting — a large soft gradient band translated back and forth. */
+.stage-light-sweep {
+  position: absolute; inset: -20% -50%; z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 44%, rgba(244,209,96,0.05) 50%, transparent 56%);
+}
+
+/* Two simple lanterns hanging at the screen edges, gently swinging. */
+.live-lantern {
+  position: absolute; top: 9%; z-index: 1;
+  width: 2.7vw; max-width: 48px; min-width: 28px;
+  aspect-ratio: 0.72/1;
+  pointer-events: none;
+  opacity: 0.65;
+  background: radial-gradient(ellipse at 50% 38%, #d81f3a, #8e0e2c 78%);
+  border: 2px solid var(--gold);
+  border-radius: 50% 50% 42% 42% / 58% 58% 42% 42%;
+  box-shadow: 0 0 14px rgba(216,31,58,0.4);
+  transform-origin: top center;
+}
+.live-lantern::before {
+  content: ""; position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  width: 42%; height: 8px; background: var(--gold); border-radius: 3px 3px 0 0;
+}
+.live-lantern::after {
+  content: ""; position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+  width: 2px; height: 15px; background: var(--gold);
+}
+.live-lantern-left { left: 2.5%; }
+.live-lantern-right { right: 2.5%; }
+
+/* -------- Custom background system (shared with the admin 16:9 preview
+   via the same class names — see js/background.js). Mode A (default Tet
+   theme, above) is used until an image is uploaded; Mode B replaces it. -------- */
+.stage-bg-image, .stage-bg-overlay, .stage-bg-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.stage-bg-image { background-repeat: no-repeat; }
+.stage-bg-overlay.overlay-dark { background: #000; }
+.stage-bg-overlay.overlay-red { background: var(--red); }
+.stage-bg-overlay.overlay-gold { background: var(--gold-light); }
+.stage-bg-vignette {
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.85) 100%);
+}
+#liveBgImage, #liveBgOverlayDark, #liveBgOverlayRed, #liveBgOverlayGold, #liveBgVignette { z-index: 0; display: none; }
+body.has-custom-bg #liveBgImage, body.has-custom-bg #liveBgOverlayDark,
+body.has-custom-bg #liveBgOverlayRed, body.has-custom-bg #liveBgOverlayGold,
+body.has-custom-bg #liveBgVignette { display: block; }
+body.has-custom-bg .live-bg-decor, body.has-custom-bg .stage-curtain,
+body.has-custom-bg .stage-light-sweep, body.has-custom-bg .live-lantern { display: none; }
+
+/* -------- Header: 10-15% shorter than a standard app header, to give the
+   wheel more vertical room -------- */
+.live-header {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 26px;
+  min-height: 64px;
+  border-bottom: 1px solid rgba(212,175,55,0.35);
+  background: rgba(0,0,0,0.18);
+}
+/* Both edges get an equal flex share regardless of their content — that's
+   what keeps .live-header-text truly centered on the page (and therefore
+   on the wheel below it) instead of drifting toward whichever side has
+   less content. Logo content start-aligns, controls content end-aligns
+   (see .live-controls), each within its own equal-width slot. */
+.live-header-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.live-logo { height: 42px; object-fit: contain; }
+.live-header-text { flex: 0 1 auto; text-align: center; }
+.live-company { font-family: var(--font-signage); font-size: 12px; letter-spacing: 0.18em; opacity: 0.75; text-transform: uppercase; }
+
+.live-title-row {
+  display: flex; align-items: center; justify-content: center; gap: 0;
+}
+/* Thin gold lines flanking the title with a small star glyph, so the
+   event name reads as a piece of stage branding rather than plain text. */
+.live-title-ornament {
+  flex: 0 1 44px; height: 1px; position: relative; margin: 0 16px;
+}
+.live-title-ornament.left { background: linear-gradient(90deg, transparent, var(--gold)); }
+.live-title-ornament.right { background: linear-gradient(90deg, var(--gold), transparent); }
+.live-title-ornament::after {
+  content: "✦"; position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 9px; color: var(--gold-light);
+}
+.live-title-ornament.left::after { right: -14px; }
+.live-title-ornament.right::after { left: -14px; }
+
+.live-title {
+  font-size: 27px; line-height: 1.15; letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff2c2 0%, var(--gold-light) 45%, var(--gold) 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 14px rgba(244,209,96,0.45);
+}
+.live-subtitle-combined {
+  margin-top: 3px; font-family: var(--font-signage); font-size: 12px; letter-spacing: 0.12em;
+  color: var(--paper); opacity: 0.9; text-transform: uppercase;
+}
+.live-subtitle-dot { color: var(--gold-light); margin: 0 9px; opacity: 0.85; }
+.live-controls { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.live-controls input[type=range] { width: 70px; accent-color: var(--gold); }
+.btn-icon-round { width: 36px; height: 36px; font-size: 15px; }
+
+/* Labeled pill controls — a status word under a small label reads faster
+   at a glance across a venue floor than an icon alone, and gives the header
+   the same "signage" typographic voice as the rest of the stage. */
+.control-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(212,175,55,0.35);
+  border-radius: 999px;
+  padding: 6px 14px 6px 12px;
+  color: var(--gold-pale);
+}
+.control-pill:hover { background: rgba(212,175,55,0.14); }
+.control-pill svg { width: 17px; height: 17px; flex-shrink: 0; }
+.control-pill-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.control-pill-label {
+  font-family: var(--font-signage); font-size: 9px; letter-spacing: 0.1em;
+  text-transform: uppercase; opacity: 0.65;
+}
+.control-pill-value {
+  font-family: var(--font-signage); font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--gold-light);
+}
+#muteToggle.is-muted .control-pill-value { color: rgba(244,209,96,0.5); }
+.control-pill .status-off { display: none; }
+#muteToggle.is-muted .status-on { display: none; }
+#muteToggle.is-muted .status-off { display: inline; }
+
+.wheel-opacity-control {
+  display: flex; align-items: center; gap: 5px;
+  padding-left: 8px; border-left: 1px solid rgba(212,175,55,0.3);
+}
+.wheel-opacity-icon { width: 15px; height: 15px; opacity: 0.85; color: var(--gold-pale); }
+.wheel-opacity-control input[type=range] { width: 60px; accent-color: var(--gold); }
+
+/* Scales --wheel-zoom (a multiplier read by .wheel-stage's --wheel-size
+   expression) rather than a raw CSS transform:scale() on the wheel — the
+   hub button and pointer are both already derived from --wheel-size too,
+   so this keeps all three in lockstep and can never desync the pointer
+   from the wheel the way scaling only the wheel container would. */
+.wheel-zoom-control {
+  display: flex; align-items: center; gap: 6px;
+  padding-left: 8px; border-left: 1px solid rgba(212,175,55,0.3);
+}
+.wheel-zoom-icon { width: 15px; height: 15px; opacity: 0.85; color: var(--gold-pale); flex-shrink: 0; }
+.wheel-zoom-control input[type=range] { width: 60px; accent-color: var(--gold); }
+.wheel-zoom-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.wheel-zoom-label {
+  font-family: var(--font-signage); font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--gold-pale); opacity: 0.75; white-space: nowrap;
+}
+/* Always-visible readout, updated on every slider "input" event — so the
+   host never has to drag it just to find out what the current zoom is. */
+.wheel-zoom-value {
+  font-family: var(--font-signage); font-size: 11px; font-weight: 700;
+  color: var(--gold-light); white-space: nowrap;
+  min-width: 2.6em;
+}
+
+/* -------- Body grid: two bordered side cards flanking the wheel column,
+   matching the reference composition — the wheel column stays dominant
+   (1fr against two fixed-percentage side cards) so it still reads as the
+   hero even though the side panels now carry a visible edge. -------- */
+.live-body.wheel-layout {
+  position: relative; z-index: 2;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(230px, 19%) 1fr minmax(230px, 19%);
+  /* Macro spacing standardized to a 10px scale (10/20/30/40) across the
+     grid gap, the left-column's internal gap, panel padding and the
+     wheel column's own gap — previously a mix of ad-hoc values (26px grid
+     gap next to a 16px left-column gap) that didn't share a common base. */
+  gap: 30px;
+  padding: 20px 40px 30px;
+  min-height: 0;
+}
+/* The left column now holds two independent cards (prize info, employee
+   list) stacked with a real gap between them, rather than one card split
+   by an internal divider — matches the reference's two-panel composition. */
+.left-column {
+  display: flex; flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+}
+.left-column .panel { flex: 0 0 auto; }
+.left-column .employee-panel { flex: 1 1 0; min-height: 0; }
+.panel {
+  display: flex; flex-direction: column;
+  min-height: 0;
+  transition: opacity 0.5s ease, filter 0.5s ease, transform 0.5s ease;
+}
+.panel h2 {
+  font-family: var(--font-signage);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.16em; color: var(--gold-light);
+  text-align: center; margin-bottom: 14px;
+  padding-bottom: 10px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+  border-bottom: 1px solid rgba(212,175,55,0.22);
+}
+/* Thin gold-on-dark card frame shared by the prize, employee and winner
+   panels — the one bit of "box" the design skill's minimize-cards rule
+   allows, since the reference composition explicitly asks for bordered
+   cards. Kept quiet: a hairline border and a barely-lit fill, not a heavy
+   dashboard panel. */
+.prize-panel, .employee-panel, .winner-panel {
+  background: linear-gradient(165deg, rgba(255,255,255,0.05), rgba(0,0,0,0.12));
+  border: 1px solid rgba(212,175,55,0.3);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: inset 0 0 30px rgba(0,0,0,0.25);
+}
+/* All three side cards quietly recede the instant a spin starts — the
+   wheel is the only thing that should hold attention during the most
+   dramatic beat. Purely opacity/blur/scale (no layout properties touched),
+   and it never fights the winner reveal: recordWinner()/renderLiveDraw()
+   only run after is-drawing is cleared, so cards un-dim right as the new
+   entry appears. */
+body.is-drawing .prize-panel,
+body.is-drawing .employee-panel,
+body.is-drawing .winner-panel {
+  opacity: 0.3;
+  filter: blur(1.5px);
+  transform: scale(0.97);
+}
+
+.live-search {
+  width: 100%; margin-bottom: 8px;
+  padding: 7px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.06); color: var(--cream);
+  border: 1px solid rgba(212,175,55,0.35);
+  font-size: 11px;
+}
+.live-search::placeholder { color: rgba(253,246,232,0.5); }
+
+.employee-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+/* Quiet underline instead of alternating row-stripes — the striped-table
+   look was the single biggest "admin dashboard" tell in this panel; a thin
+   divider matches the winners list's typographic language instead. */
+.emp-row {
+  display: grid; grid-template-columns: 46px 1fr 56px; gap: 4px;
+  font-size: 11px; padding: 6px 6px;
+  border-bottom: 1px solid rgba(212,175,55,0.08);
+  align-items: center;
+}
+.emp-id { opacity: 0.7; }
+.emp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-dept { opacity: 0.65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.emp-row.is-winner { background: rgba(212,175,55,0.18); }
+/* Comes after .is-winner so it wins the tie — a yielded employee still
+   carries is-winner (they remain excluded from all future draws) but reads
+   as a distinct, quieter jade state rather than a gold "currently holding
+   a prize" one. */
+.emp-row.is-yielded { background: rgba(62,207,159,0.10); }
+.emp-badge {
+  display: inline-block;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+  color: var(--gold-light);
+  background: rgba(212,175,55,0.16);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-top: 2px;
+  grid-column: 1 / -1;
+  width: fit-content;
+}
+.emp-badge.badge-yielded { color: var(--jade-bright); background: rgba(62,207,159,0.14); }
+
+.panel-footer {
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid rgba(212,175,55,0.25);
+  font-size: 11px; text-align: center; opacity: 0.85;
+}
+
+.winners-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+/* A thin gold underline separates entries instead of boxing each one —
+   hierarchy comes from opacity + glow, not a card outline. */
+.winner-card {
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(212,175,55,0.16);
+  opacity: 0.6;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.winner-card:first-child {
+  opacity: 1;
+  border-bottom-color: rgba(244,209,96,0.55);
+}
+.winner-prize {
+  display: flex; align-items: center; gap: 5px;
+  font-family: var(--font-signage);
+  font-size: 11px; color: var(--gold-light); font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+}
+.winner-prize-icon { width: 10px; height: 10px; flex-shrink: 0; }
+.winner-name { font-family: var(--font-title); font-size: 18px; font-weight: 700; margin-top: 3px; color: var(--paper); text-shadow: 0 2px 6px rgba(0,0,0,0.85); }
+.winner-meta { font-family: var(--font-signage); font-size: 11px; opacity: 0.75; margin-top: 3px; letter-spacing: 0.03em; text-shadow: 0 1px 5px rgba(0,0,0,0.85); }
+
+/* -------- Center column: HERO wheel + button + bottom action row. Prize
+   info now lives in its own real grid column (.prize-panel, left of here)
+   instead of an absolute overlay, so this column no longer needs to
+   reserve top clearance for it — the wheel gets the full column height. -------- */
+.draw-center.wheel-center {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+  min-height: 0;
+}
+
+/* -------- Prize card header — same family as .winner-panel-title (icon +
+   uppercase signage label), so all three side cards read as one set. -------- */
+.prize-panel-title {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.prize-panel-title-icon { width: 14px; height: 14px; color: var(--gold-light); flex-shrink: 0; }
+.prize-panel-title-icon svg { display: block; width: 100%; height: 100%; }
+
+/* GIẢI ‹ X / Y › navigator, rendered as a red pill badge flanked by two
+   small round nav buttons — matches the reference's rounded ordinal chip
+   rather than plain inline text. */
+.prize-panel-nav {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-bottom: 14px;
+}
+.prize-nav-btn {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid rgba(212,175,55,0.4);
+  background: rgba(255,255,255,0.05);
+  color: var(--gold-pale);
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.prize-nav-btn svg { width: 13px; height: 13px; }
+.prize-nav-btn:hover:not(:disabled) { background: rgba(212,175,55,0.18); }
+.prize-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.prize-ordinal {
+  font-family: var(--font-signage); font-size: 12px; font-weight: 700;
+  letter-spacing: 0.1em; color: var(--cream);
+  background: linear-gradient(160deg, var(--red), var(--red-deep));
+  border: 1px solid rgba(244,209,96,0.35);
+  padding: 5px 16px; border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+}
+/* The dominant element of the card, per the reference — a large bold
+   name and an equally large, gold description, not a small structural
+   label. This block used to be flex:1 (stretching to fill the whole
+   card's height, which was the actual cause of an earlier version of this
+   panel reading as too tall) — sized to its own content only now, so the
+   card's height comes from these two big lines plus the picker below,
+   nothing else. */
+.prize-panel-body { position: relative; text-align: left; padding-left: 16px; }
+.prize-panel-body::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 4px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold) 65%, transparent);
+}
+/* Bounded height regardless of input length — clamped to a fixed max line
+   count with ellipsis rather than shrinking the font, so short names/
+   descriptions still get full-size, legible text and only genuinely long
+   ones get truncated. */
+.prize-panel-name {
+  font-family: var(--font-title);
+  font-size: clamp(24px, 2.1vw, 32px); font-weight: 800;
+  color: var(--cream);
+  text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+  line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prize-panel-desc {
+  font-family: var(--font-title);
+  font-size: clamp(19px, 1.7vw, 26px); font-weight: 800;
+  color: var(--gold-light);
+  text-shadow: 0 2px 12px rgba(212,175,55,0.4), 0 2px 8px rgba(0,0,0,0.85);
+  margin-top: 6px;
+  line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prize-panel-subline {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-top: 10px;
+}
+.prize-panel-jp { font-family: var(--font-signage); font-size: 11px; opacity: 0.7; text-shadow: 0 1px 6px rgba(0,0,0,0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prize-panel-round {
+  font-family: var(--font-signage);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.95;
+  color: var(--gold-pale);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  white-space: nowrap; flex-shrink: 0;
+}
+/* -------- Custom prize dropdown — replaces the native <select> so the
+   open menu carries the app's own red/gold theme instead of the OS's
+   default popup chrome. js/app.js drives open/close/keyboard state via
+   classes and ARIA attributes here; this file only owns the look. -------- */
+.prize-dropdown { position: relative; width: 100%; margin-top: 12px; }
+.prize-dropdown-btn {
+  width: 100%; margin: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-radius: 8px;
+  background: rgba(0,0,0,0.32); color: var(--gold-pale);
+  border: 1px solid rgba(212,175,55,0.4);
+  font-family: var(--font-signage);
+  font-size: 12px; text-align: left;
+}
+.prize-dropdown-btn:hover:not(:disabled) { background: rgba(0,0,0,0.42); }
+.prize-dropdown-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.prize-dropdown-btn[aria-expanded="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,175,55,0.2); }
+.prize-dropdown-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prize-dropdown-label.is-placeholder { opacity: 0.75; }
+.prize-dropdown-caret {
+  width: 13px; height: 13px; flex-shrink: 0; color: var(--gold-pale);
+  transition: transform 0.15s ease;
+}
+.prize-dropdown-btn[aria-expanded="true"] .prize-dropdown-caret { transform: rotate(180deg); }
+/* Opens DOWNWARD from the trigger — the prize card sits near the top of
+   its column, so there's reliably more room below than above. */
+.prize-dropdown-list {
+  position: absolute; z-index: 20;
+  top: calc(100% + 6px); left: 0; right: 0;
+  max-height: 240px; overflow-y: auto;
+  margin: 0; padding: 6px;
+  list-style: none;
+  background: linear-gradient(165deg, #2a0f13, #1a0a0d);
+  border: 1px solid rgba(212,175,55,0.5);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.3);
+  outline: none;
+}
+.prize-dropdown-option {
+  padding: 8px 10px; border-radius: 6px;
+  font-family: var(--font-signage); font-size: 12px; color: var(--gold-pale);
+  cursor: pointer;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.prize-dropdown-option-count { opacity: 0.65; font-size: 11px; flex-shrink: 0; }
+.prize-dropdown-option.is-active { background: rgba(212,175,55,0.22); color: var(--gold-light); }
+.prize-dropdown-option.is-selected { color: var(--gold-light); font-weight: 700; }
+.prize-dropdown-option.is-selected::before { content: "✓ "; }
+
+/* -------- Employee panel (now its own card) — header with a live count,
+   a real search box (feeds this card's list only, independent of the
+   modal's search), then the scrollable roster and the "view all" button
+   pinned to the bottom via flex. -------- */
+.emp-panel-header {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px;
+}
+.emp-panel-title {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--font-signage);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--gold-light);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+}
+.emp-panel-title-icon { width: 15px; height: 15px; color: var(--gold-light); flex-shrink: 0; }
+.emp-panel-title-icon svg { display: block; width: 100%; height: 100%; }
+.emp-panel-total {
+  font-family: var(--font-signage); font-size: 10px; color: var(--gold-pale);
+  opacity: 0.8; white-space: nowrap; flex-shrink: 0;
+}
+.emp-panel-total strong { color: var(--gold-light); font-weight: 700; }
+.emp-search-row {
+  position: relative;
+  display: block; margin-bottom: 10px; flex-shrink: 0;
+}
+.emp-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--gold-pale); opacity: 0.7; pointer-events: none; }
+.emp-search-row input[type=search] {
+  width: 100%; padding: 7px 10px 7px 30px; border-radius: 8px;
+  background: rgba(255,255,255,0.06); color: var(--cream);
+  border: 1px solid rgba(212,175,55,0.35);
+  font-family: var(--font-signage); font-size: 11px;
+}
+.emp-search-row input[type=search]::placeholder { color: rgba(253,246,232,0.5); }
+.emp-inline-list { flex: 1 1 auto; min-height: 64px; overflow-y: auto; }
+.emp-inline-viewall-btn {
+  flex-shrink: 0;
+  margin-top: 10px; width: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 14px; border-radius: 999px;
+  background: rgba(0,0,0,0.3); color: var(--gold-pale);
+  border: 1px solid rgba(212,175,55,0.4);
+  font-family: var(--font-signage); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+}
+.emp-inline-viewall-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+.emp-inline-viewall-btn:hover { background: rgba(212,175,55,0.16); }
+
+/* -------- The wheel stage: HERO element, dominates the layout -------- */
+.wheel-stage {
+  /* Single source of truth for wheel sizing — the center button and the
+     pointer both read this too, so everything scales in lockstep at every
+     breakpoint (see responsive.css) without duplicating the clamp(). Now
+     that .prize-panel is a real grid column instead of an absolute overlay,
+     .draw-center no longer reserves top clearance for it, so this vh term
+     can safely claim most of the column's height again — measured against
+     the actual .wheel-stage flex slot (header + body padding + the action
+     row/shortcut-hint below it subtracted) at 1920x1080, not just the raw
+     viewport, to keep a real margin at every breakpoint. */
+  --wheel-size-base: clamp(460px, min(70vh, 44vw), 920px);
+  /* --wheel-zoom is set by #wheelZoomSlider (js/app.js) as a plain
+     multiplier (0.7-1.3) on :root, defaulting to 1 via the var() fallback
+     when the control hasn't been touched. Deriving the actual --wheel-size
+     this way (rather than a raw transform:scale() on .wheel-container)
+     means the hub button and pointer — both already sized off --wheel-size
+     — scale in exact lockstep with the wheel, so zooming can never desync
+     the pointer from the rim the way an independent transform would. */
+  --wheel-size: calc(var(--wheel-size-base) * var(--wheel-zoom, 1));
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+/* An elliptical, downward-anchored pool rather than a uniform halo — reads
+   as a stage spotlight the wheel is standing in, grounding it against the
+   dark void instead of just glowing evenly in place. */
+.wheel-stage-glow {
+  position: absolute;
+  width: 122%; height: 118%;
+  background: radial-gradient(ellipse 58% 46% at 50% 58%, rgba(244,209,96,0.26) 0%, rgba(244,209,96,0.08) 48%, transparent 74%);
+  pointer-events: none;
+}
+.wheel-container {
+  position: relative;
+  width: var(--wheel-size);
+  aspect-ratio: 1 / 1;
+  filter: drop-shadow(0 20px 45px rgba(0,0,0,0.55));
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+.wheel-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* The only element that rotates every frame — isolated to its own
+   compositor layer so nothing else in the SVG needs to repaint. */
+.wheel-rotor {
+  transform-origin: 500px 500px;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.wheel-bulb { transform-origin: center; transform-box: fill-box; }
+.wheel-label { fill: var(--cream); font-family: var(--font-signage); font-weight: 600; letter-spacing: 0.01em; }
+
+/* A faceted gem/bud silhouette (narrow point down, cut shoulders at the
+   top) rather than a plain kite — reads as jewelry, not a UI arrow.
+   Sized and positioned entirely from --wheel-size (the same variable
+   .wheel-container and .draw-button use) rather than percentages of
+   .wheel-stage's own box. Root-cause fix: .wheel-stage's flex-allocated
+   height can legitimately differ from the wheel's actual rendered size
+   (e.g. extra top padding added elsewhere in the column for unrelated
+   reasons) — percentages of the wrong box put the pointer's tip deep
+   inside the wheel instead of at its rim. Anchoring to --wheel-size keeps
+   the pointer glued to the wheel's true edge no matter how much empty
+   space surrounds it. top:50%/left:50% matches the wheel's own center
+   (both are centered in .wheel-stage the same way), and the transform
+   places the pointer purely by wheel-size math: half the wheel's diameter
+   up to its top edge, plus a small 2.4%-of-wheel-size overlap into the
+   gold frame ring (matching the original design's overlap amount). */
+.wheel-pointer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--wheel-size) * 0.062);
+  aspect-ratio: 0.62/1;
+  transform: translate(-50%, calc(var(--wheel-size) * -0.524));
+  z-index: 6;
+  pointer-events: none;
+}
+/* Root cause of the "pointer jumps to the middle of the wheel while
+   spinning" bug: the tick-feedback wobble (pingPointer in app.js) used to
+   run a Web Animations keyframe DIRECTLY on this element with
+   `transform: translateX(-50%) rotate(...)`. A WAAPI animation replaces the
+   element's effective transform for its whole duration — since that
+   keyframe never included the `calc(var(--wheel-size) * -0.524)` vertical
+   offset above, every tick (fired many times per second for most of the
+   spin) snapped the pointer from the wheel's rim down to vertical-center
+   of .wheel-stage, i.e. visually "the middle of the wheel", then back.
+   Fix: this outer element's position/transform is now set ONLY here, in
+   CSS, and nothing else — app.js/wheel.js are prohibited from ever writing
+   to its transform or position. All motion effects (tick wobble, lock-in
+   flash) now target the inner .wheel-pointer-shape below instead, which
+   has no positioning transform of its own to clobber. */
+.wheel-pointer-shape {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold) 55%, #a9821f);
+  clip-path: polygon(50% 100%, 4% 34%, 18% 0%, 50% 10%, 82% 0%, 96% 34%);
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5));
+}
+.wheel-pointer-shape::after {
+  content: "";
+  position: absolute; left: 32%; top: 14%; width: 16%; height: 26%;
+  background: rgba(255,255,255,0.6);
+  border-radius: 50%;
+  filter: blur(1px);
+}
+
+.draw-stage {
+  position: absolute; inset: 0; z-index: 7;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+/* Sits behind .stage-reveal (DOM order) but covers the FULL stage, not
+   just the area behind the card — otherwise only a sliver of the wheel
+   directly behind the card's own box would blur, leaving the rest of it
+   (still visible around the card) fully sharp. The card itself is drawn
+   on top and never inherits this blur. */
+.stage-reveal-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(10,3,4,0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* Cream text (not gold) + a dark halo shadow and a subtle backdrop — the
+   wheel's own gold segments made gold-on-gold text unreadable whenever it
+   happened to spin to rest under this overlay. The backdrop is deliberately
+   lighter than .stage-reveal's below so this still reads as text "floating"
+   over the wheel rather than a boxed card, while staying legible against
+   any background (including a future custom photo background). */
+.stage-ready {
+  font-family: var(--font-signage);
+  font-size: clamp(26px, 3.6vw, 40px); color: var(--paper); letter-spacing: 0.18em;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 22px rgba(0,0,0,0.65);
+  background: rgba(20,6,8,0.4);
+  border: 1px solid rgba(212,175,55,0.3);
+  padding: 0.35em 1em;
+  border-radius: 999px;
+}
+.stage-countdown {
+  font-size: clamp(74px, 11.5vw, 136px); font-weight: 700; color: var(--paper);
+  text-shadow: 0 4px 16px rgba(0,0,0,0.9), 0 0 34px rgba(0,0,0,0.65);
+  font-family: var(--font-signage);
+  background: rgba(20,6,8,0.38);
+  border: 1px solid rgba(212,175,55,0.28);
+  padding: 0.05em 0.42em;
+  border-radius: 50%;
+  line-height: 1;
+}
+.stage-reveal {
+  /* Stays pointer-events:none (inherited from .draw-stage) on purpose — the
+     draw button sits directly underneath this card at the wheel's center,
+     and clicks must keep passing through the card's text/background to
+     reach it (that's how "TIẾP TỤC QUAY" has always been clickable while a
+     reveal is still showing). Only .yield-prize-btn and .reveal-close-btn
+     re-enable pointer-events, so they're the exceptions, not the whole
+     card — see those rules below. */
+  position: relative;
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+  background: rgba(15,5,6,0.9);
+  border: 1px solid rgba(212,175,55,0.5);
+  border-radius: 20px;
+  padding: 22px 40px;
+}
+/* Two small twinkling sparkle glints at opposite corners — a cheap,
+   framing touch (no canvas/particle work, just two pseudo-elements with
+   the same bulb-twinkle-style keyframe already used on the wheel rim) to
+   match the reference's "sparkling frame" around the popup. */
+.stage-reveal::before, .stage-reveal::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  background: radial-gradient(circle, #fff9e0 0%, rgba(244,209,96,0.9) 45%, transparent 75%);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: bulb-twinkle 1.4s ease-in-out infinite;
+}
+.stage-reveal::before { top: -6px; left: -6px; animation-delay: 0.2s; }
+.stage-reveal::after { bottom: -6px; right: -6px; animation-delay: 0.7s; }
+/* Lets the host dismiss the announcement without waiting/re-spinning —
+   purely a visibility toggle (js/app.js just clears #drawStage), never
+   touches winner data, prize state, or the eligible pool. */
+.reveal-close-btn {
+  pointer-events: auto;
+  position: absolute;
+  top: 10px; right: 10px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(212,175,55,0.5);
+  color: var(--gold-pale);
+}
+.reveal-close-btn svg { width: 14px; height: 14px; }
+.reveal-close-btn:hover { background: rgba(212,175,55,0.22); color: var(--gold-light); }
+.reveal-congrats { font-family: var(--font-signage); font-size: clamp(15px, 1.6vw, 20px); color: var(--gold-light); letter-spacing: 0.08em; text-transform: uppercase; }
+.reveal-jp { font-family: var(--font-signage); font-size: clamp(11px, 1.1vw, 14px); opacity: 0.8; }
+.reveal-name {
+  font-family: var(--font-title);
+  font-size: clamp(32px, 4.4vw, 58px); font-weight: 700; color: var(--paper);
+  text-shadow: 0 0 30px rgba(212,175,55,0.6);
+}
+.reveal-meta { font-family: var(--font-signage); font-size: clamp(12px, 1.3vw, 16px); opacity: 0.8; letter-spacing: 0.06em; }
+
+.reveal-prize-divider { width: 100%; height: 1px; margin: 10px 0 8px; background: rgba(212,175,55,0.3); }
+/* Answers "which prize, and what is it" directly in the popup, per the
+   reference — derived from the same `prize` object runDraw() already
+   closes over (no new data field, just displaying what's already there). */
+.reveal-prize-line {
+  font-family: var(--font-signage);
+  font-size: clamp(14px, 1.5vw, 18px); font-weight: 700; letter-spacing: 0.05em;
+  color: var(--gold-light);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+}
+/* Quiet, secondary action inside the reveal card — deliberately far less
+   prominent than the gold draw button, per the design skill's rule that
+   secondary controls stay visually subordinate. Disabled (no winner record
+   yet) until Phase 9 finishes, then lights up. */
+.yield-prize-btn {
+  /* The one deliberate exception to .stage-reveal's pointer-events:none —
+     re-enabled on just this element so it's clickable without blocking
+     click-through to the draw button underneath anywhere else on the card. */
+  pointer-events: auto;
+  margin-top: 14px;
+  min-height: 44px; /* comfortable touch target, not just visually present */
+  background: rgba(0,0,0,0.3);
+  color: var(--gold-pale);
+  border: 1px solid rgba(212,175,55,0.4);
+  font-family: var(--font-signage);
+  font-size: 14px; letter-spacing: 0.05em;
+  padding: 12px 28px;
+  border-radius: 999px;
+}
+.yield-prize-btn:hover:not(:disabled) { background: rgba(212,175,55,0.16); }
+.yield-prize-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.redraw-now-btn { border-color: var(--gold); color: var(--gold-light); }
+.redraw-now-btn:hover { background: rgba(212,175,55,0.2); }
+
+/* Lives right in the wheel's center hub instead of below the wheel — the
+   hub was purely decorative before (see wheel.js), now it's the button.
+   Sized off the same --wheel-size the wheel itself uses (~23.6% of the
+   diameter, matching wheel.js's HUB_R), so it scales in lockstep at every
+   breakpoint and stays a real click target even on a small wheel. */
+.draw-button {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--wheel-size) * 0.236);
+  aspect-ratio: 1 / 1;
+  z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  /* Percentage padding on an absolutely positioned element resolves
+     against its CONTAINING BLOCK's width (.wheel-stage, which is much
+     wider than the button itself), not the button's own width — "4%"
+     here was silently computing as ~30%+ of the button's actual diameter
+     at breakpoints where the stage is proportionally wider than the wheel,
+     starving the text of room and forcing the flex column past the
+     button's aspect-ratio-derived height. calc() against --wheel-size (the
+     same variable the button's own width is derived from) keeps padding
+     proportional to the button itself at every breakpoint. */
+  padding: calc(var(--wheel-size) * 0.0094);
+  border-radius: 50%;
+  font-weight: 800; letter-spacing: 0.02em; text-align: center;
+  color: var(--gold-pale);
+  background: radial-gradient(circle at 42% 34%, #9a1a2e, #7a0e1f 55%, #4a0812 100%);
+  border: 3px solid var(--gold);
+  box-shadow: 0 8px 22px rgba(0,0,0,0.5), inset 0 0 18px rgba(0,0,0,0.45), 0 0 0 6px rgba(244,209,96,0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+/* Font-size derives from --wheel-size (the same variable that sets this
+   button's own diameter), not vw — a viewport-width-based clamp used to
+   size this text independently of the button, so on breakpoints where
+   --wheel-size is capped by vh rather than vw (small-height laptop
+   screens), the text could stay at its vw-driven size while the button
+   itself shrank well below it, forcing the flex column's content past the
+   button's aspect-ratio-derived height and breaking the required perfect
+   circle. Tying font-size to --wheel-size keeps the text proportional to
+   the button at every breakpoint, so it always fits inside the circle. */
+.draw-button-vn { font-family: var(--font-signage); font-size: clamp(9px, calc(var(--wheel-size) * 0.0155), 19px); letter-spacing: 0.03em; line-height: 1.15; }
+.draw-button-jp { font-family: var(--font-signage); font-size: clamp(6px, calc(var(--wheel-size) * 0.0075), 10px); font-weight: 600; opacity: 0.8; margin-top: 2px; }
+.draw-button:not(:disabled):hover {
+  transform: translate(-50%, -50%) scale(1.04);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.55), inset 0 0 18px rgba(0,0,0,0.45), 0 0 0 8px rgba(244,209,96,0.22);
+}
+.draw-button:not(:disabled):active { transform: translate(-50%, -50%) scale(0.97); }
+.draw-button:disabled { filter: grayscale(0.4) brightness(0.65); cursor: not-allowed; box-shadow: none; }
+
+/* -------- Bottom action row: a quiet "Trộn nhân viên" pill offset to the
+   left of the bolder "QUAY NGAY" pill, which mirrors the hub button so the
+   primary action is reachable without aiming for the wheel's center. Both
+   draw buttons share one disabled state (js/app.js keeps them in sync) and
+   one fairness contract — the hub button is still the one wheel.js/
+   lottery.js actually receive clicks from in the existing flow; the pill
+   below simply forwards its click.
+   True-centering fix: a plain flex row with justify-content:center centers
+   the PAIR, not the primary button alone — with two differently-sized
+   siblings, that visibly pushes "QUAY NGAY" off the wheel's actual center
+   axis by roughly half the side button's width. A 1fr/auto/1fr grid solves
+   this the same way a page title with equal-width side slots does
+   elsewhere in this app (see .live-header-side): the side button occupies
+   the left 1fr track (pushed to its far edge via justify-self:end), the
+   primary button sits in the middle "auto" track, and the empty right 1fr
+   track balances it — so the middle track's center is always the row's
+   true center regardless of what the left track contains. -------- */
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 30px;
+  width: 100%; max-width: 680px;
+}
+.action-pill {
+  display: inline-flex; align-items: center; gap: 10px;
+  border-radius: 999px;
+  text-align: left;
+}
+.action-pill-text { display: flex; flex-direction: column; line-height: 1.2; }
+.action-pill-side {
+  justify-self: end;
+  gap: 7px;
+  padding: 6px 10px;
+  background: rgba(0,0,0,0.3);
+  color: var(--gold-pale);
+  border: 1px solid rgba(212,175,55,0.4);
+}
+.action-pill-side svg { width: 11px; height: 11px; flex-shrink: 0; }
+/* Still comfortably tappable (well above the ~40px touch-target floor
+   used elsewhere in the app) even after trimming padding/icon/font down
+   to roughly 65-70% of their prior size — just no longer sized to match
+   the primary button's weight. */
+.action-pill-side .action-pill-text strong { font-family: var(--font-signage); font-size: 10px; font-weight: 800; letter-spacing: 0.02em; }
+.action-pill-side .action-pill-text small { font-family: var(--font-signage); font-size: 8px; opacity: 0.75; letter-spacing: 0.02em; }
+.action-pill-side:hover:not(:disabled) { background: rgba(212,175,55,0.16); }
+.action-pill-side:disabled { opacity: 0.35; cursor: not-allowed; }
+.action-pill-primary {
+  justify-content: center;
+  padding: 10px 24px;
+  color: var(--cream);
+  background: linear-gradient(160deg, var(--red), var(--red-deep));
+  box-shadow: 0 6px 18px rgba(192,20,44,0.45);
+  border: 1px solid var(--gold);
+}
+.action-pill-primary svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--gold-light); }
+.action-pill-primary .action-pill-text strong { font-family: var(--font-signage); font-size: 24px; font-weight: 800; letter-spacing: 0.05em; color: var(--gold-light); text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+.action-pill-primary .action-pill-text small { font-family: var(--font-signage); font-size: 11px; opacity: 0.85; letter-spacing: 0.02em; }
+.action-pill-primary:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(192,20,44,0.6); }
+.action-pill-primary:active:not(:disabled) { transform: scale(0.98); }
+.action-pill-primary:disabled { filter: grayscale(0.4) brightness(0.75); cursor: not-allowed; box-shadow: none; }
+
+.shortcut-hint {
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap;
+  font-family: var(--font-signage);
+  font-size: 11px; opacity: 0.6; letter-spacing: 0.03em; margin: 0;
+}
+.shortcut-hint-label { opacity: 0.75; margin-right: 2px; }
+.shortcut-hint kbd {
+  font-family: var(--font-signage);
+  font-size: 10px; font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(212,175,55,0.35);
+  color: var(--gold-pale);
+}
+
+/* -------- Winner panel: same card as .prize-panel, header carries the
+   signature mai-blossom icon so both side cards read as one family.
+   The left column naturally reads as visually "heavier" than this one —
+   more borders (two stacked cards), a search box, a dense data table —
+   while this side is just a simple list. Rather than widening the panel
+   or adding new components (which would fight the brief's "tối giản"
+   goal), a few quiet touches nudge its visual weight up to match: a soft
+   outer glow layered onto the existing inset shadow, a thin gradient
+   accent line across the top edge (echoing the gold accent bar already
+   used on .prize-panel-body), and a subtle glow under the title text. -------- */
+.winner-panel {
+  position: relative;
+  box-shadow: inset 0 0 30px rgba(0,0,0,0.25), 0 0 26px rgba(212,175,55,0.10);
+}
+.winner-panel::before {
+  content: "";
+  position: absolute; top: 0; left: 14%; right: 14%; height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, transparent, var(--gold-light) 25%, var(--gold) 50%, var(--gold-light) 75%, transparent);
+  opacity: 0.85;
+}
+.winner-panel-title {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  text-shadow: 0 0 16px rgba(212,175,55,0.35);
+}
+.winner-panel-icon { width: 14px; height: 14px; color: var(--gold-light); flex-shrink: 0; filter: drop-shadow(0 0 5px rgba(212,175,55,0.5)); }
+.winner-panel-icon svg { display: block; width: 100%; height: 100%; }
+.winner-rank {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  font-family: var(--font-signage); font-size: 10px; font-weight: 700;
+  background: rgba(212,175,55,0.18); color: var(--gold-light);
+  margin-right: 6px; flex-shrink: 0;
+}
+
+/* -------- Employee list modal — the permanent side panel from the prior
+   layout is now on-demand (opened by #viewEmployeeListBtn), matching the
+   reference composition which has no always-visible employee list. Reuses
+   the existing #employeeListPanel/#liveEmployeeSearch/#employeeTotalCount
+   rendering untouched (js/app.js's renderEmployeePanel has zero logic
+   change), just relocated inside this card. -------- */
+.employee-modal {
+  position: fixed; inset: 0; z-index: 9200;
+  display: flex; align-items: center; justify-content: center;
+}
+.employee-modal-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(10,3,4,0.72);
+}
+.employee-modal-card {
+  position: relative;
+  width: min(560px, 88vw);
+  max-height: 78vh;
+  display: flex; flex-direction: column;
+  background: linear-gradient(165deg, rgba(40,10,14,0.98), rgba(15,5,6,0.98));
+  border: 1px solid rgba(212,175,55,0.45);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  padding: 20px 22px;
+  color: var(--cream);
+}
+.employee-modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.employee-modal-header h2 {
+  font-family: var(--font-signage); font-size: 15px; letter-spacing: 0.1em;
+  color: var(--gold-light);
+}
+.employee-modal-close {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(212,175,55,0.4);
+  background: rgba(255,255,255,0.05);
+  color: var(--gold-pale);
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.employee-modal-close:hover { background: rgba(212,175,55,0.18); }
+.employee-modal-close svg { width: 15px; height: 15px; }
+.employee-modal .employee-list { max-height: none; }
