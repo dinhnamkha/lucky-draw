@@ -1,6 +1,6 @@
-# TẾT 2027 LUCKY DRAW
+# CONDOR — LUCKY DRAW
 
-Ứng dụng bốc thăm trúng thưởng offline cho sự kiện Tết công ty. Chạy 100% ngoại tuyến — không cần internet, không cần cài đặt gì.
+Hệ thống bốc thăm trúng thưởng offline dùng chung cho các sự kiện nội bộ của CONDOR (Tết Sum Vầy, Year End Party, Company Anniversary, Employee Lucky Draw, Opening Ceremony...). Chạy 100% ngoại tuyến — không cần internet, không cần cài đặt gì. Mỗi sự kiện chỉ cần cấu hình lại Tên sự kiện, danh sách nhân viên, giải thưởng, Logo, Background và âm thanh trong Admin Panel — không cần sửa code.
 
 ## Cách chạy ứng dụng
 
@@ -47,6 +47,25 @@ Client ID/API Key ở đây không phải thông tin bí mật (Google giới h�
 
 ---
 
+## Logo / Background / Âm thanh từ Google Drive (tùy chọn, chỉ dùng được khi online)
+
+Ngoài upload trực tiếp từ máy (luôn hoạt động, kể cả offline), mục **"4. Thương hiệu"** và **"5. Âm thanh"** trong Admin Panel còn có nút **"☁ Chọn từ Google Drive"** cạnh mỗi nút Upload — cho Logo, Background và cả 3 loại âm thanh (Nhạc nền, Đếm ngược, Chiến thắng). Dùng đúng **Google Drive Picker** (khung chọn file chính thức của Google) — admin **không cần** copy link hay tìm File ID, chỉ cần đăng nhập và bấm chọn file như dùng Google Drive bình thường.
+
+Cách dùng:
+1. Bấm **"☁ Chọn từ Google Drive"**. Lần đầu tiên, trình duyệt mở khung đăng nhập Google + màn hình cấp quyền — chỉ cần làm 1 lần, các lần bấm sau (trong cùng phiên làm việc) mở thẳng khung chọn file, không hỏi đăng nhập lại.
+2. Trong khung Google Drive Picker hiện ra, duyệt và chọn đúng file (ảnh hoặc âm thanh) — **không cần** file phải để chế độ chia sẻ công khai, chỉ cần đó là file admin có quyền truy cập trong Drive của họ.
+3. Hệ thống tự tải file về và hiện bản xem trước (ảnh hoặc trình phát âm thanh) — kiểm tra đúng file rồi mới bấm **Áp dụng**. Chưa bấm Áp dụng thì Logo/Background/Âm thanh hiện tại **không đổi**.
+4. Nếu chưa đăng nhập, bị từ chối quyền, mất kết nối, hoặc file sai định dạng, ô báo lỗi hiện ngay bên dưới bằng tiếng Việt dễ hiểu — không làm hỏng hay xoá Logo/Background/Âm thanh đang dùng.
+
+Cơ chế lấy file dùng **Google Identity Services (OAuth) + Google Picker API** — đúng chuẩn tích hợp Drive cho ứng dụng chạy hoàn toàn phía trình duyệt, giống hệt cơ chế "Import từ Google Drive" đã có sẵn cho Excel nhân viên/giải thưởng (dùng chung 1 lần đăng nhập, 1 lần cấu hình Client ID/API Key).
+
+Ghi chú:
+- Background chọn từ Drive cũng được tự động nén/resize giống hệt ảnh upload từ máy; nếu ảnh không đúng tỉ lệ 16:9, hệ thống chỉ **cảnh báo nhẹ** (không chặn) và vẫn cho áp dụng.
+- Âm thanh xem trước dùng trình phát có nút bấm riêng (không tự động phát) — đúng theo quy định trình duyệt hiện đại chỉ cho phát âm thanh sau khi người dùng tự bấm play, giống hệt cách Live Draw yêu cầu bấm "ÂM THANH ON" trước khi vào chương trình.
+- Hiệu ứng âm thanh khi quay bánh xe, pháo hoa, confetti hiện do trình duyệt tự tạo trực tiếp (không phải file), nên chưa có nút cấu hình riêng để thay bằng file ngoài cho các hiệu ứng này.
+
+---
+
 ## Hướng dẫn sử dụng nhanh (dành cho người không biết lập trình)
 
 ### 1. Import danh sách nhân viên
@@ -67,19 +86,19 @@ Client ID/API Key ở đây không phải thông tin bí mật (Google giới h�
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
 
 ### 4. Upload Logo công ty
-- Mục **"1. Thông tin sự kiện"**: bấm **Upload Company Logo** (PNG/JPG/SVG, tối đa 5MB).
-- Đồng thời có thể nhập Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật, rồi bấm **Lưu thông tin sự kiện**.
+- Mục **"4. Thương hiệu (Logo & Background)"**: bấm **Upload Logo** (PNG/JPG/SVG, tối đa 5MB) hoặc **☁ Chọn từ Google Drive** (xem mục riêng phía trên).
+- Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật vẫn nhập ở mục **"1. Thông tin sự kiện"**, rồi bấm **Lưu thông tin sự kiện**.
 
 ### 5. Upload Background cho Live Draw (tùy chọn)
-- Mục **"5. Background Live Draw"**: bấm **Upload Background** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu).
+- Vẫn ở mục **"4. Thương hiệu (Logo & Background)"**, phần **Background Live Draw**: bấm **Upload Background** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu) hoặc **☁ Chọn từ Google Drive**.
 - Chọn **chế độ hiển thị**: Cover (phủ toàn màn hình, mặc định) / Contain (hiện toàn bộ ảnh) / Center (giữ nguyên tỉ lệ, căn giữa).
 - Chọn **vị trí** bằng nút Top/Center/Bottom hoặc kéo slider X/Y tùy chỉnh — hữu ích khi ảnh nền có chi tiết quan trọng (logo, hoa mai...) cần tránh bị vòng quay che mất.
 - Chỉnh 4 lớp phủ (**Dark / Red / Gold Overlay**, **Vignette**) để đảm bảo chữ và vòng quay vẫn nổi bật dù ảnh nền sáng hay nhiều chi tiết.
 - Khung xem trước tỷ lệ 16:9 bên phải hiển thị đúng những gì sẽ chiếu trên Live Draw thật.
-- Bấm **Reset mặc định** để xóa background tùy chỉnh và quay về nền Tết mặc định của hệ thống.
+- Bấm **Reset mặc định** để xóa background tùy chỉnh và quay về nền mặc định của hệ thống.
 
 ### 6. Upload âm thanh (tùy chọn)
-- Mục **"4. Âm thanh"**: upload Nhạc nền, Âm đếm ngược, Âm chiến thắng (.mp3/.wav/.ogg).
+- Mục **"5. Âm thanh"**: upload Nhạc nền, Âm đếm ngược, Âm chiến thắng (.mp3/.wav/.ogg) hoặc bấm **Google Drive** cho từng loại.
 - Nếu không upload, hệ thống tự dùng âm thanh mặc định (tạo trực tiếp bằng trình duyệt) — chương trình vẫn có tiếng đếm ngược và tiếng chiến thắng bình thường.
 
 ### 7. Bắt đầu Live Draw
@@ -130,6 +149,7 @@ tet-2027-lucky-draw/
 │   ├── wheel.js                # Lucky Wheel (SVG, animation, opacity, shuffle)
 │   ├── background.js            # Custom background Live Draw (ảnh nền + overlay)
 │   ├── excel.js                   # Import nhân viên + giải thưởng từ Excel
+│   ├── drive-import.js             # Google Picker + OAuth: Excel nhân viên/giải thưởng VÀ Logo/Background/Âm thanh
 │   ├── export.js                   # Xuất kết quả + mẫu Excel
 │   ├── lottery.js                   # Logic random công bằng, không trùng người thắng
 │   ├── audio.js                      # Âm thanh (mặc định + upload)

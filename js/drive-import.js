@@ -152,5 +152,94 @@
     return fetchDriveDocAsFile(doc, token);
   }
 
-  global.DriveImport = { pickExcelFileFromDrive: pickExcelFileFromDrive };
+  // ---------------------------------------------------------------
+  // Generic media picker — Logo / Background / Audio all reuse this
+  // instead of the Excel-only flow above. Same auth (shared token cache,
+  // so a Logo pick right after an Excel pick doesn't re-prompt sign-in),
+  // just a mime-type-filtered DocsView instead of the xlsx/Sheets one.
+  //
+  // Deliberately downloads via the OAuth access token
+  // (`Authorization: Bearer ...`), NOT the API key + `alt=media` public
+  // endpoint — that means the picked file does NOT need to be shared
+  // "Anyone with the link"; drive.file scope grants access to whatever
+  // the admin explicitly selects in the Picker, which is exactly enough
+  // to read that one file back.
+  // ---------------------------------------------------------------
+  function showMediaPicker(apiKey, token, opts) {
+    return new Promise(function (resolve, reject) {
+      try {
+        // opts.imagesView is resolved here (not by the caller) because
+        // `google.picker.ViewId` only exists once ensureGoogleApisLoaded()
+        // has resolved — callers bind their config at page-load time,
+        // long before that script has loaded.
+        var viewId = opts.imagesView ? global.google.picker.ViewId.DOCS_IMAGES : global.google.picker.ViewId.DOCS;
+        var view = new global.google.picker.DocsView(viewId)
+          .setMimeTypes(opts.mimeTypes)
+          .setSelectFolderEnabled(false);
+        var picker = new global.google.picker.PickerBuilder()
+          .setTitle(opts.title || 'Chọn file từ Google Drive')
+          .addView(view)
+          .setOAuthToken(token)
+          .setDeveloperKey(apiKey)
+          .setCallback(function (data) {
+            if (data.action === global.google.picker.Action.PICKED) {
+              resolve(data.docs[0]);
+            } else if (data.action === global.google.picker.Action.CANCEL) {
+              resolve(null);
+            }
+          })
+          .build();
+        picker.setVisible(true);
+      } catch (e) {
+        reject(new Error('API Key không hợp lệ: ' + e.message));
+      }
+    });
+  }
+
+  async function fetchDriveDocAsBlob(doc, token) {
+    var url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(doc.id) + '?alt=media';
+    var res;
+    try {
+      res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    } catch (e) {
+      throw new Error('Không thể kết nối tới Google Drive. Kiểm tra lại kết nối Internet.');
+    }
+    if (!res.ok) {
+      if (res.status === 404) throw new Error('File này không còn tồn tại trên Google Drive (có thể đã bị xóa).');
+      if (res.status === 403) throw new Error('Không có quyền truy cập file này trên Google Drive.');
+      if (res.status === 401) throw new Error('Phiên đăng nhập Google đã hết hạn — vui lòng thử lại.');
+      throw new Error('Không tải được file từ Google Drive (HTTP ' + res.status + ').');
+    }
+    var blob = await res.blob();
+    return { blob: blob, mimeType: doc.mimeType || blob.type, name: doc.name };
+  }
+
+  /**
+   * Opens Google sign-in (if needed) then a mime-type-filtered Drive
+   * picker for Logo / Background / Audio. Resolves `null` if the admin
+   * cancels; resolves `{blob, mimeType, name}` on a real pick; rejects
+   * with a Vietnamese-language Error for anything else.
+   * @param {string} clientId
+   * @param {string} apiKey
+   * @param {{mimeTypes: string, title?: string, imagesView?: boolean}} opts
+   * @returns {Promise<{blob: Blob, mimeType: string, name: string}|null>}
+   */
+  async function pickMediaFileFromDrive(clientId, apiKey, opts) {
+    if (!clientId || !apiKey) {
+      throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục "⚙ Cấu hình Google Drive" ở phần Danh sách nhân viên.');
+    }
+    if (!navigator.onLine) {
+      throw new Error('Không có kết nối Internet — tính năng Google Drive cần mạng.');
+    }
+    await ensureGoogleApisLoaded();
+    var token = await getAccessToken(clientId);
+    var doc = await showMediaPicker(apiKey, token, opts);
+    if (!doc) return null;
+    return fetchDriveDocAsBlob(doc, token);
+  }
+
+  global.DriveImport = {
+    pickExcelFileFromDrive: pickExcelFileFromDrive,
+    pickMediaFileFromDrive: pickMediaFileFromDrive
+  };
 })(window);

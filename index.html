@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TẾT 2027 — LUCKY DRAW</title>
+<title>CONDOR — LUCKY DRAW</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/animations.css">
 <link rel="stylesheet" href="css/responsive.css">
@@ -62,14 +62,6 @@
         </div>
         <button type="submit" class="btn btn-primary">Lưu thông tin sự kiện</button>
       </form>
-      <div class="logo-upload-row">
-        <img id="adminLogoPreview" class="logo-preview hidden" alt="Logo công ty">
-        <label class="btn btn-outline file-btn">
-          Upload Company Logo
-          <input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml" hidden>
-        </label>
-        <span class="hint">PNG, JPG hoặc SVG — tối đa 5MB</span>
-      </div>
     </section>
 
     <!-- Employee Management -->
@@ -159,37 +151,35 @@
       <div id="adminPrizeList" class="admin-scroll-list prize-list"></div>
     </section>
 
-    <!-- Audio -->
-    <section class="admin-card">
-      <h2>4. Âm thanh <span class="jp">/ 音声</span></h2>
-      <div class="audio-upload-grid">
-        <div class="audio-upload-item">
-          <strong>Nhạc nền (Background Music)</strong>
-          <label class="btn btn-outline file-btn">Upload
-            <input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <span id="adminAudioStatus_background" class="hint">Chưa có (dùng âm mặc định)</span>
-        </div>
-        <div class="audio-upload-item">
-          <strong>Âm đếm ngược (Countdown)</strong>
-          <label class="btn btn-outline file-btn">Upload
-            <input type="file" id="adminAudioInput_countdown" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <span id="adminAudioStatus_countdown" class="hint">Chưa có (dùng âm mặc định)</span>
-        </div>
-        <div class="audio-upload-item">
-          <strong>Âm chiến thắng (Victory)</strong>
-          <label class="btn btn-outline file-btn">Upload
-            <input type="file" id="adminAudioInput_victory" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <span id="adminAudioStatus_victory" class="hint">Chưa có (dùng âm mặc định)</span>
+    <!-- Branding: Logo + Background -->
+    <section class="admin-card admin-card-wide">
+      <h2>4. Thương hiệu (Logo &amp; Background) <span class="jp">/ ブランディング</span></h2>
+
+      <h3 class="admin-subhead">Logo</h3>
+      <div class="logo-upload-row">
+        <img id="adminLogoPreview" class="logo-preview hidden" alt="Logo công ty">
+        <label class="btn btn-outline file-btn">
+          Upload Logo
+          <input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml" hidden>
+        </label>
+        <button type="button" id="adminLogoDriveBtn" class="btn btn-outline">
+          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+          Chọn từ Google Drive
+        </button>
+        <span class="hint">Máy tính: PNG, JPG hoặc SVG (tối đa 5MB) — Google Drive: PNG, JPG hoặc WEBP</span>
+      </div>
+      <div id="adminLogoDriveError" class="text-error hint"></div>
+      <div id="adminLogoDrivePreviewWrap" class="drive-media-preview hidden">
+        <img id="adminLogoDrivePreviewImg" class="drive-media-preview-img" alt="Xem trước logo từ Google Drive">
+        <div class="drive-media-preview-actions">
+          <button type="button" id="adminLogoDriveApplyBtn" class="btn btn-primary">Áp dụng</button>
+          <button type="button" id="adminLogoDriveCancelBtn" class="btn btn-outline">Hủy</button>
         </div>
       </div>
-    </section>
 
-    <!-- Live Draw Background -->
-    <section class="admin-card admin-card-wide">
-      <h2>5. Background Live Draw <span class="jp">/ 背景画像</span></h2>
+      <div class="admin-divider" aria-hidden="true"></div>
+
+      <h3 class="admin-subhead">Background Live Draw</h3>
       <div class="bg-admin-grid">
         <div class="bg-admin-controls">
           <div class="import-row">
@@ -197,10 +187,24 @@
               Upload Background
               <input type="file" id="adminBgInput" accept="image/png,image/jpeg,image/webp" hidden>
             </label>
+            <button type="button" id="adminBgDriveBtn" class="btn btn-outline">
+              <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+              Chọn từ Google Drive
+            </button>
             <button type="button" id="adminBgResetBtn" class="btn btn-outline btn-danger-outline">Reset mặc định</button>
           </div>
           <span id="adminBgStatus" class="hint">Đang dùng nền Tết mặc định (chưa upload)</span>
           <span class="hint">PNG, JPG hoặc WEBP — khuyến nghị 1920×1080 (16:9), tối đa 8MB</span>
+
+          <div id="adminBgDriveError" class="text-error hint"></div>
+          <div id="adminBgDriveWarning" class="callout-warn hint hidden">Khuyến nghị sử dụng ảnh nền 1920×1080 (16:9) để có chất lượng hiển thị tốt nhất.</div>
+          <div id="adminBgDrivePreviewWrap" class="drive-media-preview hidden">
+            <img id="adminBgDrivePreviewImg" class="drive-media-preview-img drive-media-preview-img-wide" alt="Xem trước background từ Google Drive">
+            <div class="drive-media-preview-actions">
+              <button type="button" id="adminBgDriveApplyBtn" class="btn btn-primary">Áp dụng</button>
+              <button type="button" id="adminBgDriveCancelBtn" class="btn btn-outline">Hủy</button>
+            </div>
+          </div>
 
           <label>Chế độ hiển thị
             <select id="adminBgFitMode">
@@ -253,6 +257,71 @@
       </div>
     </section>
 
+    <!-- Audio -->
+    <section class="admin-card">
+      <h2>5. Âm thanh <span class="jp">/ 音声</span></h2>
+      <div class="audio-upload-grid">
+        <div class="audio-upload-item">
+          <strong>Nhạc nền (Background Music)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <button type="button" id="adminAudioDriveBtn_background" class="btn btn-outline">
+            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+            Google Drive
+          </button>
+          <span id="adminAudioStatus_background" class="hint">Chưa có (dùng âm mặc định)</span>
+          <div id="adminAudioDriveError_background" class="text-error hint"></div>
+          <div id="adminAudioDrivePreviewWrap_background" class="drive-media-preview hidden">
+            <audio id="adminAudioDrivePreviewPlayer_background" controls preload="none"></audio>
+            <div class="drive-media-preview-actions">
+              <button type="button" id="adminAudioDriveApplyBtn_background" class="btn btn-primary">Áp dụng</button>
+              <button type="button" id="adminAudioDriveCancelBtn_background" class="btn btn-outline">Hủy</button>
+            </div>
+          </div>
+        </div>
+        <div class="audio-upload-item">
+          <strong>Âm đếm ngược (Countdown)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_countdown" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <button type="button" id="adminAudioDriveBtn_countdown" class="btn btn-outline">
+            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+            Google Drive
+          </button>
+          <span id="adminAudioStatus_countdown" class="hint">Chưa có (dùng âm mặc định)</span>
+          <div id="adminAudioDriveError_countdown" class="text-error hint"></div>
+          <div id="adminAudioDrivePreviewWrap_countdown" class="drive-media-preview hidden">
+            <audio id="adminAudioDrivePreviewPlayer_countdown" controls preload="none"></audio>
+            <div class="drive-media-preview-actions">
+              <button type="button" id="adminAudioDriveApplyBtn_countdown" class="btn btn-primary">Áp dụng</button>
+              <button type="button" id="adminAudioDriveCancelBtn_countdown" class="btn btn-outline">Hủy</button>
+            </div>
+          </div>
+        </div>
+        <div class="audio-upload-item">
+          <strong>Âm chiến thắng (Victory)</strong>
+          <label class="btn btn-outline file-btn">Upload
+            <input type="file" id="adminAudioInput_victory" accept=".mp3,.wav,.ogg,audio/*" hidden>
+          </label>
+          <button type="button" id="adminAudioDriveBtn_victory" class="btn btn-outline">
+            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+            Google Drive
+          </button>
+          <span id="adminAudioStatus_victory" class="hint">Chưa có (dùng âm mặc định)</span>
+          <div id="adminAudioDriveError_victory" class="text-error hint"></div>
+          <div id="adminAudioDrivePreviewWrap_victory" class="drive-media-preview hidden">
+            <audio id="adminAudioDrivePreviewPlayer_victory" controls preload="none"></audio>
+            <div class="drive-media-preview-actions">
+              <button type="button" id="adminAudioDriveApplyBtn_victory" class="btn btn-primary">Áp dụng</button>
+              <button type="button" id="adminAudioDriveCancelBtn_victory" class="btn btn-outline">Hủy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="hint">Âm hiệu ứng (quay bánh xe, pháo hoa, confetti) hiện do trình duyệt tự tạo trực tiếp, không phải file — chưa có khe cấu hình riêng để thay bằng file ngoài.</p>
+    </section>
+
     <!-- Draw Results -->
     <section class="admin-card admin-card-wide">
       <h2>6. Kết quả quay thưởng <span class="jp">/ 抽選結果</span></h2>
@@ -299,6 +368,14 @@
       <img id="liveLogo" class="live-logo" alt="Logo" style="display:none">
     </div>
     <div class="live-header-text">
+      <!-- Fixed SYSTEM TITLE — the permanent product identity, shared by
+           every event this system runs (Tết, Year End Party, Anniversary,
+           Opening Ceremony...). Never admin-editable, never hard-codes a
+           specific year/event. #liveCompanyName right below it is a
+           separate, still fully admin-editable field (unchanged) for
+           whatever the admin wants to add — the two can coexist without
+           being redundant since companyName defaults to empty. -->
+      <div class="live-system-title">CONDOR <span aria-hidden="true">·</span> LUCKY DRAW</div>
       <div id="liveCompanyName" class="live-company"></div>
       <div class="live-title-row">
         <span class="live-title-ornament left" aria-hidden="true"></span>
