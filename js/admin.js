@@ -30,6 +30,8 @@
     var preview = $('adminLogoPreview');
     if (AppState.logoUrl) { preview.src = AppState.logoUrl; preview.classList.remove('hidden'); }
     else preview.classList.add('hidden');
+    $('adminGoogleClientId').value = s.googleClientId || '';
+    $('adminGoogleApiKey').value = s.googleApiKey || '';
   }
 
   function bindSettingsForm() {
@@ -65,6 +67,20 @@
     });
   }
 
+  // Google Drive Client ID / API Key — one shared config used by both the
+  // employee and prize "Import từ Google Drive" buttons (see
+  // js/drive-import.js). Just plain settings persistence, same mechanism
+  // as the rest of bindSettingsForm().
+  function bindDriveConfig() {
+    $('adminGoogleConfigSaveBtn').addEventListener('click', async function () {
+      await AppState.saveSettings({
+        googleClientId: $('adminGoogleClientId').value.trim(),
+        googleApiKey: $('adminGoogleApiKey').value.trim()
+      });
+      showToast('Đã lưu cấu hình Google Drive.');
+    });
+  }
+
   // ---------------------------------------------------------------
   // Employee import & management
   // ---------------------------------------------------------------
@@ -97,49 +113,66 @@
     }).join('');
   }
 
+  // Shared by the local file input's change handler and the Google Drive
+  // picker button — same file, same validation/preview-free flow, either
+  // way. `file` is a real File object in both cases (Drive import wraps
+  // the downloaded bytes in one — see js/drive-import.js).
+  async function handleEmployeeExcelFile(file) {
+    if (!file) return;
+    if (global.isDrawing && global.isDrawing()) {
+      showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import danh sách nhân viên.');
+      return;
+    }
+    var summary = $('adminImportSummary');
+    summary.textContent = 'Đang đọc file...';
+    var result = await ExcelImport.importEmployeesFromFile(file);
+
+    if (result.errors.length) {
+      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
+      return;
+    }
+
+    var mode = 'append';
+    if (AppState.employees.length > 0) {
+      mode = window.confirm(
+        'Đã có ' + AppState.employees.length + ' nhân viên trong hệ thống.\n' +
+        'Chọn OK để THAY THẾ toàn bộ danh sách cũ bằng file mới.\n' +
+        'Chọn Cancel để THÊM VÀO danh sách hiện tại (bỏ qua MNV trùng).'
+      ) ? 'replace' : 'append';
+    }
+
+    var addedCount;
+    if (mode === 'replace') {
+      await AppState.replaceEmployees(result.employees);
+      addedCount = result.employees.length;
+    } else {
+      addedCount = await AppState.appendEmployees(result.employees);
+    }
+
+    var msg = 'Đã import thành công ' + addedCount + ' nhân viên.';
+    if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
+    summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
+      (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+    showToast(msg);
+    renderEmployeeAdminList('');
+    $('adminEmployeeSearch').value = '';
+  }
+
   function bindEmployeeManagement() {
     $('adminImportInput').addEventListener('change', async function (e) {
       var file = e.target.files[0];
-      if (!file) return;
-      if (global.isDrawing && global.isDrawing()) {
-        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import danh sách nhân viên.');
-        e.target.value = '';
-        return;
-      }
-      var summary = $('adminImportSummary');
-      summary.textContent = 'Đang đọc file...';
-      var result = await ExcelImport.importEmployeesFromFile(file);
+      await handleEmployeeExcelFile(file);
       e.target.value = '';
+    });
 
-      if (result.errors.length) {
-        summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
-        return;
+    $('adminImportDriveBtn').addEventListener('click', async function () {
+      var s = AppState.settings;
+      try {
+        var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
+        if (file) await handleEmployeeExcelFile(file);
+      } catch (err) {
+        showToast(err.message || 'Import từ Google Drive thất bại.');
       }
-
-      var mode = 'append';
-      if (AppState.employees.length > 0) {
-        mode = window.confirm(
-          'Đã có ' + AppState.employees.length + ' nhân viên trong hệ thống.\n' +
-          'Chọn OK để THAY THẾ toàn bộ danh sách cũ bằng file mới.\n' +
-          'Chọn Cancel để THÊM VÀO danh sách hiện tại (bỏ qua MNV trùng).'
-        ) ? 'replace' : 'append';
-      }
-
-      var addedCount;
-      if (mode === 'replace') {
-        await AppState.replaceEmployees(result.employees);
-        addedCount = result.employees.length;
-      } else {
-        addedCount = await AppState.appendEmployees(result.employees);
-      }
-
-      var msg = 'Đã import thành công ' + addedCount + ' nhân viên.';
-      if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
-      summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-        (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
-      showToast(msg);
-      renderEmployeeAdminList('');
-      $('adminEmployeeSearch').value = '';
     });
 
     $('adminEmployeeSearch').addEventListener('input', function (e) {
@@ -317,6 +350,75 @@
   // ---------------------------------------------------------------
   var pendingPrizeImport = null;
 
+  // Shared by the local file input's change handler and the Google Drive
+  // picker button — builds the same preview + confirm/cancel UI either way.
+  async function handlePrizeExcelFile(file) {
+    if (!file) return;
+    var summary = $('adminPrizeImportSummary');
+    var previewEl = $('adminPrizeImportPreview');
+    summary.textContent = 'Đang đọc file...';
+    previewEl.classList.add('hidden');
+    previewEl.innerHTML = '';
+    var result = await ExcelImport.importPrizesFromFile(file);
+
+    if (result.errors.length) {
+      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
+      return;
+    }
+
+    pendingPrizeImport = result.prizes;
+    var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file.';
+    if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
+    summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
+      (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+
+    previewEl.classList.remove('hidden');
+    previewEl.innerHTML =
+      '<div class="admin-table-head admin-prize-preview-row"><span>#</span><span>Tên giải</span><span>Chi tiết</span><span>SL</span></div>' +
+      result.prizes.map(function (p) {
+        return '<div class="admin-prize-preview-row">' +
+          '<span>' + p.order + '</span>' +
+          '<span>' + escapeHtml(p.nameVN) + '</span>' +
+          '<span>' + escapeHtml(p.description) + '</span>' +
+          '<span>' + p.quantity + '</span></div>';
+      }).join('') +
+      '<div class="form-actions">' +
+      '<button type="button" id="adminPrizeImportConfirmBtn" class="btn btn-primary">Xác nhận import</button>' +
+      '<button type="button" id="adminPrizeImportCancelBtn" class="btn btn-outline">Hủy</button>' +
+      '</div>';
+
+    $('adminPrizeImportConfirmBtn').addEventListener('click', async function () {
+      if (!pendingPrizeImport) return;
+      if (global.isDrawing && global.isDrawing()) {
+        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import giải thưởng.');
+        return;
+      }
+      var mode = 'append';
+      if (AppState.prizes.length > 0) {
+        mode = window.confirm(
+          'Đã có ' + AppState.prizes.length + ' giải trong hệ thống.\n' +
+          'Chọn OK để THAY THẾ toàn bộ danh sách giải cũ bằng file mới.\n' +
+          'Chọn Cancel để THÊM VÀO danh sách giải hiện tại.'
+        ) ? 'replace' : 'append';
+      }
+      var count = mode === 'replace'
+        ? await AppState.replacePrizes(pendingPrizeImport)
+        : await AppState.appendPrizes(pendingPrizeImport);
+      pendingPrizeImport = null;
+      previewEl.classList.add('hidden');
+      previewEl.innerHTML = '';
+      summary.innerHTML = '';
+      renderPrizeAdminList();
+      showToast('Đã import ' + count + ' giải thưởng.');
+    });
+    $('adminPrizeImportCancelBtn').addEventListener('click', function () {
+      pendingPrizeImport = null;
+      previewEl.classList.add('hidden');
+      previewEl.innerHTML = '';
+      summary.innerHTML = '';
+    });
+  }
+
   function bindPrizeExcelImport() {
     $('adminPrizeTemplateBtn').addEventListener('click', function () {
       ExportExcel.downloadPrizeTemplate();
@@ -324,71 +426,18 @@
 
     $('adminPrizeImportInput').addEventListener('change', async function (e) {
       var file = e.target.files[0];
-      if (!file) return;
-      var summary = $('adminPrizeImportSummary');
-      var previewEl = $('adminPrizeImportPreview');
-      summary.textContent = 'Đang đọc file...';
-      previewEl.classList.add('hidden');
-      previewEl.innerHTML = '';
-      var result = await ExcelImport.importPrizesFromFile(file);
+      await handlePrizeExcelFile(file);
       e.target.value = '';
+    });
 
-      if (result.errors.length) {
-        summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
-        return;
+    $('adminPrizeImportDriveBtn').addEventListener('click', async function () {
+      var s = AppState.settings;
+      try {
+        var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
+        if (file) await handlePrizeExcelFile(file);
+      } catch (err) {
+        showToast(err.message || 'Import từ Google Drive thất bại.');
       }
-
-      pendingPrizeImport = result.prizes;
-      var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file.';
-      if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
-      summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-        (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
-
-      previewEl.classList.remove('hidden');
-      previewEl.innerHTML =
-        '<div class="admin-table-head admin-prize-preview-row"><span>#</span><span>Tên giải</span><span>Chi tiết</span><span>SL</span></div>' +
-        result.prizes.map(function (p) {
-          return '<div class="admin-prize-preview-row">' +
-            '<span>' + p.order + '</span>' +
-            '<span>' + escapeHtml(p.nameVN) + '</span>' +
-            '<span>' + escapeHtml(p.description) + '</span>' +
-            '<span>' + p.quantity + '</span></div>';
-        }).join('') +
-        '<div class="form-actions">' +
-        '<button type="button" id="adminPrizeImportConfirmBtn" class="btn btn-primary">Xác nhận import</button>' +
-        '<button type="button" id="adminPrizeImportCancelBtn" class="btn btn-outline">Hủy</button>' +
-        '</div>';
-
-      $('adminPrizeImportConfirmBtn').addEventListener('click', async function () {
-        if (!pendingPrizeImport) return;
-        if (global.isDrawing && global.isDrawing()) {
-          showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import giải thưởng.');
-          return;
-        }
-        var mode = 'append';
-        if (AppState.prizes.length > 0) {
-          mode = window.confirm(
-            'Đã có ' + AppState.prizes.length + ' giải trong hệ thống.\n' +
-            'Chọn OK để THAY THẾ toàn bộ danh sách giải cũ bằng file mới.\n' +
-            'Chọn Cancel để THÊM VÀO danh sách giải hiện tại.'
-          ) ? 'replace' : 'append';
-        }
-        var count = mode === 'replace'
-          ? await AppState.replacePrizes(pendingPrizeImport)
-          : await AppState.appendPrizes(pendingPrizeImport);
-        pendingPrizeImport = null;
-        previewEl.classList.add('hidden');
-        previewEl.innerHTML = '';
-        summary.innerHTML = '';
-        renderPrizeAdminList();
-        showToast('Đã import ' + count + ' giải thưởng.');
-      });
-      $('adminPrizeImportCancelBtn').addEventListener('click', function () {
-        pendingPrizeImport = null;
-        previewEl.classList.add('hidden');
-        previewEl.innerHTML = '';
-        summary.innerHTML = '';
-      });
     });
   }
 
@@ -611,6 +660,7 @@
   // ---------------------------------------------------------------
   document.addEventListener('DOMContentLoaded', async function () {
     bindSettingsForm();
+    bindDriveConfig();
     bindEmployeeManagement();
     bindPrizeManagement();
     bindPrizeExcelImport();

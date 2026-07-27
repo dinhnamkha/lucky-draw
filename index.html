@@ -80,9 +80,32 @@
           IMPORT EXCEL
           <input type="file" id="adminImportInput" accept=".xlsx" hidden>
         </label>
+        <button type="button" id="adminImportDriveBtn" class="btn btn-outline">
+          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+          Import từ Google Drive
+        </button>
         <span class="hint">File .xlsx với cột: MNV | Họ và tên | Bộ phận</span>
       </div>
       <div id="adminImportSummary" class="import-summary"></div>
+      <!-- Chỉ cần cấu hình 1 lần — dùng chung cho cả import Nhân viên và
+           Giải thưởng từ Google Drive. Client ID/API Key của Google không
+           phải bí mật (Google giới hạn qua "Authorized origins" phía Google
+           Cloud Console, không qua việc giữ kín chuỗi này) nên lưu thẳng
+           trong Cài đặt là bình thường, giống mọi tích hợp Google Picker
+           chạy phía client khác. -->
+      <details class="drive-config">
+        <summary>⚙ Cấu hình Google Drive (chỉ cần làm 1 lần)</summary>
+        <div class="drive-config-body">
+          <p class="hint">Cần tạo OAuth Client ID + API Key trong Google Cloud Console (xem hướng dẫn trong README). Chỉ áp dụng khi mở ứng dụng qua Internet (không dùng được khi mở file offline).</p>
+          <label>Google Client ID
+            <input type="text" id="adminGoogleClientId" placeholder="xxxxxxxx.apps.googleusercontent.com">
+          </label>
+          <label>Google API Key
+            <input type="text" id="adminGoogleApiKey" placeholder="AIza...">
+          </label>
+          <button type="button" id="adminGoogleConfigSaveBtn" class="btn btn-outline">Lưu cấu hình</button>
+        </div>
+      </details>
       <div class="list-toolbar">
         <input type="search" id="adminEmployeeSearch" placeholder="Tìm theo MNV, tên, bộ phận...">
         <span id="adminEmployeeCount" class="count-badge">0 nhân viên</span>
@@ -103,6 +126,10 @@
           IMPORT GIẢI THƯỞNG TỪ EXCEL
           <input type="file" id="adminPrizeImportInput" accept=".xlsx" hidden>
         </label>
+        <button type="button" id="adminPrizeImportDriveBtn" class="btn btn-outline">
+          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
+          Import từ Google Drive
+        </button>
         <button type="button" id="adminPrizeTemplateBtn" class="btn btn-outline">⬇ TẢI FILE EXCEL MẪU</button>
         <span class="hint">Cột: STT | Tên giải | Chi tiết giải | Số lượng</span>
       </div>
@@ -450,6 +477,7 @@
 <script src="js/effects.js"></script>
 <script src="js/export.js"></script>
 <script src="js/background.js"></script>
+<script src="js/drive-import.js"></script>
 <script src="js/app.js"></script>
 <script src="js/admin.js"></script>
 </body>

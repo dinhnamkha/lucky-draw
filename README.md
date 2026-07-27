@@ -28,11 +28,30 @@ Toàn bộ đường dẫn CSS/JS trong `index.html` đều là đường dẫn 
 
 ---
 
+## Import Excel từ Google Drive (tùy chọn, chỉ dùng được khi online)
+
+Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offline), Admin Panel còn có nút **"Import từ Google Drive"** ở cả mục Danh sách nhân viên và Quản lý giải thưởng, cho phép chọn thẳng file `.xlsx` (hoặc Google Sheets) từ Drive mà không cần tải file về máy trước.
+
+⚠️ Đây là **tính năng duy nhất trong ứng dụng cần Internet** — nó gọi trực tiếp script của Google (`accounts.google.com`, `apis.google.com`) để hiện màn hình đăng nhập + chọn file, và những script này chỉ được tải khi bấm nút, nên **không ảnh hưởng gì đến việc chạy ứng dụng offline** bằng import từ máy tính như bình thường.
+
+### Cách lấy Client ID và API Key (làm 1 lần)
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), tạo một **Project** mới (hoặc dùng project có sẵn).
+2. Vào **APIs & Services → Library**, bật (Enable) 2 API: **Google Picker API** và **Google Drive API**.
+3. Vào **APIs & Services → Credentials → Create Credentials**:
+   - Tạo **OAuth client ID**, kiểu **Web application**. Ở mục **Authorized JavaScript origins**, thêm đúng domain sẽ chạy ứng dụng, ví dụ `https://<username>.github.io` (và `http://localhost:8000` hoặc cổng tương ứng nếu muốn test ở máy local qua một server nội bộ — mở trực tiếp bằng file `index.html` với giao thức `file://` sẽ **không** dùng được tính năng này, vì Google không chấp nhận origin `file://`).
+   - Tạo thêm **API key**. Nên bấm **Restrict key** → giới hạn theo **HTTP referrers** trùng với domain ở trên, và giới hạn API được phép dùng chỉ gồm Picker API + Drive API, cho an toàn.
+4. Copy **Client ID** (dạng `xxxxx.apps.googleusercontent.com`) và **API Key** (dạng `AIza...`), dán vào mục **"⚙ Cấu hình Google Drive"** trong Admin Panel (phần "2. Danh sách nhân viên"), bấm **Lưu cấu hình**. Cấu hình dùng chung cho cả import Nhân viên và Giải thưởng.
+
+Client ID/API Key ở đây không phải thông tin bí mật (Google giới hạn quyền qua domain đã khai báo ở bước 3, không qua việc giữ kín 2 chuỗi này), nên lưu trong Admin Panel như trên là an toàn và đúng cách làm chuẩn của Google cho ứng dụng chạy hoàn toàn phía trình duyệt.
+
+---
+
 ## Hướng dẫn sử dụng nhanh (dành cho người không biết lập trình)
 
 ### 1. Import danh sách nhân viên
 - Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
-- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **IMPORT EXCEL**, chọn file.
+- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **IMPORT EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
 - Nếu đã có danh sách cũ, hệ thống sẽ hỏi bạn muốn **thay thế** hay **thêm vào** danh sách hiện tại.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
 
@@ -43,7 +62,7 @@ Toàn bộ đường dẫn CSS/JS trong `index.html` đều là đường dẫn 
 
 ### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
 - Vẫn ở mục **"3. Quản lý giải thưởng"**: bấm **⬇ TẢI FILE EXCEL MẪU** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
-- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **IMPORT GIẢI THƯỞNG TỪ EXCEL** và chọn file.
+- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **IMPORT GIẢI THƯỞNG TỪ EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive**.
 - Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **thay thế** hay **thêm vào**.
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
 

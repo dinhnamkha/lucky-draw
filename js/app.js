@@ -19,7 +19,13 @@
     employees: [],
     prizes: [],
     winners: [],
-    settings: { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '' },
+    // googleClientId/googleApiKey configure the optional "Import từ Google
+    // Drive" feature (js/drive-import.js) — a browser-app OAuth Client ID
+    // and API key are not secrets (Google's own security model for them is
+    // origin restriction, configured in Google Cloud Console, not
+    // confidentiality), so storing them in plain settings here is standard
+    // practice, same as any client-side Google Picker integration.
+    settings: { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' },
     logoUrl: null,
     audioMeta: { background: false, countdown: false, victory: false },
     currentPrizeId: null,
@@ -252,7 +258,7 @@
       this.prizes = [];
       this.winners = [];
       this.currentPrizeId = null;
-      this.settings = { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '' };
+      this.settings = { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' };
       if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
       this.logoUrl = null;
       this.audioMeta = { background: false, countdown: false, victory: false };
