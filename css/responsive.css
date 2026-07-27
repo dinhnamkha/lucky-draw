@@ -20,7 +20,12 @@
 
 /* ---- Standard laptop / smaller external monitor (incl. 1366x768) ------- */
 @media (max-width: 1400px) {
-  .admin-grid { grid-template-columns: 1fr; padding: 20px; }
+  /* minmax(0, 1fr), not plain 1fr — a bare 1fr track's minimum is its
+     content's min-content size, so a single long unbreakable value inside
+     (an input, a long name) can force the whole grid wider than the
+     viewport. Found via real testing at actual phone widths (this bug
+     pre-dates this pass; nothing before had been tested below ~640px). */
+  .admin-grid { grid-template-columns: minmax(0, 1fr); padding: 20px; }
   .audio-upload-grid { grid-template-columns: 1fr 1fr; }
 
   .live-body.wheel-layout { grid-template-columns: minmax(190px, 17%) 1fr minmax(190px, 17%); gap: 16px; padding: 16px 20px 18px; }

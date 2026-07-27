@@ -2,11 +2,17 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>CONDOR — LUCKY DRAW</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/animations.css">
 <link rel="stylesheet" href="css/responsive.css">
+<!-- Safari / iPad / iPhone adaptive layer — loads last so it can safely
+     override sizing/layout at narrower breakpoints without touching the
+     desktop 1920x1080 rules above. See file header for scope. -->
+<link rel="stylesheet" href="css/safari-mobile.css">
 </head>
 <body class="mode-admin">
 
@@ -516,6 +522,15 @@
         <span class="shortcut-hint-label">Phím tắt</span>
         <kbd>SPACE</kbd><kbd>ENTER</kbd> quay &nbsp;·&nbsp; <kbd>F</kbd> toàn màn hình &nbsp;·&nbsp; <kbd>M</kbd> âm thanh
       </p>
+
+      <!-- Phone-only trigger for the results list — on desktop/tablet the
+           winner-panel column below is already always visible, so this
+           stays hidden until the phone breakpoint (css/safari-mobile.css)
+           reveals it, mirroring the existing XEM DANH SÁCH pattern. -->
+      <button type="button" id="viewResultsBtn" class="emp-inline-viewall-btn results-view-btn">
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>
+        XEM KẾT QUẢ
+      </button>
     </main>
 
     <aside class="panel winner-panel">
@@ -541,6 +556,24 @@
       <input type="search" id="liveEmployeeSearch" class="live-search" placeholder="Tìm MNV / tên / bộ phận...">
       <div id="employeeListPanel" class="employee-list"></div>
       <div class="panel-footer">Tổng cộng: <strong id="employeeTotalCount">0</strong> người</div>
+    </div>
+  </div>
+
+  <!-- Mobile-only results modal — same chrome as the employee list modal
+       above, opened by #viewResultsBtn (phone breakpoint only). Renders
+       into #winnersPanelModal, a second target renderWinnersPanel() writes
+       to alongside the always-visible #winnersPanel column — same data,
+       same markup, just a different container so desktop stays untouched. -->
+  <div id="resultsListModal" class="employee-modal hidden">
+    <div class="employee-modal-backdrop" id="resultsModalBackdrop"></div>
+    <div class="employee-modal-card">
+      <div class="employee-modal-header">
+        <h2>KẾT QUẢ MAY MẮN</h2>
+        <button type="button" id="closeResultsModalBtn" class="employee-modal-close" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="winnersPanelModal" class="winners-list"></div>
     </div>
   </div>
 </section>

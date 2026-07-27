@@ -19,19 +19,28 @@
   var customBuffers = { countdown: null, victory: null };
   var backgroundBlobUrl = null;
 
+  // Sound is decorative everywhere it's called from — most critically, from
+  // inside runDraw()'s winner-selection sequence (app.js), which must never
+  // be able to hang because of an audio failure. Any exception here (no
+  // AudioContext support at all, a browser/OS audio policy rejection, etc.)
+  // is swallowed and simply leaves `ctx` null; every function below checks
+  // for that before touching the Web Audio graph, so a broken audio stack
+  // degrades to "the draw runs silently," never to "the draw never finishes."
   function ensureContext() {
-    if (!ctx) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      ctx = new AC();
-      masterGain = ctx.createGain();
-      musicGain = ctx.createGain();
-      sfxGain = ctx.createGain();
-      musicGain.connect(masterGain);
-      sfxGain.connect(masterGain);
-      masterGain.connect(ctx.destination);
-      applyVolume();
-    }
-    if (ctx.state === 'suspended') ctx.resume();
+    try {
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        masterGain = ctx.createGain();
+        musicGain = ctx.createGain();
+        sfxGain = ctx.createGain();
+        musicGain.connect(masterGain);
+        sfxGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+        applyVolume();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { ctx = null; }
     return ctx;
   }
 
@@ -43,6 +52,7 @@
   // --- Procedural fallback sounds (Web Audio oscillators, zero asset files) ---
   function beep(freq, duration, type, startDelay, gainPeak) {
     ensureContext();
+    if (!ctx) return;
     var t0 = ctx.currentTime + (startDelay || 0);
     var osc = ctx.createOscillator();
     var g = ctx.createGain();
@@ -88,6 +98,7 @@
 
   function playBuffer(audioBuffer) {
     ensureContext();
+    if (!ctx) return;
     var src = ctx.createBufferSource();
     src.buffer = audioBuffer;
     src.connect(sfxGain);
@@ -96,6 +107,7 @@
 
   async function decodeUploadedAudio(blob) {
     ensureContext();
+    if (!ctx) throw new Error('Trình duyệt này không hỗ trợ phát âm thanh.');
     var arrayBuffer = await blob.arrayBuffer();
     return new Promise(function (resolve, reject) {
       ctx.decodeAudioData(arrayBuffer.slice(0), resolve, reject);
