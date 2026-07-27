@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hướng dẫn đưa CONDOR Lucky Draw lên GitHub Pages</title>
+<style>
+  :root {
+    --red: #a3122a;
+    --red-deep: #7a0e1f;
+    --gold: #b8862f;
+    --ink: #2a1408;
+    --ink-soft: #5a4433;
+    --paper: #fffdf8;
+    --panel: #ffffff;
+    --border: #e8e0d0;
+    --code-bg: #201512;
+    --code-text: #f3e9d2;
+    --ok: #0f6b52;
+    --warn: #a3122a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px 96px; }
+
+  header.hero {
+    padding: 40px 24px 32px;
+    background: linear-gradient(155deg, var(--red-deep), var(--red));
+    color: #fdf6e8;
+    text-align: center;
+  }
+  header.hero .eyebrow {
+    font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase;
+    opacity: 0.8; margin-bottom: 10px;
+  }
+  header.hero h1 { font-size: 28px; margin: 0 0 10px; font-weight: 800; }
+  header.hero p { margin: 0; opacity: 0.9; font-size: 15px; max-width: 640px; margin: 0 auto; }
+
+  nav.toc {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px 24px; margin: -24px auto 40px; max-width: 832px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+  }
+  nav.toc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); margin: 0 0 10px; }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 24px; }
+  nav.toc li { margin-bottom: 6px; font-size: 14px; break-inside: avoid; }
+  nav.toc a { color: var(--red); text-decoration: none; font-weight: 600; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section.step {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px 30px; margin-bottom: 22px;
+    box-shadow: 0 2px 10px rgba(74,8,18,0.04);
+    scroll-margin-top: 20px;
+  }
+  section.step h2 {
+    display: flex; align-items: center; gap: 14px;
+    font-size: 19px; margin: 0 0 14px; color: var(--red-deep);
+  }
+  .step-num {
+    flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--red-deep); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 800;
+  }
+  section.step h3 { font-size: 15px; margin: 18px 0 8px; color: var(--ink); }
+  section.step p { margin: 0 0 12px; font-size: 15px; color: var(--ink); }
+  section.step ul, section.step ol.substeps { margin: 0 0 14px; padding-left: 22px; }
+  section.step li { margin-bottom: 6px; font-size: 15px; }
+  section.step strong { color: var(--red-deep); }
+  section.step code.inline {
+    background: #f4ece0; color: var(--red-deep); padding: 1px 6px; border-radius: 4px;
+    font-family: "Cascadia Code", Consolas, "SF Mono", monospace; font-size: 13px;
+  }
+
+  .codeblock { position: relative; margin: 12px 0 16px; }
+  pre {
+    background: var(--code-bg); color: var(--code-text);
+    padding: 16px 18px; border-radius: 10px; overflow-x: auto;
+    font-family: "Cascadia Code", Consolas, "SF Mono", monospace;
+    font-size: 13.5px; line-height: 1.6; margin: 0;
+  }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(255,255,255,0.1); color: var(--code-text);
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+    font-size: 11px; padding: 5px 10px; cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.2); }
+  .copy-btn.copied { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+  .callout {
+    border-radius: 10px; padding: 14px 16px; margin: 14px 0;
+    font-size: 14px; border-left: 4px solid;
+  }
+  .callout.tip { background: #eef7f3; border-color: var(--ok); }
+  .callout.warn { background: #fbebea; border-color: var(--warn); }
+  .callout p { margin: 0; }
+  .callout .label { font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; display: block; margin-bottom: 4px; }
+  .callout.tip .label { color: var(--ok); }
+  .callout.warn .label { color: var(--warn); }
+
+  .shot-frame {
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    background: #f4ece0; margin: 14px 0;
+  }
+  .shot-frame .titlebar { background: #ece0c8; padding: 6px 10px; font-size: 11px; color: var(--ink-soft); border-bottom: 1px solid var(--border); }
+  .shot-frame .content { padding: 16px; font-size: 13px; color: var(--ink-soft); }
+
+  .kv-list { list-style: none; margin: 0 0 14px; padding: 0; }
+  .kv-list li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+  .kv-list li:last-child { border-bottom: none; }
+  .kv-list .k { flex: 0 0 180px; font-weight: 700; color: var(--ink-soft); }
+
+  footer {
+    text-align: center; color: var(--ink-soft); font-size: 13px;
+    margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 640px) {
+    nav.toc ol { columns: 1; }
+    section.step { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">CONDOR · TẾT SUM VẦY 2027 · LUCKY DRAW</div>
+  <h1>Đưa project lên GitHub Pages</h1>
+  <p>Hướng dẫn từng bước để đưa ứng dụng Lucky Draw hiện tại lên GitHub Pages cá nhân, chạy online — không cần cài Node.js, không cần build.</p>
+</header>
+
+<div class="wrap">
+
+  <nav class="toc">
+    <h2>Mục lục</h2>
+    <ol>
+      <li><a href="#step0">Kiểm tra trước khi bắt đầu</a></li>
+      <li><a href="#step1">Bước 1 — Tạo tài khoản GitHub</a></li>
+      <li><a href="#step2">Bước 2 — Tạo repository trống</a></li>
+      <li><a href="#step3">Bước 3 — Kết nối &amp; đẩy code lên GitHub</a></li>
+      <li><a href="#step4">Bước 4 — Bật GitHub Pages</a></li>
+      <li><a href="#step5">Bước 5 — Kiểm tra trang web đã chạy</a></li>
+      <li><a href="#step6">Bước 6 — Cấu hình Import từ Google Drive (tùy chọn)</a></li>
+      <li><a href="#step7">Cập nhật code sau này</a></li>
+      <li><a href="#step8">Xử lý lỗi thường gặp</a></li>
+    </ol>
+  </nav>
+
+  <section class="step" id="step0">
+    <h2><span class="step-num">✓</span>Kiểm tra trước khi bắt đầu</h2>
+    <p>Trên máy đang dùng, project đã được chuẩn bị sẵn — bạn không cần làm lại các việc dưới đây:</p>
+    <ul class="kv-list">
+      <li><span class="k">Git</span> Đã cài (Git for Windows) và project đã <code class="inline">git init</code>.</li>
+      <li><span class="k">Commit</span> Đã có 2 commit sẵn trên nhánh <code class="inline">main</code> (toàn bộ code hiện tại).</li>
+      <li><span class="k">.gitignore</span> Đã loại trừ các file cá nhân (logo test, file Excel mẫu thật, ảnh tham khảo) khỏi repo.</li>
+      <li><span class="k">.nojekyll</span> Đã có sẵn để GitHub Pages phục vụ đúng file tĩnh.</li>
+    </ul>
+    <p>Việc còn lại chỉ là: tạo nơi chứa trên GitHub.com, rồi đẩy 2 commit đó lên.</p>
+  </section>
+
+  <section class="step" id="step1">
+    <h2><span class="step-num">1</span>Tạo tài khoản GitHub (nếu chưa có)</h2>
+    <p>Nếu bạn đã có tài khoản GitHub, bỏ qua bước này.</p>
+    <ol class="substeps">
+      <li>Vào <span class="code inline">github.com</span>, bấm <strong>Sign up</strong>.</li>
+      <li>Nhập email, mật khẩu, đặt username (username này sẽ nằm trong địa chỉ web sau này, ví dụ <code class="inline">https://username.github.io/...</code>).</li>
+      <li>Xác nhận email theo hướng dẫn GitHub gửi tới hộp thư.</li>
+    </ol>
+    <div class="callout tip">
+      <span class="label">Gợi ý</span>
+      <p>Chọn username ngắn gọn, dễ nhớ — nó sẽ xuất hiện trong đường link chia sẻ cho mọi người khi mở Live Draw.</p>
+    </div>
+  </section>
+
+  <section class="step" id="step2">
+    <h2><span class="step-num">2</span>Tạo một repository trống trên GitHub</h2>
+    <ol class="substeps">
+      <li>Đăng nhập GitHub, bấm dấu <strong>+</strong> ở góc trên phải → <strong>New repository</strong>.</li>
+      <li>Đặt tên repo, ví dụ <code class="inline">tet-2027-lucky-draw</code> (tên này sẽ nằm trong URL Pages sau này).</li>
+      <li>Chọn <strong>Public</strong> — GitHub Pages miễn phí chỉ hoạt động với repo <strong>Public</strong> (trừ khi bạn có GitHub Pro/Team).</li>
+      <li><strong>Quan trọng:</strong> KHÔNG tick vào <em>"Add a README file"</em>, <em>"Add .gitignore"</em>, hay <em>"Choose a license"</em>. Để trống hoàn toàn — vì project đã có sẵn các file này ở máy bạn, tick vào sẽ tạo xung đột khi đẩy code lên.</li>
+      <li>Bấm <strong>Create repository</strong>.</li>
+    </ol>
+    <div class="shot-frame">
+      <div class="titlebar">github.com/new</div>
+      <div class="content">
+        Repository name: <code class="inline">tet-2027-lucky-draw</code><br>
+        ● Public &nbsp;&nbsp;○ Private<br>
+        ☐ Add a README file&nbsp;&nbsp;☐ Add .gitignore&nbsp;&nbsp;☐ Choose a license<br>
+        [ Create repository ]
+      </div>
+    </div>
+    <p>Sau khi tạo xong, GitHub sẽ hiện một trang trống với vài dòng lệnh gợi ý — <strong>không cần copy gì ở đó</strong>, chỉ cần copy đúng địa chỉ repo dạng:</p>
+    <div class="codeblock">
+      <pre>https://github.com/&lt;username&gt;/tet-2027-lucky-draw.git</pre>
+    </div>
+  </section>
+
+  <section class="step" id="step3">
+    <h2><span class="step-num">3</span>Kết nối &amp; đẩy code lên GitHub</h2>
+    <p>Mở terminal (PowerShell hoặc Git Bash) tại đúng thư mục project, rồi chạy lần lượt các lệnh sau — thay <code class="inline">&lt;username&gt;</code> bằng username GitHub thật của bạn:</p>
+    <div class="codeblock">
+      <button class="copy-btn" onclick="copyBlock(this)">Copy</button>
+      <pre>git remote add origin https://github.com/&lt;username&gt;/tet-2027-lucky-draw.git
+git push -u origin main</pre>
+    </div>
+    <p>Khi chạy <code class="inline">git push</code>, một cửa sổ đăng nhập GitHub sẽ tự bật lên (Git Credential Manager có sẵn trên máy) — đăng nhập bằng tài khoản GitHub vừa tạo/đang dùng, cho phép truy cập, xong Git sẽ tự đẩy 2 commit lên.</p>
+    <div class="callout tip">
+      <span class="label">Nếu đã từng gõ nhầm địa chỉ remote</span>
+      <p>Chạy <code class="inline">git remote set-url origin https://github.com/&lt;username&gt;/tet-2027-lucky-draw.git</code> để sửa lại thay vì <code class="inline">git remote add</code> (add chỉ dùng được lần đầu).</p>
+    </div>
+    <div class="callout warn">
+      <span class="label">Lưu ý</span>
+      <p>Không dùng lệnh có <code class="inline">--force</code> trừ khi bạn chắc chắn hiểu tác dụng — nó có thể ghi đè/xoá dữ liệu trên GitHub nếu repo không thực sự trống.</p>
+    </div>
+  </section>
+
+  <section class="step" id="step4">
+    <h2><span class="step-num">4</span>Bật GitHub Pages</h2>
+    <ol class="substeps">
+      <li>Vào repo vừa tạo trên GitHub.com → tab <strong>Settings</strong>.</li>
+      <li>Menu bên trái, chọn <strong>Pages</strong>.</li>
+      <li>Ở mục <strong>Build and deployment → Source</strong>, chọn <strong>Deploy from a branch</strong>.</li>
+      <li>Ở mục <strong>Branch</strong>, chọn nhánh <code class="inline">main</code> và thư mục <code class="inline">/ (root)</code> (vì <code class="inline">index.html</code> nằm ngay ở gốc, không nằm trong thư mục con).</li>
+      <li>Bấm <strong>Save</strong>.</li>
+    </ol>
+    <div class="shot-frame">
+      <div class="titlebar">Settings → Pages</div>
+      <div class="content">
+        Source: Deploy from a branch<br>
+        Branch: <code class="inline">main</code> &nbsp; Folder: <code class="inline">/ (root)</code> &nbsp; [ Save ]
+      </div>
+    </div>
+    <p>GitHub sẽ mất khoảng <strong>1–3 phút</strong> để build và cấp địa chỉ. Sau khi xong, đúng mục Pages này sẽ hiện dòng thông báo kèm địa chỉ web, dạng:</p>
+    <div class="codeblock">
+      <pre>https://&lt;username&gt;.github.io/tet-2027-lucky-draw/</pre>
+    </div>
+  </section>
+
+  <section class="step" id="step5">
+    <h2><span class="step-num">5</span>Kiểm tra trang web đã chạy</h2>
+    <ol class="substeps">
+      <li>Mở địa chỉ vừa được cấp trong trình duyệt (khuyến nghị Chrome hoặc Edge).</li>
+      <li>Admin Panel sẽ hiện ra giống hệt khi mở bằng file offline.</li>
+      <li>Thử import 1 file Excel nhỏ, bấm <strong>▶ START LIVE DRAW</strong> để chắc chắn giao diện quay số hoạt động bình thường qua Internet.</li>
+    </ol>
+    <div class="callout warn">
+      <span class="label">Lưu ý quan trọng về dữ liệu</span>
+      <p>Danh sách nhân viên, giải thưởng, kết quả... vẫn lưu trong <strong>IndexedDB của trình duyệt</strong>, theo từng máy/trình duyệt riêng biệt — mở cùng địa chỉ này trên máy khác hoặc trình duyệt khác sẽ KHÔNG thấy lại dữ liệu đã nhập. Hãy chuẩn bị dữ liệu và chạy Live Draw thật trên đúng một máy, một trình duyệt trong suốt sự kiện, dù chạy online hay offline.</p>
+    </div>
+  </section>
+
+  <section class="step" id="step6">
+    <h2><span class="step-num">6</span>Cấu hình Import từ Google Drive <em style="font-weight:400;font-size:13px;color:var(--ink-soft)">(tùy chọn)</em></h2>
+    <p>Tính năng "Import từ Google Drive" trong Admin Panel cần một Client ID + API Key gắn với đúng địa chỉ web vừa tạo ở Bước 4. Tóm tắt (chi tiết đầy đủ nằm trong <code class="inline">README.md</code> của project):</p>
+    <ol class="substeps">
+      <li>Vào <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>, tạo một Project mới.</li>
+      <li><strong>APIs &amp; Services → Library</strong>: bật <strong>Google Picker API</strong> và <strong>Google Drive API</strong>.</li>
+      <li><strong>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong>, kiểu <strong>Web application</strong>. Ở <strong>Authorized JavaScript origins</strong>, thêm đúng:
+        <div class="codeblock">
+          <pre>https://&lt;username&gt;.github.io</pre>
+        </div>
+        (chỉ phần gốc domain, không kèm tên repo phía sau).
+      </li>
+      <li>Tạo thêm <strong>API key</strong> ở cùng mục Credentials — nên bấm <strong>Restrict key</strong> để giới hạn theo domain trên và chỉ 2 API vừa bật, cho an toàn.</li>
+      <li>Copy Client ID (<code class="inline">xxxxx.apps.googleusercontent.com</code>) và API Key (<code class="inline">AIza...</code>) dán vào mục <strong>"⚙ Cấu hình Google Drive"</strong> trong Admin Panel (phần "2. Danh sách nhân viên"), bấm <strong>Lưu cấu hình</strong>.</li>
+    </ol>
+    <div class="callout tip">
+      <span class="label">Không bắt buộc</span>
+      <p>Đây là tính năng bổ sung — import Excel từ máy tính vẫn luôn hoạt động (kể cả offline) mà không cần làm bước này.</p>
+    </div>
+  </section>
+
+  <section class="step" id="step7">
+    <h2><span class="step-num">7</span>Cập nhật code sau này</h2>
+    <p>Mỗi khi có thay đổi mới trong project (sửa giao diện, thêm tính năng...), lặp lại 3 lệnh sau tại thư mục project để đẩy bản mới lên trang đang chạy:</p>
+    <div class="codeblock">
+      <button class="copy-btn" onclick="copyBlock(this)">Copy</button>
+      <pre>git add .
+git commit -m "Mô tả ngắn gọn thay đổi"
+git push</pre>
+    </div>
+    <p>GitHub Pages sẽ tự động build lại và cập nhật trang web sau khoảng 1 phút, không cần lặp lại Bước 2 hay Bước 4.</p>
+  </section>
+
+  <section class="step" id="step8">
+    <h2><span class="step-num">?</span>Xử lý lỗi thường gặp</h2>
+    <h3>Trang báo lỗi 404</h3>
+    <ul>
+      <li>Kiểm tra đã chọn đúng nhánh <code class="inline">main</code> và thư mục <code class="inline">/ (root)</code> ở Bước 4.</li>
+      <li>Kiểm tra <code class="inline">index.html</code> thực sự nằm ở gốc repo (không nằm trong thư mục con) — xem lại tab <strong>Code</strong> của repo trên GitHub.</li>
+      <li>Đợi thêm vài phút — lần deploy đầu tiên đôi khi chậm hơn bình thường.</li>
+    </ul>
+    <h3>Cửa sổ đăng nhập không bật lên khi <code class="inline">git push</code></h3>
+    <ul>
+      <li>Chạy lại đúng lệnh <code class="inline">git push -u origin main</code> lần nữa — đôi khi cửa sổ bị ẩn phía sau các cửa sổ khác.</li>
+      <li>Nếu vẫn không được, cài <a href="https://cli.github.com/" target="_blank" rel="noopener">GitHub CLI</a>, chạy <code class="inline">gh auth login</code> rồi thử <code class="inline">git push</code> lại.</li>
+    </ul>
+    <h3>Trang chạy nhưng dữ liệu Live Draw hôm trước "biến mất"</h3>
+    <ul>
+      <li>Bình thường — dữ liệu lưu theo trình duyệt/máy, xem lại lưu ý ở Bước 5.</li>
+    </ul>
+    <h3>Nút "Import từ Google Drive" báo lỗi đăng nhập</h3>
+    <ul>
+      <li>Kiểm tra <strong>Authorized JavaScript origins</strong> ở Google Cloud Console khớp <em>chính xác</em> với domain đang mở (kể cả <code class="inline">https://</code>, không có dấu <code class="inline">/</code> ở cuối).</li>
+      <li>Tính năng này không dùng được khi mở file <code class="inline">index.html</code> trực tiếp (giao thức <code class="inline">file://</code>) — chỉ dùng được khi mở qua địa chỉ GitHub Pages.</li>
+    </ul>
+  </section>
+
+  <footer>
+    CONDOR Lucky Draw — Hướng dẫn deploy GitHub Pages · Có thể mở lại file này bất cứ lúc nào để xem lại các bước.
+  </footer>
+</div>
+
+<script>
+  function copyBlock(btn) {
+    var pre = btn.parentElement.querySelector('pre');
+    var text = pre.innerText;
+    navigator.clipboard.writeText(text).then(function () {
+      var original = btn.textContent;
+      btn.textContent = 'Đã copy!';
+      btn.classList.add('copied');
+      setTimeout(function () {
+        btn.textContent = original;
+        btn.classList.remove('copied');
+      }, 1600);
+    });
+  }
+</script>
+
+</body>
+</html>
