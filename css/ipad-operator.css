@@ -1,0 +1,147 @@
+/* ==========================================================================
+   CONDOR LUCKY DRAW — iPad Operator Mode
+   Opt-in only (body.operator-mode, set by js/operator-mode.js) — every rule
+   here is scoped under that class, so a page that never enables Operator
+   Mode renders byte-for-byte the same as before this file existed. Loads
+   after safari-mobile.css specifically so the two rules that deliberately
+   override its generic "compact tier" (results panel + employee panel
+   visibility) win the cascade.
+
+   What Operator Mode changes vs. the generic iPad-landscape tier already
+   in safari-mobile.css: the employee roster is ALWAYS tucked behind the
+   menu (never shown inline, on any iPad orientation), and the results
+   panel stays visible even in portrait — the compact tier hides it behind
+   a button there, which is right for a phone but not for the deliberate
+   operator workflow this mode is built for.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------- */
+/* Header: declutter to Logo / Title / Audio / Menu only                   */
+/* ---------------------------------------------------------------------- */
+body.operator-mode .wheel-opacity-control,
+body.operator-mode .wheel-zoom-control,
+body.operator-mode #fullscreenBtn,
+body.operator-mode #backToAdminBtn {
+  display: none;
+}
+.operator-menu-wrap { position: relative; display: none; }
+body.operator-mode .operator-menu-wrap { display: inline-flex; }
+/* .live-header and .live-body.wheel-layout both sit at z-index:2 (style.css)
+   and are equal-z siblings — the later one in DOM order (.live-body) always
+   paints on top where they visually overlap, regardless of any z-index set
+   on the popover ITSELF, since that z-index only competes with other
+   elements inside .live-header's own stacking context. Found via real
+   testing: the results panel (kept visible in Operator Mode, unlike
+   desktop) was silently eating clicks meant for the menu popover below it.
+   Raising the header's own z-index above .live-body's fixes it at the
+   correct level. */
+body.operator-mode .live-header { z-index: 50; }
+
+.operator-menu {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  z-index: 30;
+  min-width: 240px;
+  display: flex; flex-direction: column; padding: 8px;
+  background: linear-gradient(165deg, #2a0f13, #1a0a0d);
+  border: 1px solid rgba(212,175,55,0.5);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.3);
+}
+.operator-menu-item {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; text-align: left;
+  padding: 12px 14px; border-radius: 8px;
+  background: transparent; border: none;
+  color: var(--gold-pale);
+  font-family: var(--font-signage); font-size: 14px; font-weight: 600; letter-spacing: 0.03em;
+  min-height: 44px;
+}
+.operator-menu-item svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+.operator-menu-item:hover, .operator-menu-item:active { background: rgba(212,175,55,0.16); color: var(--gold-light); }
+.operator-menu-divider { height: 1px; background: rgba(212,175,55,0.25); margin: 6px 4px; }
+
+/* ---------------------------------------------------------------------- */
+/* Employee roster — always menu-only in Operator Mode, every orientation. */
+/* ---------------------------------------------------------------------- */
+body.operator-mode .employee-panel { display: none !important; }
+/* The prize card is now the left column's only content — let it use the
+   full column height instead of the top-aligned sliver it gets when
+   stacked above an employee panel. */
+body.operator-mode .left-column { justify-content: center; }
+
+/* ---------------------------------------------------------------------- */
+/* Results — the one deliberate override of the generic compact tier:     */
+/* stays visible (scrollable) in BOTH orientations for Operator Mode.     */
+/* ---------------------------------------------------------------------- */
+body.operator-mode .winner-panel { display: flex !important; }
+body.operator-mode .results-view-btn { display: none !important; }
+
+/* ---------------------------------------------------------------------- */
+/* QUAY NGAY — bigger, bolder, per spec (70-90px tall, 28-34px text)      */
+/* ---------------------------------------------------------------------- */
+body.operator-mode .action-pill-primary {
+  min-height: 78px;
+  padding: 16px 38px;
+}
+body.operator-mode .action-pill-primary .action-pill-text strong { font-size: 30px; }
+body.operator-mode .action-pill-primary svg { width: 26px; height: 26px; }
+body.operator-mode .action-row { max-width: 760px; }
+
+/* ---------------------------------------------------------------------- */
+/* Landscape (primary operator workflow) — reuses safari-mobile.css's     */
+/* iPad-landscape 3-column tier as-is; only the rules above (header, roster,
+   button size) need to differ, already unconditional on width above.     */
+/* ---------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------- */
+/* Portrait — same compact single-column stack as the generic tier, minus */
+/* the two overrides above (results stays inline+scrollable, roster stays */
+/* menu-only). Caps the results list height so it never pushes QUAY NGAY  */
+/* off-screen, per spec: "Lucky Wheel và QUAY NGAY phải luôn dễ truy cập". */
+/* ---------------------------------------------------------------------- */
+@media (max-width: 1100px) and (orientation: portrait) {
+  body.operator-mode .winner-panel { max-height: 22vh; }
+  body.operator-mode .winners-list { overflow-y: auto; }
+}
+
+/* ---------------------------------------------------------------------- */
+/* iPad-detected prompt — dismissible, non-blocking callout (not a modal   */
+/* backdrop over the whole page; the admin can still see/use the page      */
+/* behind it while deciding).                                              */
+/* ---------------------------------------------------------------------- */
+.ipad-mode-prompt {
+  position: fixed;
+  left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 9600;
+  width: min(92vw, 460px);
+}
+.ipad-mode-prompt-card {
+  background: linear-gradient(160deg, rgba(122,14,31,0.97), rgba(74,8,18,0.98));
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+  color: var(--gold-pale);
+}
+.ipad-mode-prompt-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.ipad-mode-prompt-card strong { color: var(--gold-light); }
+.ipad-mode-prompt-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ipad-mode-prompt-actions .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+
+/* ---------------------------------------------------------------------- */
+/* Admin Panel — "Chế độ hiển thị" radio choice                            */
+/* ---------------------------------------------------------------------- */
+.display-mode-choice { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.display-mode-option {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid #e3d6ab; border-radius: 10px;
+  background: var(--cream);
+  cursor: pointer;
+}
+.display-mode-option:has(input:checked) { border-color: var(--red); background: #fff; }
+.display-mode-option input[type=radio] { margin-top: 3px; accent-color: var(--red); flex-shrink: 0; }
+.display-mode-option span { display: flex; flex-direction: column; gap: 2px; }
+.display-mode-option strong { font-size: 14px; color: var(--ink); }
+.display-mode-option small { font-size: 12px; color: var(--ink-soft); }
