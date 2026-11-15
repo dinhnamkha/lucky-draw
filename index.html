@@ -17,6 +17,7 @@
      Loads after safari-mobile.css so it can deliberately override the
      generic compact/iPad-landscape tiers there (see file header). -->
 <link rel="stylesheet" href="css/ipad-operator.css">
+<link rel="stylesheet" href="css/workflow.css">
 </head>
 <body class="mode-admin">
 
@@ -24,11 +25,11 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <div id="unlockAudioOverlay" class="unlock-audio-overlay">
-  <div class="unlock-audio-card">
+  <div class="unlock-audio-card" role="dialog" aria-modal="true" aria-labelledby="audioPromptTitle">
     <div class="unlock-audio-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
     </div>
-    <div>Nhấn vào đây để bật âm thanh cho chương trình</div>
+    <p id="audioPromptTitle">Sẵn sàng âm thanh cho chương trình?</p><button type="button" id="enableAudioBtn" class="btn btn-gold">Bật âm thanh</button> <button type="button" id="skipAudioBtn" class="btn btn-outline">Tiếp tục không tiếng</button>
   </div>
 </div>
 
@@ -61,10 +62,18 @@
     <button id="goLiveBtn" type="button" class="btn btn-gold btn-large">▶ START LIVE DRAW</button>
   </header>
 
+  <section class="readiness" id="readinessSection" aria-labelledby="readinessTitle">
+    <div class="readiness-heading"><div><h2 id="readinessTitle">Sẵn sàng chạy chương trình</h2><p>Dữ liệu lưu trên trình duyệt này, không tự đồng bộ sang thiết bị khác.</p></div><span id="saveStatus" role="status">Đang tải dữ liệu…</span></div>
+    <div id="readinessStats" class="readiness-stats"></div>
+    <p id="readinessMessage" role="status"></p>
+    <div class="form-actions"><button type="button" id="testAudioBtn" class="btn btn-outline">Thử loa</button><button type="button" id="previewLiveBtn" class="btn btn-outline">Xem trước màn hình thật</button><button type="button" id="backupBtn" class="btn btn-primary">Sao lưu sự kiện</button><button type="button" id="restoreBtn" class="btn btn-outline">Khôi phục bản sao lưu</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div>
+    <p class="hint" id="backupStatus">Bản sao lưu gồm nhân viên, giải, kết quả, cấu hình và các file hình/nhạc đã tải lên. Hãy cất file ở nơi riêng tư.</p>
+  </section>
+  <nav class="setup-nav" aria-label="Các bước chuẩn bị"><a href="#eventSetup">1. Chuẩn bị</a><a href="#brandingSetup">2. Giao diện & âm thanh</a><a href="#readinessSection">3. Chạy chương trình</a><a href="#resultsSetup">4. Kết quả</a></nav>
   <div class="admin-grid">
 
     <!-- Event Settings -->
-    <section class="admin-card">
+    <section class="admin-card" id="eventSetup">
       <h2>1. Thông tin sự kiện <span class="jp">/ イベント情報</span></h2>
       <form id="adminSettingsForm" class="admin-form">
         <label>Tên công ty (Company Name)
@@ -118,7 +127,7 @@
         </button>
         <span class="hint">File .xlsx với cột: MNV | Họ và tên | Bộ phận</span>
       </div>
-      <div id="adminImportSummary" class="import-summary"></div>
+      <div id="adminImportSummary" class="import-summary" role="status"></div><div id="adminEmployeeImportPreview" class="prize-import-preview hidden"></div>
       <!-- Chỉ cần cấu hình 1 lần — dùng chung cho cả import Nhân viên và
            Giải thưởng từ Google Drive. Client ID/API Key của Google không
            phải bí mật (Google giới hạn qua "Authorized origins" phía Google
@@ -192,7 +201,7 @@
     </section>
 
     <!-- Branding: Logo + Background -->
-    <section class="admin-card admin-card-wide">
+    <section class="admin-card admin-card-wide" id="brandingSetup">
       <h2>4. Thương hiệu (Logo &amp; Background) <span class="jp">/ ブランディング</span></h2>
 
       <h3 class="admin-subhead">Logo</h3>
@@ -246,6 +255,9 @@
             </div>
           </div>
 
+          <label>Preset dễ đọc
+            <select id="backgroundPreset"><option value="">Tùy chỉnh</option><option value="light">Ảnh sáng</option><option value="dark">Ảnh tối</option><option value="busy">Ảnh nhiều chi tiết</option></select>
+          </label>
           <label>Chế độ hiển thị
             <select id="adminBgFitMode">
               <option value="cover">Cover — phủ toàn màn hình</option>
@@ -290,9 +302,9 @@
             <div class="stage-bg-overlay overlay-gold" id="adminBgPreviewOverlayGold"></div>
             <div class="stage-bg-vignette" id="adminBgPreviewVignette"></div>
             <div class="bg-preview-wheel-mock" aria-hidden="true"></div>
-            <div class="bg-preview-prize-mock">🏆 GIẢI 1<br><span>Tivi Sony 55 inch 4K</span></div>
+            <div class="bg-preview-prize-mock" id="backgroundPreviewText"></div>
           </div>
-          <p class="hint">Xem trước tỷ lệ 16:9 — giống hệt Live Draw thật</p>
+          <p class="hint">Xem trước bố cục nền 16:9. Dùng “Xem trước màn hình thật” để kiểm tra đầy đủ.</p>
         </div>
       </div>
     </section>
@@ -363,7 +375,7 @@
     </section>
 
     <!-- Draw Results -->
-    <section class="admin-card admin-card-wide">
+    <section class="admin-card admin-card-wide" id="resultsSetup">
       <h2>6. Kết quả quay thưởng <span class="jp">/ 抽選結果</span></h2>
       <div class="list-toolbar">
         <span id="adminResultsCount" class="count-badge">0 người đã trúng</span>
@@ -373,10 +385,10 @@
         <span>Giải</span><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Thời gian</span>
       </div>
       <div id="adminResultsList" class="admin-scroll-list"></div>
-      <div class="reset-row">
+      <details class="data-danger"><summary>Quản lý dữ liệu & đặt lại</summary><p>Thao tác xóa không thể hoàn tác. Hãy sao lưu sự kiện trước khi tiếp tục.</p><div class="reset-row">
         <button type="button" id="adminResetResultsBtn" class="btn btn-outline btn-danger-outline">RESET ALL RESULTS</button>
         <button type="button" id="adminResetAllBtn" class="btn btn-outline btn-danger-outline">XÓA TOÀN BỘ DỮ LIỆU</button>
-      </div>
+      </div></details>
     </section>
 
   </div>
@@ -433,19 +445,24 @@
           <span class="control-pill-value"><span class="status-on">BẬT</span><span class="status-off">TẮT</span></span>
         </span>
       </button>
-      <input type="range" id="volumeSlider" min="0" max="100" value="70" title="Âm lượng">
-      <span class="wheel-opacity-control" title="Độ trong suốt vòng quay">
+      <input aria-label="Âm lượng" type="range" id="volumeSlider" min="0" max="100" value="70" title="Âm lượng">
+      <details class="presentation-settings"><summary>Cài đặt trình chiếu</summary><div class="presentation-settings-body">      <span class="wheel-opacity-control" title="Độ trong suốt vòng quay">
         <svg class="wheel-opacity-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>
-        <input type="range" id="wheelOpacitySlider" min="50" max="100" step="10" value="100">
+        <input type="range" aria-label="Độ trong suốt vòng quay" id="wheelOpacitySlider" min="50" max="100" step="10" value="100">
       </span>
       <span class="wheel-zoom-control" title="Thu / phóng vòng quay">
         <svg class="wheel-zoom-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2 21 21"/><path d="M8 10.5h5M10.5 8v5"/></svg>
-        <input type="range" id="wheelZoomSlider" min="70" max="130" step="5" value="100">
+        <input type="range" aria-label="Thu phóng vòng quay" id="wheelZoomSlider" min="70" max="130" step="5" value="100">
         <span class="wheel-zoom-text">
           <span class="wheel-zoom-label">THU / PHÓNG</span>
           <span class="wheel-zoom-value" id="wheelZoomValue">100%</span>
         </span>
       </span>
+
+        <label><input type="checkbox" id="hideRosterToggle"> Ẩn danh sách nhân viên trên sân khấu</label>
+        <label><input type="checkbox" id="reducedMotionToggle"> Giảm chuyển động</label>
+        <button type="button" id="hideControlsBtn" class="btn btn-outline">Ẩn công cụ (H)</button>
+      </div></details>
       <button id="fullscreenBtn" type="button" class="control-pill" title="Toàn màn hình (F)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         <span class="control-pill-text">
@@ -491,6 +508,8 @@
     </div>
   </header>
 
+  <button type="button" id="showControlsBtn" class="show-controls-btn">Hiện công cụ (H)</button>
+  <p id="liveDrawStatus" class="live-draw-status" role="status" aria-live="polite"></p>
   <div class="live-body wheel-layout">
     <div class="left-column">
       <aside class="panel prize-panel">
@@ -581,7 +600,7 @@
 
         <button id="drawButtonMain" type="button" class="action-pill action-pill-primary" disabled>
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          <span class="action-pill-text"><strong>QUAY NGAY</strong><small>Bấm SPACE / ENTER</small></span>
+          <span class="action-pill-text"><strong>QUAY NGAY</strong><small id="drawButtonHint">Bấm SPACE / ENTER</small></span>
         </button>
       </div>
 
@@ -611,7 +630,7 @@
     </aside>
   </div>
 
-  <div id="employeeListModal" class="employee-modal hidden">
+  <div id="employeeListModal" class="employee-modal hidden" role="dialog" aria-modal="true" aria-label="Danh sách nhân viên" tabindex="-1">
     <div class="employee-modal-backdrop" id="employeeModalBackdrop"></div>
     <div class="employee-modal-card">
       <div class="employee-modal-header">
@@ -631,7 +650,7 @@
        into #winnersPanelModal, a second target renderWinnersPanel() writes
        to alongside the always-visible #winnersPanel column — same data,
        same markup, just a different container so desktop stays untouched. -->
-  <div id="resultsListModal" class="employee-modal hidden">
+  <div id="resultsListModal" class="employee-modal hidden" role="dialog" aria-modal="true" aria-label="Kết quả may mắn" tabindex="-1">
     <div class="employee-modal-backdrop" id="resultsModalBackdrop"></div>
     <div class="employee-modal-card">
       <div class="employee-modal-header">
@@ -655,8 +674,11 @@
 <script src="js/export.js"></script>
 <script src="js/background.js"></script>
 <script src="js/drive-import.js"></script>
+<script src="js/workflow.js"></script>
+<script src="js/backup.js"></script>
 <script src="js/app.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/operator-mode.js"></script>
+<script src="js/workflow-ui.js"></script>
 </body>
 </html>

@@ -132,14 +132,16 @@
       return;
     }
 
-    var mode = 'append';
-    if (AppState.employees.length > 0) {
-      mode = window.confirm(
-        'Đã có ' + AppState.employees.length + ' nhân viên trong hệ thống.\n' +
-        'Chọn OK để THAY THẾ toàn bộ danh sách cũ bằng file mới.\n' +
-        'Chọn Cancel để THÊM VÀO danh sách hiện tại (bỏ qua MNV trùng).'
-      ) ? 'replace' : 'append';
-    }
+    var duplicates = result.employees.filter(function (e) { return AppState.employees.some(function (existing) { return existing.id === e.id; }); }).length;
+    var mode = await Workflow.choose({
+      title:'Xem trước danh sách nhân viên',
+      message:result.employees.length + ' dòng hợp lệ · ' + duplicates + ' MNV đã có · ' + result.warnings.length + ' dòng bỏ qua. Hiển thị tối đa 15 dòng.\n' +
+        (AppState.winners.length ? 'Đã có kết quả: trạng thái đã trúng/đã nhường sẽ được giữ theo MNV, kể cả khi thay danh sách.' : 'Chọn cách nhập danh sách; Hủy không thay đổi dữ liệu.'),
+      rows:result.employees.map(function (e) { return [e.id,e.name,e.department]; }),
+      choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]
+    });
+    if (!mode) { summary.textContent='Đã hủy import. Dữ liệu hiện tại được giữ nguyên.'; return; }
+    if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi import.'); return; }
 
     var addedCount;
     if (mode === 'replace') {
@@ -185,7 +187,7 @@
         showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới xóa danh sách nhân viên.');
         return;
       }
-      if (!window.confirm('Xóa toàn bộ ' + AppState.employees.length + ' nhân viên khỏi hệ thống?')) return;
+      if (!window.confirm('Xóa danh sách nhân viên hiện tại? Lịch sử kết quả vẫn được giữ.\nHãy sao lưu trước nếu cần phục hồi.\nTổng cộng ' + AppState.employees.length + ' nhân viên khỏi hệ thống?')) return;
       await AppState.clearEmployees();
       renderEmployeeAdminList('');
       showToast('Đã xóa danh sách nhân viên.');
@@ -227,6 +229,7 @@
   function bindPrizeManagement() {
     $('adminPrizeForm').addEventListener('submit', async function (e) {
       e.preventDefault();
+      if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) { showToast('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi sửa giải.'); return; }
       var nameVN = $('adminPrizeNameVN').value.trim();
       var nameJP = $('adminPrizeNameJP').value.trim();
       var description = $('adminPrizeDescription').value.trim();
@@ -393,14 +396,9 @@
         showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import giải thưởng.');
         return;
       }
-      var mode = 'append';
-      if (AppState.prizes.length > 0) {
-        mode = window.confirm(
-          'Đã có ' + AppState.prizes.length + ' giải trong hệ thống.\n' +
-          'Chọn OK để THAY THẾ toàn bộ danh sách giải cũ bằng file mới.\n' +
-          'Chọn Cancel để THÊM VÀO danh sách giải hiện tại.'
-        ) ? 'replace' : 'append';
-      }
+      var mode = await Workflow.choose({title:'Nhập giải thưởng',message:pendingPrizeImport.length + ' giải hợp lệ. Thêm vào giữ giải hiện tại; Thay thế tạo danh sách mới và vẫn giữ lịch sử kết quả cũ.',choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]});
+      if (!mode || !pendingPrizeImport) return;
+      if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi import.'); return; }
       var count = mode === 'replace'
         ? await AppState.replacePrizes(pendingPrizeImport)
         : await AppState.appendPrizes(pendingPrizeImport);
@@ -622,8 +620,8 @@
       if (!AppState.winners.length) { showToast('Chưa có kết quả để xuất.'); return; }
       var prizesById = {};
       AppState.prizes.forEach(function (p) { prizesById[p.id] = p; });
-      ExportExcel.exportWinnersToExcel(AppState.winners, prizesById);
-      showToast('Đã xuất file Lucky_Draw_Result_2027.xlsx');
+      ExportExcel.exportWinnersToExcel(AppState.winners, prizesById, AppState.settings);
+      showToast('Đã xuất kết quả kèm chi tiết giải.');
     });
 
     $('adminResetResultsBtn').addEventListener('click', async function () {
@@ -677,6 +675,7 @@
     function resetPreview() {
       pendingBlob = null;
       previewWrap.classList.add('hidden');
+      previewWrap.querySelectorAll('img,audio').forEach(function (el) { if (el.pause) el.pause(); if (el.src && el.src.indexOf('blob:') === 0) URL.revokeObjectURL(el.src); el.removeAttribute('src'); });
       if (warningEl) warningEl.classList.add('hidden');
     }
 
@@ -800,7 +799,9 @@
             var url = URL.createObjectURL(blob);
             player.onloadedmetadata = function () { resolve(); };
             player.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải âm thanh hợp lệ hoặc định dạng không được trình duyệt hỗ trợ (cần MP3, WAV hoặc OGG).')); };
+            player.preload = 'metadata';
             player.src = url;
+            player.load();
           });
         },
         onApply: async function (blob) {
@@ -828,7 +829,7 @@
     bindResultsExportReset();
 
     function refreshAdminPanel() {
-      fillSettingsForm();
+      if (!document.activeElement || !document.activeElement.closest('#adminSettingsForm, .drive-config')) fillSettingsForm();
       renderEmployeeAdminList($('adminEmployeeSearch').value);
       renderPrizeAdminList();
       renderResults();

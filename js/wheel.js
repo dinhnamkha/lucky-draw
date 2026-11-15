@@ -210,12 +210,12 @@
     // segment, so this stays O(n) for the whole wheel.
     var duplicateDigitIds = null;
     if (n > 70) {
-      var digitCounts = {};
+      var digitCounts = Object.create(null);
       list.forEach(function (e) {
         var d = e.id.replace(/^\D+/, '') || e.id;
         digitCounts[d] = (digitCounts[d] || 0) + 1;
       });
-      duplicateDigitIds = {};
+      duplicateDigitIds = Object.create(null);
       for (var d in digitCounts) if (digitCounts[d] > 1) duplicateDigitIds[d] = true;
     }
 
@@ -389,6 +389,7 @@
    * reading as landing on the wrong slice.
    */
   function settleBounce() {
+    if (global.Workflow && Workflow.reducedMotion()) return;
     var n = Math.max(1, currentEmployees.length);
     var segAngle = 360 / n;
     var amp = Math.min(1, segAngle * 0.15);

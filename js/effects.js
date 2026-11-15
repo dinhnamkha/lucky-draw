@@ -61,7 +61,8 @@
       var dt = Math.min(0.05, (t - prevTime) / 1000);
       prevTime = t;
       step(dt, t);
-      rafHandle = requestAnimationFrame(frame);
+      if (ambientOn || particles.length) rafHandle = requestAnimationFrame(frame);
+      else rafHandle = null;
     }
     rafHandle = requestAnimationFrame(frame);
   }
@@ -78,6 +79,7 @@
 
   function step(dt, t) {
     if (!ctx) return;
+    reducedMotion = global.Workflow ? Workflow.reducedMotion() : reducedMotion;
     ctx.clearRect(0, 0, W, H);
 
     // Reduced motion: keep a faint sparkle/bokeh presence but drop the
@@ -113,8 +115,6 @@
 
     if (!ambientOn && particles.length === 0) {
       stopLoopIfIdle();
-    } else {
-      ensureLoop();
     }
   }
 
@@ -268,6 +268,7 @@
 
   function confettiBurst(count) {
     ensureLoop();
+    if (global.Workflow && Workflow.reducedMotion()) return;
     count = count || 140;
     for (var i = 0; i < count; i++) {
       particles.push({
@@ -288,6 +289,7 @@
   // duplicating this whole function.
   function fireworksBurst(originX, originY, count, scale) {
     ensureLoop();
+    if (global.Workflow && Workflow.reducedMotion()) return;
     count = count || 60;
     scale = scale || 1;
     var hueBase = rand(0, 360);
@@ -347,6 +349,7 @@
   function clearAll() {
     particles.length = 0;
     ambientOn = false;
+    stopLoopIfIdle();
   }
 
   global.Effects = {
