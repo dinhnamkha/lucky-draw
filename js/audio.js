@@ -136,12 +136,13 @@
     }
     backgroundBlobUrl = URL.createObjectURL(blob);
     musicEl.src = backgroundBlobUrl;
+    musicEl.volume = volume; musicEl.muted = muted;
   }
 
   function playBackgroundMusic() {
     ensureContext();
     if (musicEl && musicEl.src) {
-      musicEl.volume = 1;
+      musicEl.volume = volume;
       musicEl.play().catch(function () { /* needs a user gesture first; ignored */ });
     }
   }
@@ -159,7 +160,7 @@
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
     applyVolume();
-    if (musicEl) musicEl.volume = 1; // music routed at 1.0, master gain handles overall level
+    if (musicEl) musicEl.volume = volume; // HTMLAudioElement is separate from the synthesized SFX gain graph
   }
   function getVolume() { return volume; }
 

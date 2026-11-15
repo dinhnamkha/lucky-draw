@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var HEADERS = ['Prize', 'Prize VN', 'Prize JP', 'Employee ID', 'Employee Name', 'Department', 'Winner Order', 'Draw Time', 'Status'];
+  var HEADERS = ['Prize', 'Prize VN', 'Prize JP', 'Chi tiết giải', 'Employee ID', 'Employee Name', 'Department', 'Winner Order', 'Draw Time', 'Status'];
 
   function formatDrawTime(iso) {
     var d = new Date(iso);
@@ -16,14 +16,15 @@
       pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
-  function exportWinnersToExcel(winners, prizesById) {
+  function exportWinnersToExcel(winners, prizesById, settings) {
     var rows = [HEADERS];
     winners.forEach(function (w) {
       var prize = prizesById[w.prizeId] || {};
       rows.push([
-        prize.nameVN || w.prizeNameVN || '',
+        w.prizeNameVN || prize.nameVN || '',
         w.prizeNameVN || prize.nameVN || '',
         w.prizeNameJP || prize.nameJP || '',
+        w.prizeDescription !== undefined ? w.prizeDescription : (prize.description || ''),
         w.employeeId,
         w.employeeName,
         w.department,
@@ -32,7 +33,7 @@
         w.status === 'yielded' ? 'Đã nhường lại' : 'Đã trao'
       ]);
     });
-    global.XLSXLite.downloadWorkbook(rows, 'Lucky_Draw_Result_2027.xlsx', 'Winners');
+    global.XLSXLite.downloadWorkbook(rows, EventBackup.filename('Ket_qua', '.xlsx'), 'Winners');
   }
 
   function downloadPrizeTemplate() {

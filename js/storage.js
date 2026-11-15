@@ -45,6 +45,64 @@
   }
 
   var Storage = {
+    // Resolve only after transaction commit, including multi-store changes.
+    async atomic(names, work) {
+      var db = await openDB();
+      return new Promise(function (resolve, reject) {
+        var transaction = db.transaction(names, 'readwrite');
+        var result;
+        transaction.oncomplete = function () { resolve(result); };
+        transaction.onabort = function () { reject(transaction.error || new Error('Không thể lưu dữ liệu.')); };
+        transaction.onerror = function () { /* onabort reports the final outcome */ };
+        try { result = work(transaction); } catch (err) { transaction.abort(); reject(err); }
+      });
+    },
+    async snapshot() {
+      var db = await openDB();
+      return new Promise(function (resolve, reject) {
+        var transaction = db.transaction(STORES, 'readonly'), data = {};
+        STORES.forEach(function (name) {
+          transaction.objectStore(name).getAll().onsuccess = function (e) { data[name] = e.target.result; };
+        });
+        transaction.oncomplete = function () { resolve(data); };
+        transaction.onabort = function () { reject(transaction.error); };
+      });
+    },
+    async replaceSnapshot(data) {
+      return this.atomic(STORES, function (transaction) {
+        STORES.forEach(function (name) {
+          var store = transaction.objectStore(name);
+          store.clear();
+          data[name].forEach(function (row) { store.put(row); });
+        });
+      });
+    },
+    async commitWinner(winner) {
+      var outcome = {};
+      await this.atomic(['employees', 'prizes', 'winners', 'settings'], function (transaction) {
+        var employees = transaction.objectStore('employees'), winners = transaction.objectStore('winners');
+        winners.get(winner.id).onsuccess = function (event) {
+          if (event.target.result) { outcome.winner = event.target.result; return; }
+          employees.get(winner.employeeId).onsuccess = function (event) {
+            var employee = event.target.result;
+            if (!employee || employee.isWinner) { transaction.abort(); return; }
+            transaction.objectStore('prizes').get(winner.prizeId).onsuccess = function (event) {
+              var prize = event.target.result;
+              winners.getAll().onsuccess = function (event) {
+                var records = event.target.result;
+                if (!prize || records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length >= prize.quantity || records.some(function (w) { return w.employeeId === employee.id; })) { transaction.abort(); return; }
+                winner.winnerOrder = records.filter(function (w) { return w.prizeId === prize.id; }).length + 1;
+                employee.isWinner = true; employee.winnerPrizeId = prize.id; employee.winnerStatus = 'won';
+                employees.put(employee); winners.put(winner);
+                transaction.objectStore('settings').delete('pendingDraw');
+                outcome.winner = winner;
+              };
+            };
+          };
+        };
+      });
+      return outcome.winner;
+    },
     async getAll(storeName) {
       var store = await tx(storeName, 'readonly');
       return reqToPromise(store.getAll());
@@ -54,8 +112,7 @@
       return reqToPromise(store.get(key));
     },
     async put(storeName, value) {
-      var store = await tx(storeName, 'readwrite');
-      return reqToPromise(store.put(value));
+      return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).put(value); });
     },
     async putMany(storeName, values) {
       var store = await tx(storeName, 'readwrite');
@@ -66,15 +123,13 @@
       });
     },
     async delete(storeName, key) {
-      var store = await tx(storeName, 'readwrite');
-      return reqToPromise(store.delete(key));
+      return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).delete(key); });
     },
     async clear(storeName) {
-      var store = await tx(storeName, 'readwrite');
-      return reqToPromise(store.clear());
+      return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).clear(); });
     },
     async clearAll() {
-      for (var s of STORES) await this.clear(s);
+      return this.atomic(STORES, function (transaction) { STORES.forEach(function (s) { transaction.objectStore(s).clear(); }); });
     }
   };
 

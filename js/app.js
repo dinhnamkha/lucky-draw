@@ -32,6 +32,8 @@
     backgroundUrl: null,
     backgroundSettings: Object.assign({}, BackgroundView.DEFAULTS),
     listeners: [],
+    pendingDraw: null,
+    lastSavedAt: null,
 
     onChange: function (fn) { this.listeners.push(fn); },
     notify: function () { this.listeners.forEach(function (fn) { fn(); }); },
@@ -56,23 +58,40 @@
 
       if (logoRow && logoRow.blob) this.logoUrl = URL.createObjectURL(logoRow.blob);
       if (bgRow && bgRow.blob) { AudioSystem.setBackgroundMusic(bgRow.blob); this.audioMeta.background = true; }
-      if (cdRow && cdRow.blob) { await AudioSystem.setCountdownSound(cdRow.blob); this.audioMeta.countdown = true; }
-      if (vicRow && vicRow.blob) { await AudioSystem.setVictorySound(vicRow.blob); this.audioMeta.victory = true; }
+      if (cdRow && cdRow.blob) { try { await AudioSystem.setCountdownSound(cdRow.blob); this.audioMeta.countdown = true; } catch (e) { showToast('Không đọc được âm đếm ngược. Sẽ dùng âm mặc định.'); } }
+      if (vicRow && vicRow.blob) { try { await AudioSystem.setVictorySound(vicRow.blob); this.audioMeta.victory = true; } catch (e) { showToast('Không đọc được âm chiến thắng. Sẽ dùng âm mặc định.'); } }
       if (liveBgRow && liveBgRow.blob) this.backgroundUrl = URL.createObjectURL(liveBgRow.blob);
       if (liveBgSettingsRow) this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS, liveBgSettingsRow.value);
 
+      var pendingRow = await Storage.get('settings', 'pendingDraw');
+      this.pendingDraw = pendingRow ? pendingRow.value : null;
+      if (this.pendingDraw) this.currentPrizeId = this.pendingDraw.prize.id;
+      this.lastSavedAt = new Date();
       this.notify();
     },
 
+    reconcileEmployees(list) {
+      var history = new Map(this.winners.map(function (w) { return [w.employeeId, w]; }));
+      return list.map(function (e) {
+        var winner = history.get(e.id);
+        return Object.assign({}, e, {isWinner:!!winner, winnerPrizeId:winner ? winner.prizeId : null, winnerStatus:winner ? winner.status : null});
+      });
+    },
+    assertMutable() {
+      if (drawing || this.pendingDraw || Workflow.busy) throw new Error('Vui lòng hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi thay đổi dữ liệu.');
+    },
     // ---- employees ----
     async replaceEmployees(list) {
-      await Storage.clear('employees');
-      await Storage.putMany('employees', list);
+      this.assertMutable();
+      list = this.reconcileEmployees(list);
+      await Storage.atomic(['employees'], function (t) { var store = t.objectStore('employees'); store.clear(); list.forEach(function (e) { store.put(e); }); });
       this.employees = list;
       this.notify();
     },
     async appendEmployees(list) {
-      var existingIds = {};
+      this.assertMutable();
+      list = this.reconcileEmployees(list);
+      var existingIds = Object.create(null);
       this.employees.forEach(function (e) { existingIds[e.id] = true; });
       var added = list.filter(function (e) { return !existingIds[e.id]; });
       await Storage.putMany('employees', added);
@@ -81,6 +100,7 @@
       return added.length;
     },
     async clearEmployees() {
+      this.assertMutable();
       await Storage.clear('employees');
       this.employees = [];
       this.notify();
@@ -88,6 +108,7 @@
 
     // ---- prizes ----
     async addPrize(prize) {
+      this.assertMutable();
       prize.id = prize.id || uid();
       if (prize.order === undefined) prize.order = this.prizes.length ? Math.max.apply(null, this.prizes.map(function (p) { return p.order; })) + 1 : 1;
       await Storage.put('prizes', prize);
@@ -96,6 +117,7 @@
       this.notify();
     },
     async updatePrize(prize) {
+      this.assertMutable();
       await Storage.put('prizes', prize);
       var idx = this.prizes.findIndex(function (p) { return p.id === prize.id; });
       if (idx !== -1) this.prizes[idx] = prize;
@@ -103,15 +125,16 @@
       this.notify();
     },
     async replacePrizes(list) {
+      this.assertMutable();
       var self = this;
-      await Storage.clear('prizes');
       list.forEach(function (p, i) { p.id = p.id || uid(); if (p.order === undefined) p.order = i + 1; });
-      await Storage.putMany('prizes', list);
+      await Storage.atomic(['prizes'], function (t) { var store = t.objectStore('prizes'); store.clear(); list.forEach(function (p) { store.put(p); }); });
       this.prizes = list.sort(function (a, b) { return a.order - b.order; });
       this.notify();
       return self.prizes.length;
     },
     async appendPrizes(list) {
+      this.assertMutable();
       var baseOrder = this.prizes.length ? Math.max.apply(null, this.prizes.map(function (p) { return p.order; })) : 0;
       list.forEach(function (p, i) { p.id = p.id || uid(); p.order = baseOrder + i + 1; });
       await Storage.putMany('prizes', list);
@@ -120,12 +143,14 @@
       return list.length;
     },
     async deletePrize(id) {
+      this.assertMutable();
       await Storage.delete('prizes', id);
       this.prizes = this.prizes.filter(function (p) { return p.id !== id; });
       if (this.currentPrizeId === id) this.currentPrizeId = null;
       this.notify();
     },
     async reorderPrizes(orderedIds) {
+      this.assertMutable();
       var self = this;
       orderedIds.forEach(function (id, i) {
         var p = self.prizes.find(function (pp) { return pp.id === id; });
@@ -146,36 +171,26 @@
       return prize.quantity - this.getPrizeDrawnCount(prize.id);
     },
     setCurrentPrize(prizeId) {
+      if (drawing || this.pendingDraw || Workflow.busy) return;
       this.currentPrizeId = prizeId;
       this.notify();
     },
 
     // ---- winners / draw ----
-    async recordWinner(employee, prize) {
-      // winnerOrder counts every draw EVENT for this prize (won + yielded),
-      // not just currently-active ones — so it stays a unique, monotonic
-      // "this was the Nth time this prize was drawn" number even after a
-      // yield reopens a slot, instead of colliding with an existing order.
-      var totalDrawEvents = this.winners.filter(function (w) { return w.prizeId === prize.id; }).length;
-      var winner = {
-        id: uid(),
-        prizeId: prize.id,
-        prizeNameVN: prize.nameVN,
-        prizeNameJP: prize.nameJP,
-        employeeId: employee.id,
-        employeeName: employee.name,
-        department: employee.department,
-        winnerOrder: totalDrawEvents + 1,
-        drawTime: new Date().toISOString(),
-        status: 'won'
-      };
-      employee.isWinner = true;
-      employee.winnerPrizeId = prize.id;
-      employee.winnerStatus = 'won';
-      await Storage.put('employees', employee);
-      await Storage.put('winners', winner);
-      this.winners.push(winner);
-      this.notify();
+    async recordWinner(employee, prize, drawId) {
+      var winner = await Storage.commitWinner({
+        id: drawId || uid(), prizeId: prize.id, prizeNameVN: prize.nameVN,
+        prizeNameJP: prize.nameJP || '', prizeDescription: prize.description || '',
+        employeeId: employee.id, employeeName: employee.name, department: employee.department,
+        drawTime: new Date().toISOString(), status: 'won'
+      });
+      Object.assign(employee, {isWinner:true, winnerPrizeId:prize.id, winnerStatus:'won'});
+      var currentEmployee = this.employees.find(function (e) { return e.id === employee.id; });
+      if (currentEmployee) Object.assign(currentEmployee, {isWinner:true, winnerPrizeId:prize.id, winnerStatus:'won'});
+      if (!this.winners.some(function (w) { return w.id === winner.id; })) this.winners.push(winner);
+      this.pendingDraw = null;
+      this.lastSavedAt = new Date();
+      // Caller renders after the landing/reveal so the wheel does not rebuild under the pointer.
       return winner;
     },
 
@@ -186,34 +201,38 @@
     // status flips to 'yielded' instead — so admin results / Excel export
     // keep a full audit trail of who originally won and gave it up.
     async yieldPrize(winnerId) {
+      this.assertMutable();
       var winner = this.winners.find(function (w) { return w.id === winnerId; });
       if (!winner || winner.status === 'yielded') return null;
-      winner.status = 'yielded';
-      winner.yieldedAt = new Date().toISOString();
-      await Storage.put('winners', winner);
-
+      var updated = Object.assign({}, winner, {status:'yielded', yieldedAt:new Date().toISOString()});
       var employee = this.employees.find(function (e) { return e.id === winner.employeeId; });
-      if (employee) {
-        employee.winnerStatus = 'yielded';
-        await Storage.put('employees', employee);
-      }
+      await Storage.atomic(['winners','employees'], function (t) {
+        t.objectStore('winners').put(updated);
+        if (employee) t.objectStore('employees').put(Object.assign({}, employee, {winnerStatus:'yielded'}));
+      });
+      Object.assign(winner, updated);
+      if (employee) employee.winnerStatus = 'yielded';
       this.notify();
       return winner;
     },
 
     // ---- settings / media ----
     async saveSettings(patch) {
-      this.settings = Object.assign({}, this.settings, patch);
-      await Storage.put('settings', { key: 'event', value: this.settings });
+      this.assertMutable();
+      var settings = Object.assign({}, this.settings, patch);
+      await Storage.put('settings', { key: 'event', value: settings });
+      this.settings = settings;
       this.notify();
     },
     async saveLogo(blob) {
+      this.assertMutable();
       await Storage.put('media', { key: 'logo', blob: blob });
       if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
       this.logoUrl = URL.createObjectURL(blob);
       this.notify();
     },
     async saveAudio(kind, blob) {
+      this.assertMutable();
       var keyMap = { background: 'audioBackground', countdown: 'audioCountdown', victory: 'audioVictory' };
       await Storage.put('media', { key: keyMap[kind], blob: blob });
       this.audioMeta[kind] = true;
@@ -226,33 +245,42 @@
     // ---- Live Draw custom background (Mode B). No image saved = Mode A
     // (default Tet theme) is used instead — see background.js. ----
     async saveBackgroundImage(blob) {
+      this.assertMutable();
       await Storage.put('media', { key: 'liveBackground', blob: blob });
       if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
       this.backgroundUrl = URL.createObjectURL(blob);
       this.notify();
     },
     async clearBackgroundImage() {
+      this.assertMutable();
       await Storage.delete('media', 'liveBackground');
       if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
       this.backgroundUrl = null;
       this.notify();
     },
     async saveBackgroundSettings(patch) {
-      this.backgroundSettings = Object.assign({}, this.backgroundSettings, patch);
-      await Storage.put('settings', { key: 'liveBackground', value: this.backgroundSettings });
+      this.assertMutable();
+      var settings = Object.assign({}, this.backgroundSettings, patch);
+      await Storage.put('settings', { key: 'liveBackground', value: settings });
+      this.backgroundSettings = settings;
       this.notify();
     },
 
     async resetAllResults() {
-      this.employees.forEach(function (e) { e.isWinner = false; e.winnerPrizeId = null; e.winnerStatus = null; });
-      await Storage.putMany('employees', this.employees);
-      await Storage.clear('winners');
+      this.assertMutable();
+      var employees = this.employees.map(function (e) { return Object.assign({},e,{isWinner:false,winnerPrizeId:null,winnerStatus:null}); });
+      await Storage.atomic(['employees','winners'],function (t) {
+        employees.forEach(function (e) { t.objectStore('employees').put(e); });
+        t.objectStore('winners').clear();
+      });
+      this.employees = employees;
       this.winners = [];
       this.currentPrizeId = null;
       this.notify();
     },
 
     async resetEverything() {
+      this.assertMutable();
       await Storage.clearAll();
       this.employees = [];
       this.prizes = [];
@@ -263,6 +291,8 @@
       this.logoUrl = null;
       this.audioMeta = { background: false, countdown: false, victory: false };
       AudioSystem.setBackgroundMusic(null);
+      await AudioSystem.setCountdownSound(null);
+      await AudioSystem.setVictorySound(null);
       if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
       this.backgroundUrl = null;
       this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS);
@@ -288,6 +318,8 @@
       // while a draw is still running must not second-guess that.
       if (!drawing) Effects.startAmbient();
       AudioSystem.playBackgroundMusic();
+      var audioOverlay = document.getElementById('unlockAudioOverlay');
+      if (!audioOverlay.classList.contains('hidden')) document.getElementById('enableAudioBtn').focus();
     } else {
       Effects.stopAmbient();
       AudioSystem.pauseBackgroundMusic();
@@ -300,6 +332,8 @@
   // Live Draw rendering
   // -----------------------------------------------------------------
   var drawing = false;
+  var drawPhase = 'ready';
+  var revealedWinnerId = null;
 
   // Wheel display order — a pure presentation-layer shuffle of employee
   // IDs. It never touches AppState.employees, never changes who is
@@ -310,10 +344,10 @@
 
   function getOrderedEligible(employeeList) {
     var eligible = Lottery.getEligibleEmployees(employeeList || AppState.employees);
-    var byId = {};
+    var byId = Object.create(null);
     eligible.forEach(function (e) { byId[e.id] = e; });
     var ordered = [];
-    var seen = {};
+    var seen = Object.create(null);
     wheelDisplayOrder.forEach(function (id) {
       if (byId[id] && !seen[id]) { ordered.push(byId[id]); seen[id] = true; }
     });
@@ -322,7 +356,7 @@
   }
 
   function shuffleWheelOrder() {
-    if (drawing) { showToast('Không thể trộn vị trí khi đang quay.'); return; }
+    if (drawing || AppState.pendingDraw || Workflow.busy) { showToast('Hãy hoàn tất lượt quay trước khi trộn.'); return; }
     var eligible = Lottery.getEligibleEmployees(AppState.employees);
     var ids = eligible.map(function (e) { return e.id; });
     // Fisher-Yates
@@ -602,8 +636,8 @@
         ? ('GIẢI ' + (prizeIndex + 1) + '/' + AppState.prizes.length)
         : 'GIẢI —/' + AppState.prizes.length;
     }
-    if (prevBtn) prevBtn.disabled = AppState.prizes.length < 2;
-    if (nextBtn) nextBtn.disabled = AppState.prizes.length < 2;
+    if (prevBtn) prevBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex <= 0;
+    if (nextBtn) nextBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex >= AppState.prizes.length - 1;
 
     if (!prize) {
       nameEl.textContent = 'CHỌN GIẢI ĐỂ BẮT ĐẦU';
@@ -611,17 +645,19 @@
       nameJpEl.textContent = '';
       roundEl.textContent = '';
       setDrawButtonsDisabled(true);
+      updateDrawLabels();
       return;
     }
     var drawnCount = AppState.getPrizeDrawnCount(prize.id);
     var remaining = prize.quantity - drawnCount;
-    nameEl.textContent = prize.nameVN;
-    descEl.textContent = prize.description || '';
+    nameEl.textContent = prize.nameVN; nameEl.title = prize.nameVN;
+    descEl.textContent = prize.description || ''; descEl.title = prize.description || '';
     nameJpEl.textContent = prize.nameJP || '';
     roundEl.textContent = remaining > 0
       ? ('LƯỢT QUAY ' + (drawnCount + 1) + ' / ' + prize.quantity)
       : 'ĐÃ QUAY ĐỦ';
-    setDrawButtonsDisabled(drawing || remaining <= 0);
+    setDrawButtonsDisabled(drawing || (!AppState.pendingDraw && (remaining <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length)));
+    updateDrawLabels();
   }
 
   // The hub button (#drawButton, inside the wheel) and the bottom action-row
@@ -640,6 +676,7 @@
   // AppState.setCurrentPrize()/eligibility-warning path the <select> change
   // handler uses, just reached from a different control.
   function selectPrizeByOffset(offset) {
+    if (drawing || AppState.pendingDraw) return;
     var prizes = AppState.prizes;
     if (!prizes.length) return;
     var currentIndex = prizes.findIndex(function (p) { return p.id === AppState.currentPrizeId; });
@@ -654,6 +691,7 @@
   // Shared by the custom dropdown and the prev/next nav buttons so both
   // controls apply the exact same eligibility-warning logic.
   function applyCurrentPrizeSelection(prizeId) {
+    if (drawing || AppState.pendingDraw) return;
     AppState.setCurrentPrize(prizeId || null);
     renderPrizeDropdown();
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
@@ -788,239 +826,130 @@
    * spin/creep/snap calls — so there is nothing that could look like a
    * teleport or a stutter, and nothing that could change who wins mid-spin.
    */
-  async function runDraw() {
-    if (drawing) return;
+  function updateDrawLabels() {
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
-    if (!prize) { showToast('Vui lòng chọn một giải trước khi quay.'); return; }
-    var remaining = AppState.getPrizeRemaining(prize);
-    var eligible = getOrderedEligible();
-    var check = Lottery.canDrawPrize(prize, remaining, eligible.length);
-    if (!check.ok) { showToast(check.reason); return; }
+    var label = drawing ? (drawPhase === 'saving' ? 'ĐANG LƯU…' : 'ĐANG QUAY…')
+      : AppState.pendingDraw ? 'KHÔI PHỤC LƯỢT QUAY' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'HOÀN TẤT GIẢI'
+      : AppState.winners.length ? 'QUAY TIẾP' : 'QUAY NGAY';
+    var hub = document.querySelector('#drawButton .draw-button-vn');
+    var main = document.querySelector('#drawButtonMain strong');
+    if (hub) hub.textContent = label;
+    if (main) main.textContent = label;
+    var hint = document.getElementById('drawButtonHint');
+    if (hint) hint.textContent = AppState.pendingDraw ? 'Giữ nguyên người đã chọn' : 'Bấm SPACE / ENTER';
+    var status = document.getElementById('liveDrawStatus');
+    if (status) status.textContent = drawing ? (drawPhase === 'saving' ? 'Đang lưu kết quả an toàn…' : 'Đang quay — vui lòng đợi kết quả.')
+      : AppState.pendingDraw ? 'Có lượt quay chưa hoàn tất. Khôi phục để lưu đúng người đã chọn.'
+      : prize ? 'Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất · Còn ' + Lottery.getEligibleEmployees(AppState.employees).length + ' người đủ điều kiện' : 'Chọn giải để bắt đầu.';
+  }
 
-    // Everything from here down to the first `await` runs in one
-    // synchronous tick — this atomicity (not the disabled attribute, which
-    // a rapid SPACE/ENTER bypasses) is what guarantees a second concurrent
-    // call can never slip past the `if (drawing) return;` guard above.
-    // QA round 2 regression note: a fresh-data fetch used to sit ABOVE this
-    // point (before `drawing = true`), which reopened exactly that race —
-    // it must stay below the lock, never above it.
-    drawing = true;
-    var btn = document.getElementById('drawButton');
-    var btnLabel = btn.querySelector('.draw-button-vn');
-    var shuffleBtn = document.getElementById('shuffleBtn');
-    var prizeSelect = document.getElementById('prizeDropdownBtn');
+  function closeReveal() {
     var stage = document.getElementById('drawStage');
-    // The wobble/flash effects below must never touch #wheelPointer itself
-    // (its position is fixed entirely in CSS — see the comment on
-    // .wheel-pointer in style.css) — they target this inner shape element
-    // instead, which has no positioning transform for them to clobber.
-    var pointer = document.querySelector('#wheelPointer .wheel-pointer-shape');
-    var wheelContainer = document.getElementById('wheelContainer');
-    setDrawButtonsDisabled(true);
-    if (shuffleBtn) shuffleBtn.disabled = true;
-    // Prevents switching to a different prize mid-spin, which would leave
-    // the prize-info panel showing the new prize's name while the wheel is
-    // still resolving the old one's draw (found during audit — the winner
-    // itself was never at risk since runDraw() closes over `prize` by
-    // value, but the display would visibly contradict the reveal card).
-    if (prizeSelect) prizeSelect.disabled = true;
-    closePrizeDropdown(false);
-    if (btnLabel) btnLabel.textContent = 'ĐANG QUAY...';
-    document.body.classList.add('is-drawing');
-    // Ambient idle effects (fireworks + falling petals) are specifically an
-    // idle-screen thing — pausing them for the duration of the spin/reveal/
-    // celebration keeps the wheel the undisputed focus during the dramatic
-    // beat instead of competing with a second layer of fireworks.
-    Effects.stopAmbient();
+    var card = stage.querySelector('.stage-reveal');
+    if (card) Workflow.closeModal(card);
     stage.innerHTML = '';
+    var next = document.getElementById('drawButtonMain'); if (next) next.focus();
+  }
 
-    // QA round 2 finding: this app has no cross-tab sync, so if Live Draw
-    // is somehow open in two tabs/windows sharing the same IndexedDB, each
-    // tab's AppState.employees is only as fresh as its own last load and
-    // has no idea another tab just recorded a winner. Re-reading employees
-    // now — safely after the synchronous lock above, so this await cannot
-    // reopen the double-spin race — and using this SAME list for both the
-    // visual wheel and the winner pick keeps DATA WINNER = WHEEL VISUAL
-    // WINNER intact. Shrinks the multi-tab window from "the whole tab
-    // session" down to milliseconds; does not fully eliminate it
-    // (recordWinner() itself still doesn't re-check at write time).
-    // Running Live Draw in more than one tab at once remains unsupported.
-    var freshEmployees = await Storage.getAll('employees');
-    AppState.employees = freshEmployees;
-    eligible = getOrderedEligible(freshEmployees);
-    if (eligible.length === 0 || AppState.getPrizeRemaining(prize) <= 0) {
-      // Someone/something else (another tab, or an admin action that
-      // slipped in between) changed the picture since we last checked —
-      // abort cleanly rather than draw from data we know is stale.
-      showToast('Dữ liệu vừa được cập nhật (có thể từ nơi khác) — vui lòng thử lại.');
-      stage.innerHTML = '';
-      document.body.classList.remove('is-drawing');
+  function presentWinner(winner, prize, employee) {
+    var stage = document.getElementById('drawStage');
+    stage.innerHTML = '<div class="stage-reveal-backdrop" aria-hidden="true"></div><div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Kết quả đã lưu" tabindex="-1">' +
+      '<button type="button" id="revealCloseBtn" class="reveal-close-btn" aria-label="Đóng thông báo">×</button>' +
+      '<div class="reveal-congrats">CHÚC MỪNG</div><div class="reveal-name">' + escapeHtml(winner.employeeName) + '</div>' +
+      '<div class="reveal-meta">' + escapeHtml(winner.employeeId) + ' · ' + escapeHtml(winner.department) + '</div>' +
+      '<div class="reveal-prize-divider"></div><div class="reveal-prize-line">' + escapeHtml(winner.prizeNameVN) + '</div><div>' + escapeHtml(winner.prizeDescription || '') + '</div>' +
+      '<p class="reveal-status">✓ Đã lưu kết quả · Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
+      '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + (AppState.getPrizeRemaining(prize) <= 0 ? 'Chuyển giải tiếp theo' : 'Quay tiếp') + '</button>' +
+      '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn">Nhường giải cho người khác</button></div></div>';
+    Workflow.openModal(stage.querySelector('.stage-reveal'));
+    document.getElementById('revealCloseBtn').onclick = closeReveal;
+    document.getElementById('continueDrawBtn').onclick = function () {
+      closeReveal();
+      if (AppState.getPrizeRemaining(prize) <= 0) {
+        var index = AppState.prizes.findIndex(function (p) { return p.id === prize.id; });
+        var next = AppState.prizes.slice(index + 1).concat(AppState.prizes.slice(0,index)).find(function (p) { return AppState.getPrizeRemaining(p) > 0; });
+        if (next) applyCurrentPrizeSelection(next.id); else showToast('Đã hoàn tất tất cả giải thưởng.');
+      } else runDraw();
+    };
+    document.getElementById('yieldPrizeBtn').onclick = function (event) { handleYieldPrize(winner, prize, employee, event.currentTarget); };
+  }
+
+  async function runDraw() {
+    if (drawing || Workflow.busy) return;
+    var prize = AppState.pendingDraw ? AppState.pendingDraw.prize : AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
+    if (!prize) { showToast('Vui lòng chọn một giải trước khi quay.'); return; }
+    if (!AppState.pendingDraw) {
+      var check = Lottery.canDrawPrize(prize, AppState.getPrizeRemaining(prize), Lottery.getEligibleEmployees(AppState.employees).length);
+      if (!check.ok) { showToast(check.reason); return; }
+    }
+    drawing = true; drawPhase = 'spinning';
+    var stage = document.getElementById('drawStage'), timers = [], cancelShow = null, savedRecord = null;
+    stage.innerHTML = ''; document.body.classList.add('is-drawing');
+    document.getElementById('shuffleBtn').disabled = true; document.getElementById('prizeDropdownBtn').disabled = true;
+    closePrizeDropdown(false); renderPrizeArea(); Effects.stopAmbient(); updateDrawLabels();
+    try {
+      var pending = AppState.pendingDraw;
+      if (!pending) {
+        AppState.employees = await Storage.getAll('employees');
+        var eligible = getOrderedEligible();
+        if (!eligible.length) throw new Error('Không còn nhân viên đủ điều kiện.');
+        LuckyWheel.setEmployees(eligible);
+        var employee = eligible[Lottery.secureRandomInt(eligible.length)];
+        pending = {id:uid(), employee:Object.assign({},employee), prize:Object.assign({},prize)};
+        // Persist the chosen identity BEFORE animation. Recovery never picks another person.
+        AppState.pendingDraw = pending;
+        await Storage.put('settings', {key:'pendingDraw',value:pending});
+        AudioSystem.ensureContext();
+        stage.innerHTML = '<div class="stage-ready">SẴN SÀNG?</div>'; await wait(Workflow.reducedMotion() ? 0 : 500); stage.innerHTML = '';
+        var target = LuckyWheel.computeTargetRotationForIndex(eligible.indexOf(employee), Workflow.reducedMotion() ? 0 : 7 + Math.floor(Math.random()*3));
+        if (Workflow.reducedMotion()) LuckyWheel.applyRotation(target);
+        else {
+          document.body.classList.add('is-fast-spin');
+          [3,2,1].forEach(function (n, i) { timers.push(setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">'+n+'</div>'; AudioSystem.playCountdownTick(); },8500-1350+i*450)); });
+          timers.push(setTimeout(function () { document.body.classList.remove('is-fast-spin'); },6900));
+          var lastTick = 0, lastPing = 0, gap = 200;
+          await LuckyWheel.animateTo(target,8500,LuckyWheel.Easing.wheelSpin,function (deg,crossed,speed) {
+            var now = performance.now();
+            try {
+              if (now-lastTick > 45) { AudioSystem.playWheelTick(); setBulbChaseRate(.7+Math.min(1,Math.abs(speed)/900)*2.3); lastTick=now; }
+              if (now-lastPing > gap) { gap=pingPointer(document.querySelector('#wheelPointer .wheel-pointer-shape'),1-Math.min(1,Math.abs(speed)/900)*.65); lastPing=now; }
+            } catch (effectError) { /* Decorative feedback never blocks the selected result. */ }
+          });
+          try { LuckyWheel.settleBounce(); flashPointer(document.querySelector('#wheelPointer .wheel-pointer-shape')); lockGlowWheel(document.getElementById('wheelContainer')); } catch (e) { /* optional */ }
+        }
+      }
+      drawPhase = 'saving'; updateDrawLabels(); stage.innerHTML = '<div class="stage-ready">ĐANG LƯU…</div>';
+      // Safe to repeat: winner ID is stable and commitWinner is idempotent.
+      var record = await AppState.recordWinner(pending.employee,pending.prize,pending.id);
+      savedRecord = record;
+      revealedWinnerId = record.id;
+      drawing = false; document.body.classList.remove('is-drawing','is-fast-spin');
+      AppState.notify(); renderLiveDraw(); presentWinner(record,pending.prize,pending.employee);
+      try {
+        AudioSystem.playVictoryFanfare();
+        if (!Workflow.reducedMotion()) { Effects.confettiBurst(160); cancelShow=Effects.fireworksShow(2200); }
+      } catch (effectError) { /* A saved result is independent from decorative effects. */ }
+    } catch (error) {
+      if (savedRecord) {
+        stage.innerHTML = '';
+        showToast('Kết quả đã được lưu. Xem trong danh sách kết quả.');
+        return;
+      }
+      stage.innerHTML = '<div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Chưa thể lưu lượt quay" tabindex="-1"><h2>Chưa thể hoàn tất</h2><p>' + escapeHtml(error.message || 'Lỗi lưu dữ liệu.') + '</p><p>Không quay người mới. Hãy thử lưu lại cùng lượt đã chọn.</p><button type="button" id="retryDrawBtn" class="btn btn-gold">Thử lại</button></div>';
+      Workflow.openModal(stage.querySelector('.stage-reveal'));
+      document.getElementById('retryDrawBtn').onclick = runDraw;
+      showToast('Lượt quay chưa hoàn tất. Vui lòng thử lại.');
+    } finally {
+      timers.forEach(clearTimeout);
+      setBulbChaseRate(1);
+      if (cancelShow) setTimeout(cancelShow,2300);
+      drawing=false; drawPhase='ready'; document.body.classList.remove('is-drawing','is-fast-spin');
+      document.getElementById('shuffleBtn').disabled=!!AppState.pendingDraw;
+      document.getElementById('prizeDropdownBtn').disabled=!!AppState.pendingDraw;
+      renderPrizeArea(); updateDrawLabels();
+      AppState.notify();
       if (document.body.classList.contains('mode-live')) Effects.startAmbient();
-      drawing = false;
-      if (shuffleBtn) shuffleBtn.disabled = false;
-      if (prizeSelect) prizeSelect.disabled = false;
-      renderLiveDraw();
-      return;
     }
-
-    // The wheel must show exactly the pool we are about to draw from.
-    LuckyWheel.setEmployees(eligible);
-    AudioSystem.ensureContext();
-
-    // Phase 1 — Ready (wheel stationary; nothing is being animated here, so
-    // a plain timeout is fine — the rule against setTimeout is specifically
-    // about driving the rotation, which this does not touch).
-    stage.innerHTML = '<div class="stage-ready">SẴN SÀNG?</div>';
-    await wait(500);
-    stage.innerHTML = '';
-
-    // ---- Winner decided here, before any rotation math runs ----
-    var winnerIdx = Lottery.secureRandomInt(eligible.length);
-    var winnerEmployee = eligible[winnerIdx];
-    var extraSpins = 7 + Math.floor(Math.random() * 3);
-    var finalTarget = LuckyWheel.computeTargetRotationForIndex(winnerIdx, extraSpins);
-
-    // Countdown text is purely cosmetic (DOM text only, never the rotation)
-    // so scheduling it with setTimeout alongside the single rAF-driven spin
-    // below is safe — it cannot introduce any stepping in the wheel itself.
-    var SPIN_MS = 8500;
-    var countdownTimers = [
-      setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">3</div>'; AudioSystem.playCountdownTick(); }, SPIN_MS - 1350),
-      setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">2</div>'; AudioSystem.playCountdownTick(); }, SPIN_MS - 900),
-      setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">1</div>'; AudioSystem.playCountdownTick(); }, SPIN_MS - 450)
-    ];
-
-    // A cheap, CSS-only "energy" cue for the fast-spin stretch — intensifies
-    // the glow that's already behind the wheel rather than adding a new
-    // element or any per-frame blur work. Timed to roughly match where the
-    // eased curve above leaves its high-speed plateau (see wheelSpinVelocity
-    // in wheel.js) and switches into the long deceleration.
-    document.body.classList.add('is-fast-spin');
-    var fastSpinTimer = setTimeout(function () {
-      document.body.classList.remove('is-fast-spin');
-    }, SPIN_MS * 0.82);
-
-    // Phase 2-7 — ready→accelerate→high speed→second kick→decelerate→
-    // final approach→settle, all as one continuous eased rotation.
-    var lastTickAt = 0;
-    var lastPingAt = 0;
-    var pingGapMs = 200; // self-updates to each ping's own duration below —
-                          // that's what guarantees consecutive pings never
-                          // overlap, regardless of how fast crossings fire.
-    var PING_FAST_DEG_PER_SEC = 900;
-    var lastChaseSyncAt = 0;
-    await LuckyWheel.animateTo(finalTarget, SPIN_MS, LuckyWheel.Easing.wheelSpin, function (deg, crossed, degPerSec) {
-      var now = performance.now();
-      if (now - lastTickAt > 45) {
-        AudioSystem.playWheelTick();
-        lastTickAt = now;
-      }
-      // Fast spin -> subtler, shorter wobble (less visual noise, no
-      // overlap risk); slow, near-settle crossings -> full, crisp wobble.
-      var speed = Math.min(1, Math.abs(degPerSec) / PING_FAST_DEG_PER_SEC);
-      if (now - lastPingAt >= pingGapMs) {
-        var strength = 1 - speed * 0.65;
-        pingGapMs = pingPointer(pointer, strength);
-        lastPingAt = now;
-      }
-      // Throttled well below the ping cadence — this only sets a playback
-      // rate (cheap), but there's no reason to touch 30+ Animation objects
-      // more often than the eye can actually perceive a rate change.
-      if (now - lastChaseSyncAt >= 120) {
-        setBulbChaseRate(0.7 + speed * 2.3);
-        lastChaseSyncAt = now;
-      }
-    });
-    clearTimeout(fastSpinTimer);
-    document.body.classList.remove('is-fast-spin');
-    countdownTimers.forEach(clearTimeout);
-    stage.innerHTML = '';
-    setBulbChaseRate(1); // back to its own ambient pace once the spin settles
-
-    // The wheel is now sitting exactly on the pre-chosen winner — the eased
-    // curve above already ramps velocity to zero right at finalTarget, so
-    // there is no separate "final snap" step needed. A tiny bounded wobble
-    // (see settleBounce in wheel.js) is the only motion added here, purely
-    // cosmetic and incapable of drifting onto a different segment.
-    LuckyWheel.settleBounce();
-    flashPointer(pointer);
-    lockGlowWheel(wheelContainer);
-    AudioSystem.playWheelLockIn();
-    await wait(200);
-
-    // Phase 7 — reveal (always the full name — never just the MNV). The
-    // "Nhường giải" button starts disabled: there is no winner RECORD yet
-    // (recordWinner only runs at the end of Phase 9, deliberately after the
-    // celebration — see the comment there), so it has nothing to act on
-    // until that record exists. It gets wired up and enabled right after.
-    var prizeOrdinalNum = AppState.prizes.findIndex(function (p) { return p.id === prize.id; }) + 1;
-    // Prize NAME (the actual item, e.g. "Máy giặt LG 9kg"), never the prize
-    // TITLE (prize.nameVN, e.g. "Giải 3") — using nameVN here was the bug:
-    // whenever an admin's "Tên giải" field literally read "Giải 3" (matching
-    // its own ordinal), the line rendered as "GIẢI 3 - Giải 3". description
-    // is the actual reward, so it never repeats the ordinal/title.
-    // A full-stage scrim BEHIND the card (not just a background on the card
-    // itself) so the whole wheel visible around the popup gets softly
-    // blurred, not only the sliver of it directly behind the card's own
-    // box — the card is rendered after it in the DOM so it stays crisp.
-    stage.innerHTML = '<div class="stage-reveal-backdrop" aria-hidden="true"></div>' +
-      '<div class="stage-reveal">' +
-      '<button type="button" id="revealCloseBtn" class="reveal-close-btn" aria-label="Đóng thông báo trúng thưởng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
-      '<div class="reveal-congrats">🎊 CHÚC MỪNG 🎊<br><span class="reveal-jp">おめでとうございます</span></div>' +
-      '<div class="reveal-name">' + escapeHtml(winnerEmployee.name) + '</div>' +
-      '<div class="reveal-meta">' + escapeHtml(winnerEmployee.id) + ' · ' + escapeHtml(winnerEmployee.department) + '</div>' +
-      '<div class="reveal-prize-divider" aria-hidden="true"></div>' +
-      '<div class="reveal-prize-line">GIẢI ' + prizeOrdinalNum + ' - ' + escapeHtml(prize.description || prize.nameVN) + '</div>' +
-      '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn" disabled>Nhường giải cho người khác</button>' +
-      '</div>';
-    // Dismiss-only: hides the announcement so the host can keep it out of
-    // the way before starting the next draw. Never touches winner data,
-    // the prize's drawn count, or the eligible pool — recordWinner() below
-    // runs on its own regardless of whether this card is still on screen.
-    // Only the small top-right X closes it now (the redundant full-width
-    // "ĐÓNG" button was removed).
-    function closeRevealCard() {
-      if (stage.querySelector('.stage-reveal')) stage.innerHTML = '';
-    }
-    var revealCloseBtn = document.getElementById('revealCloseBtn');
-    if (revealCloseBtn) revealCloseBtn.addEventListener('click', closeRevealCard);
-    AudioSystem.playRevealChime();
-    await wait(300);
-
-    // Phase 8 — victory effects
-    var stageRect = stage.getBoundingClientRect();
-    Effects.confettiBurst(160);
-    Effects.fireworksBurst(stageRect.left + stageRect.width / 2, stageRect.top + stageRect.height / 3, 90);
-    var cancelShow = Effects.fireworksShow(2200);
-    AudioSystem.playVictoryFanfare();
-    document.body.classList.add('is-celebrating');
-    await wait(2600);
-    cancelShow();
-    document.body.classList.remove('is-celebrating');
-
-    // Phase 9 — save. This also removes the winner from the eligible pool,
-    // so the next renderLiveDraw() call adaptively shrinks the wheel.
-    var winnerRecord = await AppState.recordWinner(winnerEmployee, prize);
-
-    // The reveal card (with its disabled "Nhường giải" button) is still on
-    // screen and stays there until the host starts another draw — nothing
-    // clears stage.innerHTML in between. Now that a real winner record
-    // exists, wire the button up and enable it.
-    var yieldBtn = document.getElementById('yieldPrizeBtn');
-    if (yieldBtn) {
-      yieldBtn.disabled = false;
-      yieldBtn.addEventListener('click', function () {
-        handleYieldPrize(winnerRecord, prize, winnerEmployee, yieldBtn);
-      }, { once: true });
-    }
-
-    document.body.classList.remove('is-drawing');
-    drawing = false;
-    if (btnLabel) btnLabel.textContent = 'TIẾP TỤC QUAY';
-    if (shuffleBtn) shuffleBtn.disabled = false;
-    if (prizeSelect) prizeSelect.disabled = false;
-    if (document.body.classList.contains('mode-live')) Effects.startAmbient();
-    renderLiveDraw();
   }
   global.runDraw = runDraw;
 
@@ -1033,27 +962,17 @@
    * same secureRandomInt-before-rotation ordering) as every other draw.
    */
   async function handleYieldPrize(winnerRecord, prize, employee, btnEl) {
-    if (drawing) return;
-    var confirmMsg = 'Xác nhận nhường giải "' + prize.nameVN + '" thay cho ' + employee.name + '?\n\n' +
-      employee.name + ' sẽ bị loại khỏi TẤT CẢ các lượt quay còn lại của sự kiện (không chỉ giải này) và không thể được quay trúng lần nữa.\n\n' +
-      'Thao tác này không thể hoàn tác. Bạn có chắc chắn?';
-    if (!window.confirm(confirmMsg)) return;
-
-    await AppState.yieldPrize(winnerRecord.id);
-    showToast(employee.name + ' đã nhường lại giải "' + prize.nameVN + '".');
-    renderLiveDraw();
-
-    // Swap the button in place for a dedicated "redraw now" trigger, rather
-    // than requiring the host to reopen the prize dropdown and press QUAY
-    // THƯỞNG again.
-    btnEl.outerHTML = '<button type="button" id="redrawNowBtn" class="yield-prize-btn redraw-now-btn">Quay lại ngay cho giải này</button>';
-    var redrawBtn = document.getElementById('redrawNowBtn');
-    if (redrawBtn) {
-      redrawBtn.addEventListener('click', function () {
-        AppState.setCurrentPrize(prize.id);
-        runDraw();
-      }, { once: true });
-    }
+    if (drawing || btnEl.disabled || winnerRecord.status === 'yielded') return;
+    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:employee.name + ' sẽ bị loại khỏi tất cả lượt quay tiếp theo. Lịch sử vẫn được giữ. Suất giải được mở lại.',choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
+    if (choice !== 'yield' || drawing || winnerRecord.status === 'yielded') return;
+    btnEl.disabled=true;
+    try {
+      await AppState.yieldPrize(winnerRecord.id);
+      btnEl.textContent='Đã nhường giải';
+      var next=document.getElementById('continueDrawBtn');
+      if (next) { next.textContent='Quay lại cho giải này'; next.onclick=function () { closeReveal(); applyCurrentPrizeSelection(prize.id); runDraw(); }; }
+      showToast('Đã nhường giải. Người nhường vẫn được loại khỏi các lượt tiếp theo.');
+    } catch (err) { btnEl.disabled=false; showToast('Chưa thể nhường giải: '+err.message); }
   }
 
   // -----------------------------------------------------------------
@@ -1097,14 +1016,14 @@
   function openEmployeeModal() {
     var modal = document.getElementById('employeeListModal');
     if (!modal) return;
-    modal.classList.remove('hidden');
+    Workflow.openModal(modal);
     renderEmployeePanel();
     var search = document.getElementById('liveEmployeeSearch');
     if (search) search.focus();
   }
   function closeEmployeeModal() {
     var modal = document.getElementById('employeeListModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) Workflow.closeModal(modal);
   }
   global.openEmployeeModal = openEmployeeModal;
   global.closeEmployeeModal = closeEmployeeModal;
@@ -1117,17 +1036,20 @@
   function openResultsModal() {
     var modal = document.getElementById('resultsListModal');
     if (!modal) return;
-    modal.classList.remove('hidden');
+    Workflow.openModal(modal);
     renderWinnersPanel();
   }
   function closeResultsModal() {
     var modal = document.getElementById('resultsListModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) Workflow.closeModal(modal);
   }
   global.openResultsModal = openResultsModal;
   global.closeResultsModal = closeResultsModal;
 
   document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.repeat) return;
+    var interactive = document.activeElement && document.activeElement.closest('button,a,input,textarea,select,summary,[contenteditable=true],[role=menu],[role=listbox]');
+    if (interactive) return;
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     var modal = document.getElementById('employeeListModal');
@@ -1165,16 +1087,14 @@
     Effects.init(canvas);
     LuckyWheel.init(document.getElementById('wheelContainer'));
 
-    document.getElementById('unlockAudioOverlay').addEventListener('click', function () {
-      // Audio is a nice-to-have, never a gate — if AudioContext throws for
-      // any reason (unavailable, restricted permissions policy, a future
-      // WebKit quirk), the overlay must still dismiss. Before this guard,
-      // an exception here left `classList.add('hidden')` unreached, and
-      // since this listener is {once:true}, the overlay would stay stuck
-      // over the entire Live Draw screen with no way to retry or dismiss it.
-      try { AudioSystem.ensureContext(); } catch (e) { /* fall through to still unlocking the screen */ }
+    function unlockAudio(silent) {
+      if (silent) { AudioSystem.setMuted(true); document.getElementById('muteToggle').classList.add('is-muted'); }
+      else { AudioSystem.ensureContext(); AudioSystem.playBackgroundMusic(); }
       document.getElementById('unlockAudioOverlay').classList.add('hidden');
-    }, { once: true });
+      document.getElementById('drawButtonMain').focus();
+    }
+    document.getElementById('enableAudioBtn').onclick=function () { unlockAudio(false); };
+    document.getElementById('skipAudioBtn').onclick=function () { unlockAudio(true); };
 
     document.getElementById('drawButton').addEventListener('click', runDraw);
     document.getElementById('drawButtonMain').addEventListener('click', runDraw);

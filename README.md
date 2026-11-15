@@ -71,7 +71,7 @@ Ghi chú:
 ### 1. Import danh sách nhân viên
 - Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
 - Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **IMPORT EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
-- Nếu đã có danh sách cũ, hệ thống sẽ hỏi bạn muốn **thay thế** hay **thêm vào** danh sách hiện tại.
+- Nếu đã có danh sách cũ, hệ thống hiển thị xem trước, số dòng hợp lệ/trùng/bỏ qua và ba lựa chọn **Thay thế / Thêm vào / Hủy**. Hủy không thay đổi dữ liệu. Trạng thái đã trúng/đã nhường được giữ theo MNV khi import lại.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
 
 ### 2. Tạo giải thưởng
@@ -82,7 +82,7 @@ Ghi chú:
 ### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
 - Vẫn ở mục **"3. Quản lý giải thưởng"**: bấm **⬇ TẢI FILE EXCEL MẪU** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
 - Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **IMPORT GIẢI THƯỞNG TỪ EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive**.
-- Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **thay thế** hay **thêm vào**.
+- Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **Thay thế / Thêm vào / Hủy**.
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
 
 ### 4. Upload Logo công ty
@@ -115,7 +115,7 @@ Ghi chú:
 
 ### 9. Xuất kết quả ra Excel
 - Quay lại Admin Panel (bấm biểu tượng ⚙ nhỏ ở góc phải màn hình Live Draw).
-- Mục **"6. Kết quả quay thưởng"**, bấm **⬇ EXPORT TO EXCEL** để tải file `Lucky_Draw_Result_2027.xlsx`.
+- Mục **"6. Kết quả quay thưởng"**, bấm **⬇ EXPORT TO EXCEL** để tải file file `.xlsx` có tên theo sự kiện và thời điểm xuất.
 
 ### 10. Reset dữ liệu
 - **RESET ALL RESULTS**: chỉ xóa kết quả trúng thưởng, giữ nguyên danh sách nhân viên và giải thưởng — dùng khi muốn quay lại từ đầu với cùng danh sách.
@@ -168,3 +168,26 @@ tet-2027-lucky-draw/
 - **Animation vòng quay**: một vòng quay liên tục (không chia nhiều đoạn) dùng easing vật lý tự thiết kế (tăng tốc → tốc độ cao → giảm tốc → dừng), điều khiển bằng CSS `transform` + `requestAnimationFrame`, tối ưu GPU (`will-change`, `backface-visibility`). Góc dừng được tính toán chính xác trước khi quay để đảm bảo luôn dừng đúng người thắng.
 - Ảnh background upload được tự động nén/resize (tối đa 2560px cạnh dài) trước khi lưu vào IndexedDB để tránh chậm máy.
 - Nếu file âm thanh upload quá lớn, trình duyệt có thể từ chối lưu — nên ưu tiên file dưới 15MB.
+
+
+## Cập nhật quy trình vận hành (15/11/2026)
+
+- **Sẵn sàng chạy chương trình** ở đầu Admin: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao và media. Có nút thử loa, xem màn hình thật và checklist trước Live. Xem trước Live dùng dữ liệu thật; bấm quay sẽ ghi kết quả thật.
+- **Cài đặt trình chiếu** gom zoom/độ trong suốt, ẩn danh sách nhân viên và giảm chuyển động. Có thể ẩn công cụ bằng nút hoặc phím **H**, hiện lại bằng nút ở góc màn hình hoặc H.
+- Popup hiện tên giải đã cấu hình và món quà, chặn click xuyên. **Quay tiếp** bắt đầu lượt tiếp theo của cùng giải; **Chuyển giải tiếp theo** chỉ chọn giải mới, chưa quay. Hủy xác nhận nhường giải vẫn có thể bấm nhường lại sau đó.
+- Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục lượt quay** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
+- Export có cột **Chi tiết giải** và tên file theo sự kiện/ngày giờ. Các kết quả mới giữ mô tả giải lúc trúng; dữ liệu cũ chỉ có thể lấy mô tả hiện tại nếu giải vẫn còn.
+- Preset nền **Ảnh sáng / Ảnh tối / Ảnh nhiều chi tiết** giúp chỉnh nhanh. Preview nhỏ là bố cục nền với thông tin thật; xem Live để kiểm tra toàn màn hình.
+
+### Sao lưu và chuyển sang máy khác
+
+1. Hoàn tất mọi lượt quay, bấm **Sao lưu sự kiện** trong Admin. File JSON chứa danh sách, giải, kết quả, cấu hình và ảnh/nhạc đã tải lên.
+2. Giữ file ở nơi riêng tư vì có dữ liệu nhân viên. Sao chép sang thiết bị cần chạy.
+3. Trên thiết bị đích mở ứng dụng → **Khôi phục bản sao lưu** → chọn JSON → kiểm tra số lượng → xác nhận **Thay thế và khôi phục**. Ứng dụng tải lại với dữ liệu vừa phục hồi. Dữ liệu cũ trên trình duyệt đích bị thay thế, vì vậy nên sao lưu trước.
+4. File sai phiên bản/định dạng bị từ chối trước khi ghi. Lỗi giao dịch khôi phục sẽ rollback. Giới hạn file JSON đầu vào là 150MB; nên dùng ảnh/nhạc dung lượng vừa phải.
+
+Đây là chuyển dữ liệu thủ công bằng file, không phải đồng bộ từ xa giữa máy tính và iPad. File Excel kết quả không chứa media/cấu hình nên không thay thế được bản sao lưu đầy đủ.
+
+### Kiểm thử dành cho người phát triển
+
+Xem `tests/README.md` và `UI_UX_IMPLEMENTATION_REPORT.md`. Các gói kiểm thử trong `.test-runtime/` chỉ dành cho phát triển; ứng dụng offline không phụ thuộc vào chúng. Không cần đưa `.test-runtime/`, `node_modules/` hoặc `tests/` lên GitHub Pages.
