@@ -10,8 +10,8 @@
 - Thư mục: `D:\ClaudeProjects\tet-2027-lucky-draw`.
 - Yêu cầu vừa hoàn tất: triển khai 6 cải tiến UI/UX + 4 nhóm chức năng; xem `UI_UX_IMPLEMENTATION_REPORT.md`. Đã sửa app và thêm kiểm thử tích hợp.
 - Trạng thái: **đã có ứng dụng hoàn chỉnh về các nhóm chức năng chính; còn các hạng mục kiểm chứng trước khi sử dụng thực tế**. Không có cơ sở quy đổi thành phần trăm hoàn thành vì không có backlog/tiêu chí nghiệm thu tổng thể.
-- Không có `.git` trong bản thư mục này; `git status --short` trả về “not a git repository”. Không có commit, branch, remote hoặc diff để xác nhận lịch sử thay đổi.
-- Phiên triển khai mới nhất đã sửa ứng dụng (danh sách trong báo cáo triển khai), thêm test; chưa deploy, không thay dữ liệu trình duyệt thật và không sửa `CLAUDE.md`.
+- Thư mục gốc vẫn không có `.git`. Bản checkout dùng để phát hành nằm tại `.publish-repo/`, remote `https://github.com/dinhnamkha/lucky-draw.git`, nhánh `main`. Khi cập nhật tiếp, kiểm tra remote và đồng bộ source vào checkout này; không push thư viện `.test-runtime/`.
+- Đã phát hành lên GitHub Pages ngày 15/11/2026: https://dinhnamkha.github.io/lucky-draw/ . Commit ứng dụng `b4589f4bdd928eacc8fd48449d3b2b289cdc7278`. Không thay dữ liệu trình duyệt thật và không sửa CLAUDE.md.
 - Phần triển khai theo yêu cầu đã hoàn tất; 23 ca tích hợp DOM/IndexedDB giả lập đạt. Còn nghiệm thu trực quan và thử thiết bị thật; chưa có screenshot mới. Thư mục `.test-runtime/` chỉ chứa gói phát triển, không cần deploy.
 
 ## 2. Dự án và cách chạy
@@ -170,3 +170,5 @@ PROJECT_HANDOFF.md, ghi rõ những gì đã kiểm thử và chưa kiểm thử
 | 15/11/2026 | Codex | Review UI/UX từ source; thêm `UI_UX_REVIEW.md`. | Nêu U01–U04: chuyển giải giữa lượt, once-listener nhường giải, volume nhạc, shortcut trên button. VM xác nhận volume .2 vẫn là 1 và Enter trên BUTTON gọi runDraw. Browser chặn file:// nên chưa có screenshot/visual audit. Không sửa ứng dụng; chờ người dùng chọn phạm vi triển khai. |
 
 | 15/11/2026 | Codex | Triển khai 6 UI/UX + 4 chức năng được người dùng yêu cầu. | 23/23 test DOM/IndexedDB đạt; thêm backup đầy đủ, pending/retry atomic, export snapshot, accessibility/motion. Không có browser/device visual QA hoặc deployment. Bước tiếp theo: mở app trên máy vận hành và nghiệm thu theo báo cáo triển khai. |
+
+| 15/11/2026 | Codex | Push main và kiểm tra GitHub Pages repo dinhnamkha/lucky-draw. | Commit ứng dụng b4589f4; trang và 7 JS/CSS chính trả HTTP 200, nội dung khớp local. Link test https://dinhnamkha.github.io/lucky-draw/ . Không có visual/device QA mới. |

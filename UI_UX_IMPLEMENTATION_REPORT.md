@@ -31,3 +31,7 @@
 - Không thao tác dữ liệu sự kiện thật, không deploy, không đăng nhập Google.
 - Chưa nghiệm thu screenshot/layout, hiệu ứng, audio thực, fullscreen hoặc thiết bị Apple. Trình duyệt tích hợp đã chặn file:// ở phiên đánh giá; không dùng đường vòng để né chặn. Cần một lượt kiểm thử thủ công trên thiết bị vận hành trước chương trình.
 - Hai skill nội bộ được CLAUDE.md tham chiếu vẫn thiếu; triển khai tăng dần theo hệ giao diện hiện có và yêu cầu cụ thể đã được người dùng chấp thuận.
+
+## Phát hành GitHub Pages
+
+Đã push bản ứng dụng `b4589f4bdd928eacc8fd48449d3b2b289cdc7278` lên `dinhnamkha/lucky-draw`, nhánh main ngày 15/11/2026. URL: https://dinhnamkha.github.io/lucky-draw/ . Đã tải trang cùng 7 file JS/CSS chính qua HTTPS và đối chiếu nội dung khớp bản local. Phần này xác nhận triển khai tài nguyên; chưa thay thế nghiệm thu tương tác/thiết bị thật.
