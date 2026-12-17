@@ -42,6 +42,15 @@
   document.addEventListener('DOMContentLoaded', async function () {
     try { await AppState.ready; } catch (error) { $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
     refresh(); AppState.onChange(refresh);
+    var sections = ['eventSetup','brandingSetup','readinessSection','resultsSetup'];
+    if (global.IntersectionObserver) {
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) { if (entry.isIntersecting) document.querySelectorAll('.setup-nav a').forEach(function (link) {
+          if (link.hash === '#'+entry.target.id) link.setAttribute('aria-current','step'); else link.removeAttribute('aria-current');
+        }); });
+      }, {rootMargin:'-10% 0px -55% 0px'});
+      sections.forEach(function (id) { observer.observe($(id)); });
+    }
     $('goLiveBtn').addEventListener('click',function (e) { e.stopImmediatePropagation(); enterLive(); },true);
     $('previewLiveBtn').onclick=enterLive;
     $('testAudioBtn').onclick=function () { AudioSystem.ensureContext(); AudioSystem.setMuted(false); $('muteToggle').classList.remove('is-muted'); AudioSystem.playRevealChime(); showToast('Đang phát âm thử. Kiểm tra loa và âm lượng thiết bị.'); };
@@ -52,7 +61,8 @@
     function preference(key,value) { try { localStorage.setItem(key,String(value)); } catch (e) { /* session still works */ } }
     ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
       var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion', key='condor-'+className;
-      try { $(id).checked=localStorage.getItem(key)==='true'; } catch (e) { /* default */ }
+      $(id).checked = id === 'hideRosterToggle';
+      try { var savedPreference=localStorage.getItem(key); if (savedPreference !== null) $(id).checked=savedPreference==='true'; } catch (e) { /* default */ }
       document.body.classList.toggle(className,$(id).checked);
       $(id).onchange=function () { document.body.classList.toggle(className,this.checked); preference(key,this.checked); if (global.Effects) Effects.clearAll(); };
     });

@@ -86,7 +86,7 @@
     // START LIVE DRAW — avoids a visible flash of the wrong layout.
     var stored = getStoredMode();
     if (stored === 'operator') applyMode('operator');
-    else if (stored === 'desktop') applyMode('desktop');
+    else applyMode('desktop');
 
     maybeShowIpadPrompt();
 

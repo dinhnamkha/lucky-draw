@@ -85,19 +85,19 @@
     // Reduced motion: keep a faint sparkle/bokeh presence but drop the
     // flashing ambient fireworks and cut petal-fall back to a slow drift,
     // per condor-lucky-draw-motion's accessibility section.
-    if (ambientOn && t - lastAmbientSpawn > (reducedMotion ? 700 : 140)) {
+    if (ambientOn && t - lastAmbientSpawn > (reducedMotion ? 900 : 350)) {
       lastAmbientSpawn = t;
       spawnAmbientParticle();
     }
     if (ambientOn && !reducedMotion && t - lastAmbientFireworkAt > nextAmbientFireworkDelay) {
       lastAmbientFireworkAt = t;
-      nextAmbientFireworkDelay = rand(2200, 4200); // was 5000-9500 — a noticeably livelier idle screen
+      nextAmbientFireworkDelay = rand(7000, 11000); // was 5000-9500 — a noticeably livelier idle screen
       spawnAmbientFirework();
     }
-    if (ambientOn && t - lastPetalSpawn > (reducedMotion ? 1800 : 380)) { // was 1100 — denser falling-petal rain
+    if (ambientOn && t - lastPetalSpawn > (reducedMotion ? 2400 : 1200)) { // was 1100 — denser falling-petal rain
       lastPetalSpawn = t;
       spawnAmbientPetal();
-      if (!reducedMotion) spawnAmbientPetal();
+      
     }
     if (ambientOn && t - lastBokehSpawn > nextBokehDelay) {
       lastBokehSpawn = t;

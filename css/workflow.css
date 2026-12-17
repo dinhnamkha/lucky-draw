@@ -1,4 +1,33 @@
 /* Incremental workflow layer; keeps the existing red/gold stage and SVG wheel. */
+.admin-view h1,.admin-view h2,.admin-view h3 { font-family: var(--font-body); letter-spacing: 0; }
+.admin-view .jp { display: none; }
+.admin-topbar { position: sticky; top: 0; z-index: 70; padding-block: 14px; }
+.admin-topbar-title h1 { font-size: 19px; }
+.admin-grid,.readiness,.setup-nav { max-width: 1440px; margin-inline: auto; }
+.readiness { margin-top: 24px; }
+.admin-form { max-width: 1000px; }
+.prize-form .form-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 160px; }
+.prize-order { color: #795b10; }
+.bg-admin-controls label.file-btn { display: inline-flex; flex-direction: row; align-items: center; color: var(--cream); font-size: 14px; font-weight: 600; }
+.admin-view .btn { letter-spacing: 0; }
+.live-title { text-shadow: none; }
+.wheel-stage-glow { opacity: .55; }
+.live-lantern { opacity: .35; }
+.setup-nav a[aria-current="step"] { background: var(--red-deep); color: #fff; }
+@media (pointer: coarse) {
+  button,.btn,summary { min-height: 44px; }
+  input[type=text],input[type=number],input[type=search],select { font-size: 16px !important; }
+  .live-controls { gap: 10px; }
+  .presentation-settings-body { width: min(360px,calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto; }
+  .presentation-settings-body input[type=range] { min-width: 130px; min-height: 44px; }
+}
+@media (max-width: 1100px) and (orientation: portrait) {
+  .prize-form .form-row { grid-template-columns: 1fr; }
+  .admin-topbar { position: relative; }
+  .presentation-settings-body { position: fixed; top: max(100px,env(safe-area-inset-top)); right: 16px; left: auto; }
+  body.operator-mode .wheel-stage { --wheel-size-base: min(43dvh,72vw); }
+  body.operator-mode .live-body.wheel-layout { gap: 10px; }
+}
 .readiness { margin: 24px 36px 0; padding: 22px 24px; background: #fff; border: 1px solid #eadfc0; border-radius: 14px; }
 .readiness-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
 .readiness h2 { color: var(--red-deep); font-size: 22px; }
