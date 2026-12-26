@@ -326,18 +326,12 @@
     if (mode === 'live') {
       if (!drawing && !document.querySelector('#drawStage .stage-reveal')) wheelLanded = false;
       renderLiveDraw();
-      // QA round 2 finding: switching Admin -> Live mid-spin used to
-      // unconditionally restart ambient particles, fighting the
-      // stopAmbient() call runDraw() already made for the duration of the
-      // spin/reveal/celebration. runDraw() is the sole owner of turning
-      // ambient back on once the draw actually finishes; entering Live
-      // while a draw is still running must not second-guess that.
-      if (!drawing) Effects.startAmbient();
+      StageScene.open();
       AudioSystem.playBackgroundMusic();
       var audioOverlay = document.getElementById('unlockAudioOverlay');
       if (!audioOverlay.classList.contains('hidden')) document.getElementById('enableAudioBtn').focus();
     } else {
-      Effects.stopAmbient();
+      StageScene.close();
       AudioSystem.pauseBackgroundMusic();
       if (typeof global.refreshAdminPanel === 'function') global.refreshAdminPanel();
     }
@@ -435,7 +429,7 @@
       .filter(function (s) { return s && s.trim(); });
     document.getElementById('liveSubtitleCombined').innerHTML = parts
       .map(function (s) { return '<span>' + escapeHtml(s) + '</span>'; })
-      .join('<span class="live-subtitle-dot" aria-hidden="true">·</span>');
+      .join('');
   }
 
   // The wheel always shows everyone who hasn't won anything yet, independent
@@ -519,7 +513,7 @@
         '<span class="prize-dropdown-option-count">' + remaining + '/' + p.quantity + '</span></li>';
     }).join('');
     var selectedPrize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
-    label.textContent = selectedPrize ? selectedPrize.nameVN : '▼ Chọn giải';
+    label.textContent = selectedPrize ? selectedPrize.nameVN : 'Chọn giải';
     label.classList.toggle('is-placeholder', !selectedPrize);
   }
 
@@ -646,7 +640,6 @@
     var nameEl = document.getElementById('currentPrizeName');
     var descEl = document.getElementById('currentPrizeDescription');
     var nameJpEl = document.getElementById('currentPrizeNameJP');
-    var roundEl = document.getElementById('currentPrizeRemaining');
 
     var ordinalEl = document.getElementById('prizeOrdinal');
     var prevBtn = document.getElementById('prizePrevBtn');
@@ -654,33 +647,29 @@
     var prizeIndex = AppState.prizes.findIndex(function (p) { return p.id === AppState.currentPrizeId; });
     if (ordinalEl) {
       ordinalEl.textContent = prizeIndex >= 0
-        ? ('GIẢI ' + (prizeIndex + 1) + '/' + AppState.prizes.length)
-        : 'GIẢI —/' + AppState.prizes.length;
+        ? ('Giải ' + (prizeIndex + 1) + '/' + AppState.prizes.length)
+        : 'Giải —/' + AppState.prizes.length;
     }
     if (prevBtn) prevBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex <= 0;
     if (nextBtn) nextBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex >= AppState.prizes.length - 1;
 
     if (!prize) {
-      nameEl.textContent = 'CHỌN GIẢI ĐỂ BẮT ĐẦU';
+      nameEl.textContent = 'Chọn giải để bắt đầu';
       descEl.textContent = '';
       nameJpEl.textContent = '';
-      roundEl.textContent = '';
       setDrawButtonsDisabled(true);
       updateDrawLabels();
+      StageScene.fitPrize();
       return;
     }
     var drawnCount = AppState.getPrizeDrawnCount(prize.id);
     var remaining = prize.quantity - drawnCount;
     nameEl.textContent = prize.nameVN; nameEl.title = prize.nameVN;
     descEl.textContent = prize.description || ''; descEl.title = prize.description || '';
-    nameEl.classList.toggle('is-long', prize.nameVN.length > 28);
-    descEl.classList.toggle('is-long', (prize.description || '').length > 50);
     nameJpEl.textContent = prize.nameJP || '';
-    roundEl.textContent = remaining > 0
-      ? ('LƯỢT QUAY ' + (drawnCount + 1) + ' / ' + prize.quantity)
-      : 'ĐÃ QUAY ĐỦ';
     setDrawButtonsDisabled(drawing || (!AppState.pendingDraw && (remaining <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length)));
     updateDrawLabels();
+    StageScene.fitPrize();
   }
 
   // The hub button (#drawButton, inside the wheel) and the bottom action-row
@@ -738,22 +727,17 @@
       html = '<div class="empty-hint">Chưa có ai trúng thưởng.</div>';
     } else {
       var byPrizeOrder = active.slice().sort(function (a, b) { return new Date(b.drawTime) - new Date(a.drawTime); });
-      html = byPrizeOrder.map(function (w, idx) {
+      html = byPrizeOrder.map(function (w) {
         return '<div class="winner-card new-winner">' +
-          '<div class="winner-prize"><svg class="winner-prize-icon" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="3.4"/><circle cx="15.23" cy="8.3" r="3.4"/><circle cx="13.23" cy="14.45" r="3.4"/><circle cx="6.77" cy="14.45" r="3.4"/><circle cx="4.77" cy="8.3" r="3.4"/></svg>' + escapeHtml(w.prizeNameVN) + '</div>' +
-          '<div class="winner-name"><span class="winner-rank">' + (idx + 1) + '</span>' + escapeHtml(w.employeeName) + '</div>' +
+          '<div class="winner-prize">' + escapeHtml(w.prizeNameVN) + '</div>' +
+          '<div class="winner-name">' + escapeHtml(w.employeeName) + '</div>' +
           '<div class="winner-meta">' + escapeHtml(w.employeeId) + ' · ' + escapeHtml(w.department) + '</div>' +
           '</div>';
       }).join('');
     }
-    // #winnersPanel is the always-visible desktop/tablet column;
-    // #winnersPanelModal is the same content inside the phone-only "XEM
-    // KẾT QUẢ" modal (index.html) — kept in lockstep here so callers never
-    // need to know a second target exists.
-    var panel = document.getElementById('winnersPanel');
-    if (panel) panel.innerHTML = html;
     var modalPanel = document.getElementById('winnersPanelModal');
     if (modalPanel) modalPanel.innerHTML = html;
+    document.getElementById('resultsCount').textContent = active.length;
   }
 
   // -----------------------------------------------------------------
@@ -797,47 +781,8 @@
     ], { duration: duration, easing: 'ease-out' });
     return duration;
   }
-  // Lets the wheel rim's chase-light (animations.css) speed up/slow down
-  // with the actual spin — reads as the lights "following" the wheel
-  // rather than running on their own unrelated clock. Only the chase-pulse
-  // animation's *rate* is touched (via WAAPI playbackRate, not by
-  // recomputing keyframes or driving it from rAF ourselves), so this is a
-  // cheap per-tick property set, not a second animation system — and the
-  // slower, independent bulb-ambient-shimmer layer is deliberately left
-  // alone so the ring never looks fully synced/mechanical.
-  // Bulbs are built once in wheel.js's buildSkeleton() and never rebuilt
-  // (setEmployees() only touches segments/labels), so their Animation
-  // objects are cached the first time this runs and reused after.
-  var bulbChaseAnimsCache = null;
-  function getBulbChaseAnimations() {
-    if (bulbChaseAnimsCache) return bulbChaseAnimsCache;
-    var anims = [];
-    document.querySelectorAll('.wheel-bulb').forEach(function (bulb) {
-      if (!bulb.getAnimations) return;
-      bulb.getAnimations().forEach(function (a) {
-        if (a.animationName && a.animationName.indexOf('bulb-chase-pulse') === 0) anims.push(a);
-      });
-    });
-    if (anims.length) bulbChaseAnimsCache = anims;
-    return anims;
-  }
-  function setBulbChaseRate(rate) {
-    getBulbChaseAnimations().forEach(function (a) { a.playbackRate = rate; });
-  }
-
-  function flashPointer(pointerShape) {
-    pointerShape.animate([
-      { filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.5)) brightness(1)' },
-      { filter: 'drop-shadow(0 0 26px rgba(244,209,96,0.95)) brightness(1.6)', offset: 0.4 },
-      { filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.5)) brightness(1)' }
-    ], { duration: 800, easing: 'ease-out' });
-  }
-  function lockGlowWheel(wheelContainer) {
-    wheelContainer.animate([
-      { filter: 'drop-shadow(0 20px 45px rgba(0,0,0,0.55))', transform: 'scale(1)' },
-      { filter: 'drop-shadow(0 0 60px rgba(244,209,96,0.85))', transform: 'scale(1.02)', offset: 0.35 },
-      { filter: 'drop-shadow(0 20px 45px rgba(0,0,0,0.55))', transform: 'scale(1)' }
-    ], { duration: 1000, easing: 'ease-out' });
+  function pulseHub() {
+    document.getElementById('drawButton').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 620, easing: 'ease-out' });
   }
 
   /*
@@ -851,33 +796,19 @@
    */
   function updateDrawLabels() {
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
-    var label = drawing ? (drawPhase === 'saving' ? 'ĐANG LƯU…' : 'ĐANG QUAY…')
-      : AppState.pendingDraw ? 'KHÔI PHỤC LƯỢT QUAY' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'HOÀN TẤT GIẢI'
-      : AppState.winners.length ? 'QUAY TIẾP' : 'QUAY NGAY';
+    var label = drawing ? (drawPhase === 'saving' ? 'Đang lưu…' : 'Đang quay…')
+      : AppState.pendingDraw ? 'Khôi phục lượt quay' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'Đã trao đủ'
+      : AppState.winners.length ? 'Quay tiếp' : 'Quay ngay';
     var hub = document.querySelector('#drawButton .draw-button-vn');
     document.getElementById('drawButton').classList.remove('is-readout', 'is-long-id');
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
     if (main) main.textContent = label;
-    var hint = document.getElementById('drawButtonHint');
-    if (hint) hint.textContent = AppState.pendingDraw ? 'Giữ nguyên người đã chọn' : 'Bấm SPACE / ENTER';
     var status = document.getElementById('liveDrawStatus');
     if (status) status.textContent = drawing ? (drawPhase === 'saving' ? 'Đang lưu kết quả an toàn…' : 'Đang quay — vui lòng đợi kết quả.')
       : AppState.pendingDraw ? 'Có lượt quay chưa hoàn tất. Khôi phục để lưu đúng người đã chọn.'
-      : prize ? 'Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất · Còn ' + Lottery.getEligibleEmployees(AppState.employees).length + ' người đủ điều kiện' : 'Chọn giải để bắt đầu.';
-  }
-
-  // Publishes the space the wheel really has. CSS caps --wheel-size with it, so
-  // no screen size, browser bar or zoom setting can push the wheel over the
-  // status line or the draw button. 1.07 leaves room for the pointer's tip.
-  function fitWheelToStage() {
-    var stage = document.querySelector('.wheel-stage');
-    if (!stage || !window.ResizeObserver) return;
-    new ResizeObserver(function () {
-      if (!stage.clientHeight) return; // Live Draw hidden
-      var fit = Math.floor(Math.min(stage.clientWidth * 0.98, stage.clientHeight / 1.07));
-      stage.style.setProperty('--wheel-fit', Math.max(160, fit) + 'px');
-    }).observe(stage);
+      : !prize ? 'Chọn giải để bắt đầu.'
+      : (AppState.getPrizeRemaining(prize) > 0 ? 'Lượt ' + (AppState.getPrizeDrawnCount(prize.id) + 1) + '/' + prize.quantity : 'Đã trao đủ ' + prize.quantity + ' suất') + ', còn ' + Lottery.getEligibleEmployees(AppState.employees).length + ' người';
   }
 
   // Hub readout during the spin: stays legible even when 300 labels on the rim are not.
@@ -895,21 +826,24 @@
     var card = stage.querySelector('.stage-reveal');
     if (card) Workflow.closeModal(card);
     stage.innerHTML = '';
+    document.body.classList.remove('is-revealed');
+    StageScene.rest();
     // Focus is intentionally not moved to the draw button: closing and drawing stay two separate actions.
   }
 
   var REVEAL_KEY_LOCK_MS = 2500; // stray SPACE/ENTER/ESC cannot dismiss a name the audience has not read yet
   function presentWinner(winner, prize, employee) {
-    var nameFit = winner.employeeName.length > 42 ? ' is-very-long' : winner.employeeName.length > 22 ? ' is-long' : '';
     var stage = document.getElementById('drawStage');
-    stage.innerHTML = '<div class="stage-reveal-backdrop" aria-hidden="true"></div><div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Kết quả đã lưu" data-focus-self="true" data-lock-until="' + (Date.now() + REVEAL_KEY_LOCK_MS) + '" tabindex="-1">' +
+    document.body.classList.add('is-revealed');
+    stage.innerHTML = '<div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Kết quả đã lưu" data-focus-self="true" data-lock-until="' + (Date.now() + REVEAL_KEY_LOCK_MS) + '" tabindex="-1">' +
       '<button type="button" id="revealCloseBtn" class="reveal-close-btn" aria-label="Đóng thông báo">×</button>' +
-      '<div class="reveal-congrats">CHÚC MỪNG</div><div class="reveal-name' + nameFit + '">' + escapeHtml(winner.employeeName) + '</div>' +
-      '<div class="reveal-meta">' + escapeHtml(winner.employeeId) + ' · ' + escapeHtml(winner.department) + '</div>' +
-      '<div class="reveal-prize-divider"></div><div class="reveal-prize-line">' + escapeHtml(winner.prizeNameVN) + '</div><div class="reveal-prize-detail">' + escapeHtml(winner.prizeDescription || '') + '</div>' +
-      '<p class="reveal-status">✓ Đã lưu kết quả · Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
+      '<div class="reveal-text"><p class="reveal-prize-line' + ((winner.prizeNameVN + (winner.prizeDescription || '')).length > 60 ? ' is-long' : '') + '">' + escapeHtml(winner.prizeNameVN) + (winner.prizeDescription ? ': <span class="reveal-prize-detail">' + escapeHtml(winner.prizeDescription) + '</span>' : '') + '</p>' +
+      '<div class="reveal-name">' + escapeHtml(winner.employeeName) + '</div>' +
+      '<p class="reveal-code">Mã ' + escapeHtml(winner.employeeId) + '</p><p class="reveal-meta">' + escapeHtml(winner.department) + '</p></div>' +
+      '<p class="reveal-status">Đã lưu kết quả, đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
       '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + (AppState.getPrizeRemaining(prize) <= 0 ? 'Chuyển giải tiếp theo' : 'Quay tiếp') + '</button>' +
       '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn">Nhường giải cho người khác</button></div></div>';
+    StageScene.fitWinner();
     Workflow.openModal(stage.querySelector('.stage-reveal'));
     document.getElementById('revealCloseBtn').onclick = closeReveal;
     document.getElementById('continueDrawBtn').onclick = function () {
@@ -933,10 +867,10 @@
       if (!check.ok) { showToast(check.reason); return; }
     }
     drawing = true; drawPhase = 'spinning';
-    var stage = document.getElementById('drawStage'), timers = [], cancelShow = null, savedRecord = null;
+    var stage = document.getElementById('drawStage'), timers = [], savedRecord = null;
     stage.innerHTML = ''; document.body.classList.add('is-drawing');
     document.getElementById('shuffleBtn').disabled = true; document.getElementById('prizeDropdownBtn').disabled = true;
-    closePrizeDropdown(false); renderPrizeArea(); Effects.stopAmbient(); updateDrawLabels();
+    closePrizeDropdown(false); renderPrizeArea(); updateDrawLabels();
     try {
       var pending = AppState.pendingDraw;
       if (!pending) {
@@ -954,7 +888,7 @@
         AppState.pendingDraw = pending;
         await Storage.put('settings', {key:'pendingDraw',value:pending});
         AudioSystem.ensureContext();
-        stage.innerHTML = '<div class="stage-ready">SẴN SÀNG?</div>'; await wait(Workflow.reducedMotion() ? 0 : 500); stage.innerHTML = '';
+        if (!Workflow.reducedMotion()) { StageScene.spin(); await wait(900); }
         var target = LuckyWheel.computeTargetRotationForIndex(eligible.indexOf(employee), Workflow.reducedMotion() ? 0 : 7 + Math.floor(Math.random()*3));
         wheelLanded = true;
         if (Workflow.reducedMotion()) LuckyWheel.applyRotation(target);
@@ -967,17 +901,17 @@
             var now = performance.now();
             try {
               showPointerReadout();
-              if (now-lastTick > 45) { AudioSystem.playWheelTick(); setBulbChaseRate(.7+Math.min(1,Math.abs(speed)/900)*2.3); lastTick=now; }
+              if (now-lastTick > 45) { AudioSystem.playWheelTick(); StageScene.tick(1-Math.min(1,Math.abs(speed)/900)*.6); lastTick=now; }
               if (now-lastPing > gap) { gap=pingPointer(document.querySelector('#wheelPointer .wheel-pointer-shape'),1-Math.min(1,Math.abs(speed)/900)*.65); lastPing=now; }
             } catch (effectError) { /* Decorative feedback never blocks the selected result. */ }
           });
-          try { LuckyWheel.settleBounce(); flashPointer(document.querySelector('#wheelPointer .wheel-pointer-shape')); lockGlowWheel(document.getElementById('wheelContainer')); } catch (e) { /* optional */ }
+          try { LuckyWheel.settleBounce(); pulseHub(); StageScene.land(); } catch (e) { /* optional */ }
           stage.innerHTML = '';
           showPointerReadout();
           await wait(LANDING_HOLD_MS);
         }
       }
-      drawPhase = 'saving'; updateDrawLabels(); stage.innerHTML = '<div class="stage-ready">ĐANG LƯU…</div>';
+      drawPhase = 'saving'; updateDrawLabels(); stage.innerHTML = '<div class="stage-ready">Đang lưu…</div>';
       // Safe to repeat: winner ID is stable and commitWinner is idempotent.
       var record = await AppState.recordWinner(pending.employee,pending.prize,pending.id);
       savedRecord = record;
@@ -986,7 +920,7 @@
       AppState.notify(); renderLiveDraw(); presentWinner(record,pending.prize,pending.employee);
       try {
         AudioSystem.playVictoryFanfare();
-        if (!Workflow.reducedMotion()) { Effects.confettiBurst(160); cancelShow=Effects.fireworksShow(2200); }
+        StageScene.win();
       } catch (effectError) { /* A saved result is independent from decorative effects. */ }
     } catch (error) {
       if (savedRecord) {
@@ -1000,7 +934,7 @@
         return;
       }
       var stuck = !!error.unrecoverable;
-      stage.innerHTML = '<div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Chưa thể lưu lượt quay" data-focus-self="true" tabindex="-1"><h2>Chưa thể hoàn tất</h2><p>' + escapeHtml(error.message || 'Lỗi lưu dữ liệu.') + '</p><p>' + (stuck ? 'Lượt này chưa được lưu và không thể lưu lại. Hủy lượt này để tiếp tục, các kết quả đã lưu vẫn giữ nguyên.' : 'Không quay người mới. Hãy thử lưu lại cùng lượt đã chọn.') + '</p><div class="reveal-actions">' + (stuck ? '<button type="button" id="discardDrawBtn" class="btn btn-gold">Hủy lượt chưa lưu</button>' : '<button type="button" id="retryDrawBtn" class="btn btn-gold">Thử lại</button>') + '</div></div>';
+      stage.innerHTML = '<div class="stage-reveal is-error" role="dialog" aria-modal="true" aria-label="Chưa thể lưu lượt quay" data-focus-self="true" tabindex="-1"><h2>Chưa thể hoàn tất</h2><p>' + escapeHtml(error.message || 'Lỗi lưu dữ liệu.') + '</p><p>' + (stuck ? 'Lượt này chưa được lưu và không thể lưu lại. Hủy lượt này để tiếp tục, các kết quả đã lưu vẫn giữ nguyên.' : 'Không quay người mới. Hãy thử lưu lại cùng lượt đã chọn.') + '</p><div class="reveal-actions">' + (stuck ? '<button type="button" id="discardDrawBtn" class="btn btn-gold">Hủy lượt chưa lưu</button>' : '<button type="button" id="retryDrawBtn" class="btn btn-gold">Thử lại</button>') + '</div></div>';
       Workflow.openModal(stage.querySelector('.stage-reveal'));
       if (stuck) document.getElementById('discardDrawBtn').onclick = async function () {
         this.disabled = true;
@@ -1011,14 +945,12 @@
       showToast('Lượt quay chưa hoàn tất. Vui lòng thử lại.');
     } finally {
       timers.forEach(clearTimeout);
-      setBulbChaseRate(1);
-      if (cancelShow) setTimeout(cancelShow,2300);
+      if (!savedRecord) StageScene.rest();
       drawing=false; drawPhase='ready'; document.body.classList.remove('is-drawing','is-fast-spin');
       document.getElementById('shuffleBtn').disabled=!!AppState.pendingDraw;
       document.getElementById('prizeDropdownBtn').disabled=!!AppState.pendingDraw;
       renderPrizeArea(); updateDrawLabels();
       AppState.notify();
-      if (document.body.classList.contains('mode-live')) Effects.startAmbient();
     }
   }
   global.runDraw = runDraw;
@@ -1156,7 +1088,6 @@
     var canvas = document.getElementById('effectsCanvas');
     Effects.init(canvas);
     LuckyWheel.init(document.getElementById('wheelContainer'));
-    fitWheelToStage();
 
     function unlockAudio(silent) {
       if (silent) { AudioSystem.setMuted(true); document.getElementById('muteToggle').classList.add('is-muted'); }
@@ -1199,13 +1130,9 @@
     document.getElementById('wheelOpacitySlider').addEventListener('input', function (e) {
       LuckyWheel.setWheelOpacity(Number(e.target.value) / 100);
     });
-    // Multiplies --wheel-size-base (style.css) via --wheel-zoom on the root
-    // element — the hub button and pointer are both already derived from
-    // --wheel-size, so this scales all three together without ever risking
-    // the pointer drifting off the wheel's rim.
     document.getElementById('wheelZoomSlider').addEventListener('input', function (e) {
       var pct = Number(e.target.value);
-      document.documentElement.style.setProperty('--wheel-zoom', pct / 100);
+      StageScene.setSpinSize(pct / 100);
       var valueEl = document.getElementById('wheelZoomValue');
       if (valueEl) valueEl.textContent = pct + '%';
     });

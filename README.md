@@ -62,7 +62,7 @@ Cơ chế lấy file dùng **Google Identity Services (OAuth) + Google Picker AP
 Ghi chú:
 - Background chọn từ Drive cũng được tự động nén/resize giống hệt ảnh upload từ máy; nếu ảnh không đúng tỉ lệ 16:9, hệ thống chỉ **cảnh báo nhẹ** (không chặn) và vẫn cho áp dụng.
 - Âm thanh xem trước dùng trình phát có nút bấm riêng (không tự động phát) — đúng theo quy định trình duyệt hiện đại chỉ cho phát âm thanh sau khi người dùng tự bấm play, giống hệt cách Live Draw yêu cầu bấm "ÂM THANH ON" trước khi vào chương trình.
-- Hiệu ứng âm thanh khi quay bánh xe, pháo hoa, confetti hiện do trình duyệt tự tạo trực tiếp (không phải file), nên chưa có nút cấu hình riêng để thay bằng file ngoài cho các hiệu ứng này.
+- Hiệu ứng âm thanh khi quay bánh xe và công bố hiện do trình duyệt tự tạo trực tiếp (không phải file), nên chưa có nút cấu hình riêng để thay bằng file ngoài cho các hiệu ứng này.
 
 ---
 
@@ -153,16 +153,21 @@ tet-2027-lucky-draw/
 │   ├── export.js                   # Xuất kết quả + mẫu Excel
 │   ├── lottery.js                   # Logic random công bằng, không trùng người thắng
 │   ├── audio.js                      # Âm thanh (mặc định + upload)
-│   ├── effects.js                     # Hiệu ứng confetti, pháo hoa, ánh sáng
+│   ├── effects.js                     # Cánh hoa rơi (khi không chạy được 3D)
+│   ├── stage-3d.js                    # Cảnh 2027 3D: vòng quay, dê, bảng Condor, bóng bay
+│   ├── stage-goat.js                  # Dê robot: ống uốn, tôn dập, chân thủy lực
+│   ├── stage-2027.js                  # Chọn cảnh 3D hoặc ảnh tĩnh, phóng vào vòng quay
+│   ├── condor-logo.js                 # Nét vẽ logo Condor cho cảnh 3D
 │   └── storage.js                      # Lưu trữ dữ liệu offline (IndexedDB)
 ├── vendor/
+│   ├── three-stage.js                 # three.js 0.170 đóng gói sẵn, chạy offline (giấy phép MIT: three-LICENSE.txt)
 │   └── xlsx-lite.js         # Thư viện đọc/ghi Excel viết riêng, không phụ thuộc CDN
 └── assets/                  # (trống — logo/âm thanh/background do Admin tự upload)
 ```
 
 ## Ghi chú kỹ thuật
 
-- **Không dùng CDN, không dùng thư viện ngoài**: bộ đọc/ghi Excel (`vendor/xlsx-lite.js`) được viết từ đầu — tự cài đặt ZIP reader/writer và bộ giải nén DEFLATE — để không phải tải bất kỳ thư viện nào từ internet.
+- **Không dùng CDN; thư viện ngoài duy nhất là three.js, đã nằm sẵn trong `vendor/`**: bộ đọc/ghi Excel (`vendor/xlsx-lite.js`) được viết từ đầu — tự cài đặt ZIP reader/writer và bộ giải nén DEFLATE — để không phải tải bất kỳ thư viện nào từ internet.
 - **Random công bằng**: người thắng được chọn bằng `crypto.getRandomValues` (bộ sinh số ngẫu nhiên bảo mật của trình duyệt), không dùng chỉ số cố định hay thiên vị theo thứ tự file Excel. Trộn vị trí (Shuffle) chỉ đổi thứ tự hiển thị, không đổi xác suất.
 - **Không thể chọn thủ công** người thắng trong Live Draw Mode — chỉ có nút quay ngẫu nhiên.
 - **Animation vòng quay**: một vòng quay liên tục (không chia nhiều đoạn) dùng easing vật lý tự thiết kế (tăng tốc → tốc độ cao → giảm tốc → dừng), điều khiển bằng CSS `transform` + `requestAnimationFrame`, tối ưu GPU (`will-change`, `backface-visibility`). Góc dừng được tính toán chính xác trước khi quay để đảm bảo luôn dừng đúng người thắng.

@@ -137,7 +137,7 @@ async function main() {
     w.Storage.commitWinner = async winner => { saving(); await new Promise(resolve=>{release=resolve;}); return commit.call(w.Storage,winner); };
     const draw = w.runDraw(); await reachedSaving;
     assert.equal(w.isDrawing(),true); assert.equal($('prizePrevBtn').disabled,true);
-    assert.equal($('drawButtonMain').textContent.includes('ĐANG LƯU'),true);
+    assert.equal($('drawButtonMain').textContent.includes('Đang lưu'),true);
     state.setCurrentPrize('p1'); assert.equal(state.currentPrizeId,'p2');
     await w.runDraw(); assert.equal(state.winners.length,1);
     release(); await draw; w.Storage.commitWinner=commit;
@@ -145,7 +145,7 @@ async function main() {
     $('revealCloseBtn').click();
     await w.runDraw();
     assert.equal(state.winners.length,3); assert.equal(new Set(state.winners.map(w=>w.employeeId)).size,3);
-    assert.equal($('drawButtonMain').disabled,true); assert.match($('drawButtonMain').textContent,/HOÀN TẤT/);
+    assert.equal($('drawButtonMain').disabled,true); assert.match($('drawButtonMain').textContent,/Đã trao đủ/);
     pass('Multiple draws fill quantity exactly with no repeat, including yielded employee exclusion');
     $('revealCloseBtn').click();
     w.setView('admin'); let checklistCalls=0;
