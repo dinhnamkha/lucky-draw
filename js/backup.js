@@ -4,6 +4,11 @@
   var names = ['employees', 'prizes', 'winners', 'settings', 'media'];
   function fail() { throw new Error('Bản sao lưu không hợp lệ hoặc không đúng phiên bản CONDOR.'); }
   function text(value) { return typeof value === 'string' && value.length <= 10000; }
+  // Deliberately no grouped/repeated regex: that overflows the stack on media above ~3MB.
+  function isBase64(value) {
+    var end = value.endsWith('==') ? value.length - 2 : value.endsWith('=') ? value.length - 1 : value.length;
+    return value.length % 4 === 0 && !/[^A-Za-z0-9+/]/.test(value.slice(0, end));
+  }
   function validate(data) {
     if (!data || data.format !== 'condor-event' || data.version !== 1 || !data.stores) fail();
     names.forEach(function (name) {
@@ -30,7 +35,7 @@
             });
           }
         }
-        if (name === 'media' && (!['logo','liveBackground','audioBackground','audioCountdown','audioVictory'].includes(key) || !text(row.type) || typeof row.base64 !== 'string' || row.base64.length > 100000000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(row.base64))) fail();
+        if (name === 'media' && (!['logo','liveBackground','audioBackground','audioCountdown','audioVictory'].includes(key) || !text(row.type) || typeof row.base64 !== 'string' || row.base64.length > 100000000 || !isBase64(row.base64))) fail();
       });
     });
     // History always wins over imported employee flags, including yielded winners.

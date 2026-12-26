@@ -2,24 +2,49 @@
 (function (global) {
   'use strict';
   var previousFocus = new WeakMap();
+  // Was the last interaction a mouse/touch one? Then focus must not be left on
+  // (or returned to) a Live control, where the next SPACE would re-press it.
+  var pointerUsed = false;
+  document.addEventListener('pointerdown', function () { pointerUsed = true; }, true);
+  document.addEventListener('keydown', function () { pointerUsed = false; }, true);
+  function isLive() { return document.body.classList.contains('mode-live'); }
+  document.addEventListener('click', function () {
+    if (!pointerUsed || !isLive()) return;
+    setTimeout(function () {
+      var el = document.activeElement;
+      if (!el || !el.closest || !el.closest('#liveDrawView') || el.closest('[role=dialog]')) return;
+      if (el.getAttribute('aria-expanded') === 'true') return; // open dropdown/menu keeps its keyboard control
+      if (el.matches('button, summary, input[type=range], input[type=checkbox]')) el.blur();
+    }, 0);
+  });
   function focusable(root) {
     return Array.from(root.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), a[href], summary, [tabindex="0"]')).filter(function (el) { return el.getClientRects().length; });
   }
   function openModal(root) {
-    previousFocus.set(root, document.activeElement);
+    previousFocus.set(root, pointerUsed && isLive() ? null : document.activeElement);
     root.classList.remove('hidden');
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.tabIndex = -1;
-    (focusable(root)[0] || root).focus();
+    (root.dataset.focusSelf === 'true' ? root : focusable(root)[0] || root).focus();
   }
   function closeModal(root) {
     root.classList.add('hidden');
     var previous = previousFocus.get(root);
     if (previous && previous.isConnected) previous.focus();
   }
+  // A held or repeated SPACE/ENTER must never re-press a Live button, and a
+  // freshly revealed winner ignores keys until its data-lock-until has passed.
+  function isPressKey(e) { return e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter'; }
+  function keysLocked(root) { return Number(root.dataset.lockUntil || 0) > Date.now(); }
+  document.addEventListener('keyup', function (e) {
+    var card = e.code === 'Space' && document.querySelector('.stage-reveal');
+    if (card && keysLocked(card)) e.preventDefault();
+  }, true);
   document.addEventListener('keydown', function (e) {
+    if (e.repeat && isPressKey(e) && isLive() && document.activeElement.closest('button,summary')) { e.preventDefault(); e.stopPropagation(); return; }
     var dialogs = Array.from(document.querySelectorAll('[role=dialog]:not(.hidden)')).filter(function (el) { return el.getClientRects().length; });
     var root = dialogs[dialogs.length - 1];
     if (!root) return;
+    if (keysLocked(root) && (isPressKey(e) || e.key === 'Escape')) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Tab') {
       var items = focusable(root), first = items[0] || root, last = items[items.length - 1] || root;
       if (!root.contains(document.activeElement) || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {

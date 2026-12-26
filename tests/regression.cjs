@@ -157,6 +157,32 @@ async function main() {
     const labels=w.document.querySelectorAll('#wheelOpacitySlider[aria-label], #wheelZoomSlider[aria-label], #volumeSlider[aria-label]');
     assert.equal(labels.length,3); pass('Presentation sliders have accessible names');
 
+    // Pre-event fixes: large media backups, conflicting draws, late yield, stray keys.
+    const large=JSON.parse(JSON.stringify(encoded)); large.stores.media[0].base64='A'.repeat(8*1024*1024);
+    assert.equal(w.EventBackup.decode(large).media[0].blob.size,6*1024*1024);
+    for (const broken of ['AAA','AA=A','A===','AA*A']) { large.stores.media[0].base64=broken; assert.throws(()=>w.EventBackup.decode(large)); }
+    pass('Backup accepts media above 3MB and still rejects malformed base64');
+
+    const winnersBefore=state.winners.length, taken=state.employees.find(e=>e.isWinner);
+    state.pendingDraw={id:'stale',employee:{...taken},prize:{...state.prizes[0]}};
+    await w.Storage.put('settings',{key:'pendingDraw',value:state.pendingDraw});
+    await w.runDraw(); assert.ok($('discardDrawBtn')); assert.equal($('retryDrawBtn'),null);
+    $('discardDrawBtn').click(); await delay();
+    assert.equal(state.pendingDraw,null); assert.equal(await w.Storage.get('settings','pendingDraw'),undefined); assert.equal(state.winners.length,winnersBefore);
+    pass('A draw that can never be saved can be discarded without touching saved results');
+
+    w.setView('admin'); const won=state.winners.find(x=>x.status==='won');
+    w.Workflow.choose=async()=>'yield'; w.document.querySelector('[data-yield-id="'+won.id+'"]').click(); await delay(); w.Workflow.choose=choose;
+    assert.equal(won.status,'yielded'); assert.equal(w.document.querySelector('[data-yield-id="'+won.id+'"]'),null);
+    pass('A prize can be yielded from Admin results after the reveal was closed');
+
+    await state.replaceEmployees(state.employees.concat({id:'004',name:'Phạm Dung',department:'QA',isWinner:false}));
+    state.setCurrentPrize('p2'); w.setView('live'); await w.runDraw();
+    const revealed=state.winners.length; assert.ok($('revealCloseBtn')); assert.equal(w.document.activeElement.className,'stage-reveal');
+    for (const code of ['Space','Enter','Escape']) w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{code,key:code,bubbles:true,cancelable:true}));
+    await delay(); assert.ok($('revealCloseBtn')); assert.equal(state.winners.length,revealed); $('revealCloseBtn').click();
+    pass('Stray keys right after the reveal neither hide the winner nor start a draw');
+
     await state.resetAllResults();
     assert.equal(state.winners.length,0); assert.ok(state.employees.every(e=>!e.isWinner)); pass('Reset results retains roster and clears eligibility flags');
     console.log('\n'+checks+' integration checks passed. Visual/browser/device QA remains separate.');

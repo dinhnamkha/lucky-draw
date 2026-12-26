@@ -34,14 +34,47 @@
   function ensureIdle() {
     if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) throw new Error('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu hiện tại trước.');
   }
-  function controlsHidden(hidden) {
+  function controlsHidden(hidden,fromShortcut) {
     document.body.classList.toggle('controls-hidden',hidden);
-    if (hidden) { document.querySelectorAll('.presentation-settings').forEach(function (el) { el.open=false; }); $('showControlsBtn').focus(); }
-    else $('muteToggle').focus();
+    if (hidden) document.querySelectorAll('.presentation-settings').forEach(function (el) { el.open=false; });
+    // After the H shortcut nothing may hold focus, so SPACE still means "draw".
+    if (fromShortcut) document.activeElement.blur();
+    else $(hidden?'showControlsBtn':'muteToggle').focus();
+  }
+  // Only one tab may operate the event: two tabs hold separate in-memory copies.
+  // The browser releases the lock by itself when a tab closes or crashes.
+  function guardSingleTab() {
+    if (!global.navigator.locks) return;
+    var LOCK='condor-lucky-draw-active-tab', overlay=null, lost=false;
+    function block() {
+      if (overlay) return;
+      overlay=document.createElement('div'); overlay.className='workflow-dialog'; overlay.id='secondTabOverlay';
+      overlay.innerHTML='<div class="workflow-dialog-card"><h2>Chương trình đang mở ở tab khác</h2><p>Chỉ được dùng một tab để tránh sai lệch kết quả. Hãy quay lại tab đang chạy, hoặc chuyển sang dùng tab này.</p><div class="form-actions"><button type="button" class="btn btn-primary" id="useThisTabBtn">Dùng tab này</button></div></div>';
+      document.body.appendChild(overlay); Workflow.openModal(overlay);
+      $('useThisTabBtn').onclick=function () { request({steal:true}); };
+    }
+    async function hold() {
+      if (overlay || lost) {
+        // The other tab may have changed the data: load it again before use.
+        while (global.isDrawing()) await new Promise(function (r) { setTimeout(r,200); });
+        await AppState.init();
+        if (overlay) { Workflow.closeModal(overlay); overlay.remove(); overlay=null; }
+        lost=false;
+      }
+      return new Promise(function () { /* keep the lock while this tab is open */ });
+    }
+    function request(options) {
+      navigator.locks.request(LOCK,options,function () { clearTimeout(timer); return hold(); }).catch(function (error) {
+        if (error && error.name==='AbortError') { lost=true; block(); request({}); }
+      });
+    }
+    var timer=setTimeout(block,1200); // a reloading tab needs a moment to release its lock
+    request({});
   }
   document.addEventListener('DOMContentLoaded', async function () {
     try { await AppState.ready; } catch (error) { $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
     refresh(); AppState.onChange(refresh);
+    guardSingleTab();
     var sections = ['eventSetup','brandingSetup','readinessSection','resultsSetup'];
     if (global.IntersectionObserver) {
       var observer = new IntersectionObserver(function (entries) {
@@ -70,7 +103,7 @@
     $('showControlsBtn').onclick=function () { controlsHidden(false); };
     document.addEventListener('keydown',function (e) {
       if (e.defaultPrevented || e.repeat || !document.body.classList.contains('mode-live') || document.activeElement.closest('input,textarea,select,[contenteditable=true]')) return;
-      if (e.code==='KeyH') { e.preventDefault(); controlsHidden(!document.body.classList.contains('controls-hidden')); }
+      if (e.code==='KeyH') { e.preventDefault(); controlsHidden(!document.body.classList.contains('controls-hidden'),true); }
     });
     // Visible focus stays inside these modal surfaces and returns to the launcher.
     ['employeeListModal','resultsListModal'].forEach(function (id) { $(id).addEventListener('cancel-dialog',function () { Workflow.closeModal($(id)); }); });
@@ -96,6 +129,7 @@
         if (choice!=='restore') { $('backupStatus').textContent='Đã hủy khôi phục. Không thay đổi dữ liệu.'; return; }
         await Storage.replaceSnapshot(data);
         $('backupStatus').textContent='Khôi phục thành công. Đang tải lại sự kiện…';
+        Workflow.busy=false; // data is committed: do not trigger the "leave page?" prompt
         location.reload();
       } catch (error) { $('backupStatus').textContent='Không khôi phục: '+error.message; }
       finally { Workflow.busy=false; $('restoreBtn').disabled=false; }

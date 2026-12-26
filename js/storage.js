@@ -79,18 +79,22 @@
     },
     async commitWinner(winner) {
       var outcome = {};
-      await this.atomic(['employees', 'prizes', 'winners', 'settings'], function (transaction) {
+      // A conflict can never succeed on retry, unlike a disk/quota failure.
+      function conflict(transaction, message) { outcome.conflict = new Error(message); outcome.conflict.unrecoverable = true; transaction.abort(); }
+      try { await this.atomic(['employees', 'prizes', 'winners', 'settings'], function (transaction) {
         var employees = transaction.objectStore('employees'), winners = transaction.objectStore('winners');
         winners.get(winner.id).onsuccess = function (event) {
           if (event.target.result) { outcome.winner = event.target.result; return; }
           employees.get(winner.employeeId).onsuccess = function (event) {
             var employee = event.target.result;
-            if (!employee || employee.isWinner) { transaction.abort(); return; }
+            if (!employee || employee.isWinner) { conflict(transaction, employee ? 'Người này đã có kết quả trước đó.' : 'Nhân viên này không còn trong danh sách.'); return; }
             transaction.objectStore('prizes').get(winner.prizeId).onsuccess = function (event) {
               var prize = event.target.result;
               winners.getAll().onsuccess = function (event) {
                 var records = event.target.result;
-                if (!prize || records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length >= prize.quantity || records.some(function (w) { return w.employeeId === employee.id; })) { transaction.abort(); return; }
+                if (!prize) { conflict(transaction, 'Giải này không còn trong danh sách.'); return; }
+                if (records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length >= prize.quantity) { conflict(transaction, 'Giải này đã trao đủ số suất.'); return; }
+                if (records.some(function (w) { return w.employeeId === employee.id; })) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
                 winner.winnerOrder = records.filter(function (w) { return w.prizeId === prize.id; }).length + 1;
                 employee.isWinner = true; employee.winnerPrizeId = prize.id; employee.winnerStatus = 'won';
                 employees.put(employee); winners.put(winner);
@@ -100,7 +104,7 @@
             };
           };
         };
-      });
+      }); } catch (error) { throw outcome.conflict || error; }
       return outcome.winner;
     },
     async getAll(storeName) {

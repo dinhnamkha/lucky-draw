@@ -608,14 +608,30 @@
       return '<div class="admin-result-row' + (yielded ? ' is-yielded-row' : '') + '">' +
         '<span>' + escapeHtml(w.prizeNameVN) + '</span>' +
         '<span>' + escapeHtml(w.employeeId) + '</span>' +
-        '<span>' + escapeHtml(w.employeeName) + (yielded ? ' <em class="yielded-tag">(đã nhường lại)</em>' : '') + '</span>' +
+        '<span>' + escapeHtml(w.employeeName) + (yielded ? ' <em class="yielded-tag">(đã nhường lại)</em>' : ' <button type="button" class="result-yield-btn" data-yield-id="' + escapeHtml(w.id) + '">Nhường giải</button>') + '</span>' +
         '<span>' + escapeHtml(w.department) + '</span>' +
         '<span>' + escapeHtml(time) + '</span>' +
         '</div>';
     }).join('');
   }
 
+  // Same rule as the button on the reveal card, still reachable after it was closed.
+  async function yieldFromResults(btn) {
+    var winner = AppState.winners.find(function (w) { return w.id === btn.dataset.yieldId; });
+    if (!winner || winner.status === 'yielded') return;
+    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:winner.employeeName + ' (' + winner.employeeId + ') nhường ' + winner.prizeNameVN + '.\nNgười này sẽ bị loại khỏi tất cả lượt quay tiếp theo. Lịch sử vẫn được giữ. Suất giải được mở lại để quay cho người khác.',choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
+    if (choice !== 'yield') return;
+    try {
+      await AppState.yieldPrize(winner.id);
+      showToast('Đã nhường giải. Vào Live Draw, chọn lại giải này để quay tiếp.');
+    } catch (err) { showToast('Chưa thể nhường giải: ' + err.message); }
+  }
+
   function bindResultsExportReset() {
+    $('adminResultsList').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-yield-id]');
+      if (btn) yieldFromResults(btn);
+    });
     $('adminExportBtn').addEventListener('click', function () {
       if (!AppState.winners.length) { showToast('Chưa có kết quả để xuất.'); return; }
       var prizesById = {};

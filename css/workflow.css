@@ -79,6 +79,14 @@ body.hide-roster .employee-panel { display: none; }
 .unlock-audio-card .btn-outline { border-color: var(--gold); color: var(--gold-pale); }
 .readiness .warning { color: var(--red-deep); }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.result-yield-btn { margin-left: 8px; padding: 3px 10px; border: 1px solid var(--red-deep); border-radius: 999px; background: transparent; color: var(--red-deep); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.result-yield-btn:hover, .result-yield-btn:focus-visible { background: var(--red-deep); color: #fff; }
+/* Desktop stage: size the wheel from the height actually left over by header,
+   status line and draw button, so it cannot cover them on short laptop screens. */
+@media (min-width: 1101px) {
+  body:not(.operator-mode) .live-title { flex-shrink: 0; max-width: 30vw; }
+  body:not(.operator-mode) .wheel-stage { --wheel-size-base: clamp(300px, min(calc(100vh - 330px), 44vw), 1200px); }
+}
 @media (max-width: 760px) {
   .readiness { margin: 16px; padding: 18px; }
   .readiness-heading { flex-direction: column; gap: 0; }
