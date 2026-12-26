@@ -458,7 +458,7 @@
         '<span class="emp-id">' + escapeHtml(e.id) + '</span>' +
         '<span class="emp-name">' + escapeHtml(e.name) + '</span>' +
         '<span class="emp-dept">' + escapeHtml(e.department) + '</span>' +
-        (e.isWinner ? '<span class="emp-badge' + (yielded ? ' badge-yielded' : '') + '">' + (yielded ? '↺ ĐÃ NHƯỜNG' : '✓ WINNER') + '</span>' : '') +
+        (e.isWinner ? '<span class="emp-badge' + (yielded ? ' badge-yielded' : '') + '">' + (yielded ? '↺ ĐÃ NHƯỜNG' : '✓ ĐÃ TRÚNG') + '</span>' : '') +
         '</div>';
     }).join('');
   }
@@ -867,6 +867,19 @@
       : prize ? 'Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất · Còn ' + Lottery.getEligibleEmployees(AppState.employees).length + ' người đủ điều kiện' : 'Chọn giải để bắt đầu.';
   }
 
+  // Publishes the space the wheel really has. CSS caps --wheel-size with it, so
+  // no screen size, browser bar or zoom setting can push the wheel over the
+  // status line or the draw button. 1.07 leaves room for the pointer's tip.
+  function fitWheelToStage() {
+    var stage = document.querySelector('.wheel-stage');
+    if (!stage || !window.ResizeObserver) return;
+    new ResizeObserver(function () {
+      if (!stage.clientHeight) return; // Live Draw hidden
+      var fit = Math.floor(Math.min(stage.clientWidth * 0.98, stage.clientHeight / 1.07));
+      stage.style.setProperty('--wheel-fit', Math.max(160, fit) + 'px');
+    }).observe(stage);
+  }
+
   // Hub readout during the spin: stays legible even when 300 labels on the rim are not.
   function showPointerReadout() {
     var employee = LuckyWheel.getEmployeeAtPointer(), button = document.getElementById('drawButton');
@@ -1143,6 +1156,7 @@
     var canvas = document.getElementById('effectsCanvas');
     Effects.init(canvas);
     LuckyWheel.init(document.getElementById('wheelContainer'));
+    fitWheelToStage();
 
     function unlockAudio(silent) {
       if (silent) { AudioSystem.setMuted(true); document.getElementById('muteToggle').classList.add('is-muted'); }

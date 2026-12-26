@@ -957,7 +957,8 @@ body.is-drawing .winner-panel {
      means the hub button and pointer — both already sized off --wheel-size
      — scale in exact lockstep with the wheel, so zooming can never desync
      the pointer from the rim the way an independent transform would. */
-  --wheel-size: calc(var(--wheel-size-base) * var(--wheel-zoom, 1));
+  /* --wheel-fit: measured free space (fitWheelToStage in js/app.js). */
+  --wheel-size: min(calc(var(--wheel-size-base) * var(--wheel-zoom, 1)), var(--wheel-fit, 9999px));
   position: relative;
   flex: 1 1 auto;
   width: 100%;
