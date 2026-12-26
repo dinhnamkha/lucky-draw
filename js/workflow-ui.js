@@ -12,7 +12,7 @@
     if (!s.employees) items.push('Chưa có nhân viên.');
     if (!AppState.prizes.length) items.push('Chưa có giải thưởng.');
     if (s.remaining>s.eligible) items.push('Còn '+s.remaining+' suất nhưng chỉ có '+s.eligible+' người đủ điều kiện.');
-    if (AppState.pendingDraw) items.push('Có lượt quay cần khôi phục. Vào Live Draw và chọn Khôi phục lượt quay.');
+    if (AppState.pendingDraw) items.push('Có lượt quay cần khôi phục. Vào Live Draw và chọn Khôi phục.');
     return items;
   }
   function refresh() {

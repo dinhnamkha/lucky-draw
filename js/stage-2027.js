@@ -11,6 +11,35 @@
   function $(id) { return document.getElementById(id); }
   function in3d() { return !!(global.Stage3D && Stage3D.ready); }
 
+  /* ---------- framing: the set fills the room between the prize sign and the buttons ---------- */
+  var room = null, frames = {};
+  function layoutName() { var a = global.innerWidth / global.innerHeight; return a > 1.6 ? 'wide' : a > 0.95 ? 'tablet' : 'tall'; }
+  function measure() {
+    var head = document.querySelector('.s27-head'), bar = document.querySelector('.s27-bar');
+    if (head.offsetHeight) room = { top: head.offsetTop + head.offsetHeight + 14, bottom: bar.offsetTop, win: bar.offsetTop };
+    var note = document.querySelector('.reveal-status'), actions = document.querySelector('.stage-reveal:not(.is-error) .reveal-actions');
+    if (room && note && actions) { var text = document.querySelector('.reveal-text'); room.win = Math.min(note.offsetTop, actions.offsetTop) - 8; room.text = text.offsetTop + text.offsetHeight; }
+    frames = {};
+    if (!in3d()) layPictures();
+  }
+  // h: world units over the screen height, y: world height at the middle of the screen. js/stage-3d.js asks every frame.
+  function framing(win) {
+    var key = win ? 'win' : 'idle'; if (frames[key]) return frames[key];
+    var v = Stage3D.views[layoutName()], W = global.innerWidth, H = global.innerHeight, r = room || { top: H * 0.27, bottom: H * 0.9, win: H * 0.9 }, floor = win ? r.win : r.bottom;
+    var tall = v.top - v.low, unit = win ? Math.min(H / v.h, W / v.minW) : Math.max(1, Math.min((r.bottom - r.top) / tall, W / v.span));
+    // Winner: step back when a long name needs the height, so the goat's horns stay below it. Pictures must still cover the screen.
+    if (win && r.text) unit = Math.max(unit * 0.7, in3d() ? 0 : W / v.stillWin[0], in3d() ? 0 : H / (v.stillWin[2] - v.stillWin[1]), Math.min(unit, (r.win - r.text - 6) / (4.75 * v.hero - v.low)));
+    var spare = win ? 0 : Math.max(0, (r.bottom - r.top) / unit - tall);
+    return (frames[key] = { unit: unit, h: H / unit, y: v.low - (H - floor) / unit + H / unit / 2 - spare / 4 });
+  }
+  function layPictures() {
+    var v = Stage3D.views[layoutName()], W = global.innerWidth, H = global.innerHeight;
+    function box(win) { var f = framing(win), p = win ? v.stillWin : v.still, w = p[0] * f.unit; return { w: w, x: (W - w) / 2, y: H / 2 - (p[2] - f.y) * f.unit }; }
+    var a = box(false), b = box(true), scene = $('stageScene').style, winner = document.querySelector('.s27-winner-picture').style;
+    scene.width = a.w + 'px'; scene.left = a.x + 'px'; scene.top = a.y + 'px';
+    winner.backgroundSize = b.w + 'px auto'; winner.backgroundPosition = b.x + 'px ' + b.y + 'px';
+  }
+
   /* ---------- opening and closing Live Draw ---------- */
   function open() {
     if (!tried) {
@@ -26,6 +55,7 @@
   function usePictures() {
     document.body.classList.remove('has-3d');
     var wheel = $('stageWheel'); wheel.style.transform = wheel.style.width = '';
+    layPictures();
     if (zoomed) { goatAt(2); place(true); } else { Effects.startAmbient(); walk(); }
   }
 
@@ -78,12 +108,12 @@
       if (used <= room && !wide) break;
     }
   }
-  function fitPrize() { shrinkToFit($('stagePrize')); }
-  function fitWinner() { shrinkToFit(document.querySelector('.reveal-text')); }
+  function fitPrize() { shrinkToFit($('stagePrize')); measure(); }
+  function fitWinner() { shrinkToFit(document.querySelector('.reveal-text')); measure(); }
 
-  global.addEventListener('resize', function () { if (zoomed && !in3d()) place(true); fitPrize(); fitWinner(); });
+  global.addEventListener('resize', function () { fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, fitPrize: fitPrize, fitWinner: fitWinner,
+    open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, fitPrize: fitPrize, fitWinner: fitWinner,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);

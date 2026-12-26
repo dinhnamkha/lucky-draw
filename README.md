@@ -106,9 +106,9 @@ Ghi chú:
 - Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
 
 ### 8. Quay thưởng
-- Chọn giải cần quay ở dropdown nhỏ gọn góc trên trái màn hình.
+- Chọn giải cần quay ở ô **Giải …** góc dưới bên trái màn hình (bấm ‹ › để chuyển nhanh). Tên giải và số suất còn lại hiện trên bảng treo phía trên.
 - (Tùy chọn) Bấm **🔀 Trộn vị trí** để xáo trộn ngẫu nhiên vị trí các mã nhân viên trên vòng quay trước khi bắt đầu — chỉ đổi cách hiển thị, không ảnh hưởng xác suất trúng thưởng. Nút này tự khóa trong lúc đang quay.
-- Bấm nút lớn **🎁 QUAY THƯỞNG** (hoặc phím **SPACE**/**ENTER**).
+- Bấm nút đỏ **Quay ngay** (hoặc phím **SPACE**/**ENTER**).
 - Mỗi lần bấm chỉ chọn **1 người thắng**. Nếu giải có 3 người, MC bấm 3 lần.
 - Người đã trúng sẽ **không** bao giờ được chọn lại ở các vòng sau.
 - Có thể kéo slider **◐** ở góc trên phải để chỉnh độ trong suốt của vòng quay (50–100%) nếu muốn nhìn rõ ảnh nền phía sau hơn — chỉ làm mờ phần ô/viền vòng quay, không ảnh hưởng chữ, kim chỉ hay hiệu ứng.
@@ -180,7 +180,7 @@ tet-2027-lucky-draw/
 - **Sẵn sàng chạy chương trình** ở đầu Admin: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao và media. Có nút thử loa, xem màn hình thật và checklist trước Live. Xem trước Live dùng dữ liệu thật; bấm quay sẽ ghi kết quả thật.
 - **Cài đặt trình chiếu** gom zoom/độ trong suốt, ẩn danh sách nhân viên và giảm chuyển động. Có thể ẩn công cụ bằng nút hoặc phím **H**, hiện lại bằng nút ở góc màn hình hoặc H.
 - Popup hiện tên giải đã cấu hình và món quà, chặn click xuyên. **Quay tiếp** bắt đầu lượt tiếp theo của cùng giải; **Chuyển giải tiếp theo** chỉ chọn giải mới, chưa quay. Hủy xác nhận nhường giải vẫn có thể bấm nhường lại sau đó.
-- Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục lượt quay** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
+- Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
 - Export có cột **Chi tiết giải** và tên file theo sự kiện/ngày giờ. Các kết quả mới giữ mô tả giải lúc trúng; dữ liệu cũ chỉ có thể lấy mô tả hiện tại nếu giải vẫn còn.
 - Preset nền **Ảnh sáng / Ảnh tối / Ảnh nhiều chi tiết** giúp chỉnh nhanh. Preview nhỏ là bố cục nền với thông tin thật; xem Live để kiểm tra toàn màn hình.
 

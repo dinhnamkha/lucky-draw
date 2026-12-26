@@ -430,36 +430,37 @@
   <header class="s27-head">
     <div class="s27-event">
       <img id="liveLogo" class="s27-logo" alt="Logo công ty" style="display:none">
-      <img class="s27-condor" src="assets/logo/condor.svg" alt="Condor">
       <h1 id="liveTitleVN">TẾT SUM VẦY 2027</h1>
       <span id="liveCompanyName"></span>
       <span id="liveSubtitleCombined"></span>
+      <span id="prizeLeft" class="s27-left"></span>
     </div>
     <div id="stagePrize" class="s27-prize">
       <div id="currentPrizeName" class="s27-prize-name">Chọn giải để bắt đầu</div>
       <div id="currentPrizeDescription" class="s27-prize-desc"></div>
       <div id="currentPrizeNameJP" class="s27-prize-jp"></div>
     </div>
+    <img class="s27-condor" src="assets/logo/condor.svg" alt="Condor">
   </header>
 
   <button type="button" id="showControlsBtn" class="show-controls-btn">Hiện công cụ (H)</button>
 
   <div class="s27-bar">
-    <p id="liveDrawStatus" class="s27-status" role="status" aria-live="polite"></p>
+    <p id="liveDrawStatus" class="s27-hidden" role="status" aria-live="polite"></p>
+    <div class="live-controls s27-nav">
+      <button type="button" id="prizePrevBtn" class="s27-tool" aria-label="Giải trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <!-- Custom dropdown (not a native <select>); keyboard behaviour in js/app.js. -->
+      <div class="prize-dropdown" id="prizeDropdown">
+        <button type="button" id="prizeDropdownBtn" class="s27-pick" aria-haspopup="listbox" aria-expanded="false" title="Chọn giải">
+          <span id="prizeOrdinal">Giải —/—</span><span id="prizeDropdownLabel" class="s27-hidden">Chọn giải</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+        </button>
+        <ul id="prizeDropdownList" class="prize-dropdown-list hidden" role="listbox" tabindex="-1" aria-label="Chọn giải"></ul>
+      </div>
+      <button type="button" id="prizeNextBtn" class="s27-tool" aria-label="Giải sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <button id="drawButtonMain" type="button" class="s27-draw" disabled><strong>Quay ngay</strong></button>
     <div class="live-controls s27-tools">
-      <div class="s27-nav">
-        <button type="button" id="prizePrevBtn" class="s27-tool" aria-label="Giải trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <!-- Custom dropdown (not a native <select>); keyboard behaviour in js/app.js. -->
-        <div class="prize-dropdown" id="prizeDropdown">
-          <button type="button" id="prizeDropdownBtn" class="s27-pick" aria-haspopup="listbox" aria-expanded="false" title="Chọn giải">
-            <span id="prizeOrdinal">Giải —/—</span><span id="prizeDropdownLabel" class="s27-hidden">Chọn giải</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
-          </button>
-          <ul id="prizeDropdownList" class="prize-dropdown-list hidden" role="listbox" tabindex="-1" aria-label="Chọn giải"></ul>
-        </div>
-        <button type="button" id="prizeNextBtn" class="s27-tool" aria-label="Giải sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      </div>
       <button type="button" id="viewResultsBtn" class="s27-tool s27-results" title="Xem kết quả"><span>Kết quả</span> <b id="resultsCount">0</b></button>
       <button id="shuffleBtn" type="button" class="s27-tool" title="Trộn ngẫu nhiên vị trí mã nhân viên trên vòng quay" aria-label="Trộn nhân viên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3.5c1.2 0 2.3.6 3 1.6L15 17c.7 1 1.8 1.6 3 1.6H21M16 5h5v5M21 5l-6.5 6.5M3 18h3.5c1.2 0 2.3-.6 3-1.6L11 12M16 19h5v-5M21 19l-6.5-6.5"/></svg></button>
       <button id="muteToggle" type="button" class="s27-tool" title="Bật/tắt âm thanh (M)" aria-label="Bật hoặc tắt âm thanh">

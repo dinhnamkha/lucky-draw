@@ -18,6 +18,7 @@
   var WHEEL_R = 500;        // fills the opening of the digit 0
   var HUB_R = 210;          // covered by the round draw button
   var LABEL_COLOR = '#7a1030';
+  var EMPTY_WEDGES = 24;
   // White between every colour; the spare one keeps first and last apart when the count is odd.
   var WEDGES = ['#ffffff', '#ffc928', '#ffffff', '#ff9dbb'], WEDGE_SPARE = '#9be6d8';
 
@@ -90,9 +91,8 @@
   function buildSegments(list) {
     while (segmentsGroup.firstChild) segmentsGroup.removeChild(segmentsGroup.firstChild);
     while (labelsGroup.firstChild) labelsGroup.removeChild(labelsGroup.firstChild);
-    var n = list.length;
+    var n = list.length || EMPTY_WEDGES; // nobody on it: still a colourful wheel, without labels
     currentFace = [];
-    if (n === 0) return;
     var segAngle = 360 / n;
     // Sized up from the previous pass for legibility from stage/LED distance.
     // Labels start near the rim, where a wedge is widest, and never exceed the
@@ -134,7 +134,7 @@
       var posRotate = midAngle - 90;
       var tx = CX + textRadius, ty = CY;
       var textGroup = el('g', { transform: 'rotate(' + posRotate + ' ' + CX + ' ' + CY + ')' });
-      var label = getSegmentLabel(list[i], n, duplicateDigitIds);
+      var label = list.length ? getSegmentLabel(list[i], n, duplicateDigitIds) : '';
       var size = Math.min(fontSize, Math.max(18, maxLabelLength / (label.length * 0.56)));
       var maxChars = Math.floor(maxLabelLength / (size * 0.56));
       if (label.length > maxChars) label = label.slice(0, maxChars - 1).trim() + '…';
@@ -159,6 +159,7 @@
   function init(containerEl) {
     container = containerEl;
     buildSkeleton();
+    buildSegments([]);
   }
 
   function setEmployees(list) {

@@ -634,6 +634,17 @@
     });
   }
 
+  // Live Draw opened on a device without data: say what is missing, offer the way there.
+  function missingSetup() {
+    if (AppState.pendingDraw || drawing) return null;
+    var people = !AppState.employees.length, prizes = !AppState.prizes.length;
+    if (people && prizes) return { title: 'Chưa có dữ liệu', text: 'Nhập nhân viên và giải thưởng trước khi quay' };
+    if (people) return { title: 'Chưa có nhân viên', text: 'Nhập danh sách nhân viên trước khi quay' };
+    if (prizes) return { title: 'Chưa có giải thưởng', text: 'Nhập giải thưởng trước khi quay' };
+    return null;
+  }
+  function mainButtonClick() { if (missingSetup()) setView('admin'); else runDraw(); }
+
   function renderPrizeArea() {
     renderPrizeDropdown();
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
@@ -653,11 +664,13 @@
     if (prevBtn) prevBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex <= 0;
     if (nextBtn) nextBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex >= AppState.prizes.length - 1;
 
-    if (!prize) {
-      nameEl.textContent = 'Chọn giải để bắt đầu';
-      descEl.textContent = '';
+    var missing = missingSetup();
+    if (!prize || missing) {
+      nameEl.textContent = nameEl.title = missing ? missing.title : 'Chọn giải để bắt đầu';
+      descEl.textContent = descEl.title = missing ? missing.text : '';
       nameJpEl.textContent = '';
       setDrawButtonsDisabled(true);
+      document.getElementById('drawButtonMain').disabled = !missing; // leads to the admin page
       updateDrawLabels();
       StageScene.fitPrize();
       return;
@@ -797,13 +810,16 @@
   function updateDrawLabels() {
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
     var label = drawing ? (drawPhase === 'saving' ? 'Đang lưu…' : 'Đang quay…')
-      : AppState.pendingDraw ? 'Khôi phục lượt quay' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'Đã trao đủ'
+      : AppState.pendingDraw ? 'Khôi phục' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'Đã trao đủ'
       : AppState.winners.length ? 'Quay tiếp' : 'Quay ngay';
     var hub = document.querySelector('#drawButton .draw-button-vn');
     document.getElementById('drawButton').classList.remove('is-readout', 'is-long-id');
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
-    if (main) main.textContent = label;
+    if (main) main.textContent = missingSetup() ? 'Vào Quản trị' : label;
+    document.getElementById('prizeLeft').textContent = AppState.pendingDraw && !drawing ? 'Chưa lưu xong' : !prize || missingSetup() ? ''
+      : AppState.getPrizeRemaining(prize) <= 0 ? 'Hết suất'
+      : Lottery.getEligibleEmployees(AppState.employees).length ? 'Còn ' + AppState.getPrizeRemaining(prize) + ' suất' : 'Hết người quay';
     var status = document.getElementById('liveDrawStatus');
     if (status) status.textContent = drawing ? (drawPhase === 'saving' ? 'Đang lưu kết quả an toàn…' : 'Đang quay — vui lòng đợi kết quả.')
       : AppState.pendingDraw ? 'Có lượt quay chưa hoàn tất. Khôi phục để lưu đúng người đã chọn.'
@@ -861,7 +877,7 @@
   async function runDraw() {
     if (drawing || Workflow.busy) return;
     var prize = AppState.pendingDraw ? AppState.pendingDraw.prize : AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
-    if (!prize) { showToast('Vui lòng chọn một giải trước khi quay.'); return; }
+    if (!prize) { showToast((missingSetup() || { text: 'Vui lòng chọn một giải trước khi quay' }).text + '.'); return; }
     if (!AppState.pendingDraw) {
       var check = Lottery.canDrawPrize(prize, AppState.getPrizeRemaining(prize), Lottery.getEligibleEmployees(AppState.employees).length);
       if (!check.ok) { showToast(check.reason); return; }
@@ -1099,7 +1115,7 @@
     document.getElementById('skipAudioBtn').onclick=function () { unlockAudio(true); };
 
     document.getElementById('drawButton').addEventListener('click', runDraw);
-    document.getElementById('drawButtonMain').addEventListener('click', runDraw);
+    document.getElementById('drawButtonMain').addEventListener('click', mainButtonClick);
     wirePrizeDropdown();
     document.getElementById('prizePrevBtn').addEventListener('click', function () { selectPrizeByOffset(-1); });
     document.getElementById('prizeNextBtn').addEventListener('click', function () { selectPrizeByOffset(1); });

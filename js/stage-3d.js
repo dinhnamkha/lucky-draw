@@ -15,11 +15,13 @@
   var RED = '#ec1f3f', PINK = '#ff6f9c', GOLD = '#ffc01a', TEAL = '#12a89a', DARK = '#0c5a55';
   var WALL_IDLE = '#2fb5a4', WALL_WIN = '#f9c01c';
   var FOV = 27, WHEEL_R = 2.24;
-  // Three framings of the same set: wide screen, iPad landscape, portrait.
+  // Three layouts of the same set: wide screen, iPad landscape, portrait.
+  // low..top: the flowers up to the goat's horns, which must fit between the prize sign and the buttons; span: width that must show.
+  // still, stillWin: the part of the world on the pictures in assets/stage [width, bottom, top].
   var VIEWS = {
-    wide: { h: 11.6, minW: 18.4, y: 4.65, wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [2.95, 9.0, 0, 0.88], hero: 0.84, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
-    tablet: { h: 13.6, minW: 18.4, y: 5.6, wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [2.7, 9.95, 0, 1.1], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
-    tall: { h: 18.4, minW: 11.4, y: 7.6, wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 14.2, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
+    wide: { h: 11.6, minW: 18.4, low: -1.05, top: 7.5, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
+    tablet: { h: 13.6, minW: 18.4, low: -1.05, top: 7.5, span: 18.6, still: [23, -3.4, 16], stillWin: [22, -3.4, 16], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [6.4, 9.9, 0, 1.12], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
+    tall: { h: 18.4, minW: 11.4, low: -1.05, top: 12.7, span: 11.2, still: [17.5, -5.6, 21], stillWin: [18, -5.6, 21], wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 32, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
   };
 
   // Where the goat stands: x offset and height on top of each figure.
@@ -203,7 +205,7 @@
     });
   }
   function layGarden() {
-    var span = kind === 'tall' ? 6.4 : 10.5;
+    var span = kind === 'tall' ? 6.4 : 12.6;
     blossoms.forEach(function (b) {
       b.x = b.u * span; b.size0 = b.size;
       if (!b.air && kind !== 'tall' && Math.abs(b.x - view.wheel[0]) < 1.9) b.x += b.x < view.wheel[0] ? -2 : 2.2; // keep the wheel's foot clear
@@ -281,8 +283,7 @@
   }
   var cam = { x: { x: 0, v: 0 }, y: { x: 3.6, v: 0 }, h: { x: 13, v: 0 }, ox: { x: 0, v: 0 }, oy: { x: 0, v: 0 } };
   function moveCamera(dt) {
-    var a = camera.aspect, tx = 0, ty = view.y, h = Math.max(view.h, view.minW / a), ox = 0, oy = 0.15, time = 0.42;
-    if (state === 'win') ty -= 0.25;
+    var a = camera.aspect, f = StageScene.framing(state === 'win'), tx = 0, ty = f.y, h = f.h, ox = 0, oy = 0.15, time = 0.42;
     if (state === 'spin' || state === 'land') {
       // Wheel and goat together: from 2.7 below the hub to 5.1 above it.
       h = Math.max(8.6, 2 * WHEEL_R / 0.84 / a) / spinSize;
@@ -511,7 +512,7 @@
   }
 
   var api = global.Stage3D = {
-    ready: false, fps: 0, failure: null, init: init, start: start, stop: stop, setState: setState, celebrate: celebrate,
+    ready: false, fps: 0, failure: null, views: VIEWS, init: init, start: start, stop: stop, setState: setState, celebrate: celebrate,
     getState: function () { return state; },
     getAngle: function () { return set.wheel ? set.wheel.rotor.rotation.z : 0; },
     setSpinSize: function (f) { spinSize = f; },
