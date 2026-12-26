@@ -30,6 +30,7 @@
   var HUB_R = 118;
 
   var RED_A = '#7a0e1f', RED_B = '#c0142c';
+  var WEDGE_DARK = '#4d0a17', WEDGE_RED = '#a81428', WEDGE_MID = '#7a0e1f'; // both keep cream labels at 7:1 contrast or better
   var GOLD_A = '#e9c968', GOLD_B = '#c9a227';
 
   var container = null;
@@ -202,8 +203,12 @@
     if (n === 0) return;
     var segAngle = 360 / n;
     // Sized up from the previous pass for legibility from stage/LED distance.
-    var fontSize = n <= 20 ? 34 : n <= 40 ? 30 : n <= 70 ? 26 : 22;
-    var textRadius = n <= 40 ? WHEEL_R * 0.60 : WHEEL_R * 0.72;
+    // Labels start near the rim, where a wedge is widest, and never exceed the
+    // width their wedge has there — so neighbours cannot overlap at any count.
+    var textRadius = WHEEL_R * 0.93;
+    var wedgeWidth = 2 * Math.PI * (WHEEL_R * 0.8) / n;
+    var fontSize = Math.min(n <= 20 ? 34 : n <= 40 ? 30 : 27, wedgeWidth * 0.86);
+    var maxLabelLength = textRadius - HUB_R - 42; // stop before the hub
 
     // Only the >70 tier uses digits-only labels, and only that tier can
     // collide (see getSegmentLabel) — precomputed once per build, not per
@@ -229,9 +234,10 @@
       var isGold = i % 2 === 0;
       var path = el('path', {
         d: 'M ' + CX + ',' + CY + ' L ' + p1.x + ',' + p1.y + ' A ' + WHEEL_R + ',' + WHEEL_R + ' 0 ' + largeArc + ' 1 ' + p2.x + ',' + p2.y + ' Z',
-        fill: isGold ? 'url(#goldGrad)' : 'url(#redGrad)',
-        stroke: '#f4d160', 'stroke-width': 2
+        fill: n % 2 && n > 1 && i === n - 1 ? WEDGE_MID : isGold ? WEDGE_DARK : WEDGE_RED, // odd count: keep last and first apart
+        stroke: '#f4d160', 'stroke-opacity': 0.38, 'stroke-width': 1.2
       });
+      if (n === 1) path = el('circle', { cx: CX, cy: CY, r: WHEEL_R, fill: WEDGE_RED }); // a 360-degree arc draws nothing
       segmentsGroup.appendChild(path);
 
       // Position via an outer rotation around the wheel center (moves the
@@ -245,11 +251,14 @@
       var tx = CX + textRadius, ty = CY;
       var textGroup = el('g', { transform: 'rotate(' + posRotate + ' ' + CX + ' ' + CY + ')' });
       var label = getSegmentLabel(list[i], n, duplicateDigitIds);
+      var size = Math.min(fontSize, Math.max(18, maxLabelLength / (label.length * 0.56)));
+      var maxChars = Math.floor(maxLabelLength / (size * 0.56));
+      if (label.length > maxChars) label = label.slice(0, maxChars - 1).trim() + '…';
       var textAttrs = {
-        x: tx, y: ty + fontSize * 0.35,
+        x: tx, y: ty + size * 0.35,
         'text-anchor': flip ? 'start' : 'end',
         class: 'wheel-label',
-        style: 'font-size:' + fontSize + 'px'
+        style: 'font-size:' + size + 'px'
       };
       if (flip) textAttrs.transform = 'rotate(180 ' + tx + ' ' + ty + ')';
       var text = el('text', textAttrs);
@@ -318,6 +327,14 @@
     var baseMod = ((currentRotation % 360) + 360) % 360;
     var delta = ((rMod - baseMod) + 360) % 360;
     return currentRotation + (extraSpins || 0) * 360 + delta;
+  }
+
+  // The segment currently under the fixed top pointer (display only).
+  function getEmployeeAtPointer() {
+    var n = currentEmployees.length;
+    if (!n) return null;
+    var angle = ((360 - currentRotation % 360) % 360 + 360) % 360;
+    return currentEmployees[Math.min(n - 1, Math.floor(angle / (360 / n)))];
   }
 
   function findIndexById(employeeId) {
@@ -471,6 +488,7 @@
     setWheelOpacity: setWheelOpacity,
     getWheelOpacity: getWheelOpacity,
     settleBounce: settleBounce,
+    getEmployeeAtPointer: getEmployeeAtPointer,
     Easing: Easing
   };
 })(window);

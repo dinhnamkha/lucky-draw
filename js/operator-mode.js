@@ -143,7 +143,7 @@
       closeOperatorMenu();
       // Spec §U: never let a stray tap during the show land in Admin —
       // require an explicit confirmation, no new account/PIN system needed.
-      if (window.confirm('Vào Admin Panel? Bạn sẽ có thể chỉnh sửa dữ liệu (nhân viên, giải thưởng, cài đặt) tại đây.')) {
+      if (window.confirm('Vào trang Quản trị? Bạn sẽ có thể chỉnh sửa dữ liệu (nhân viên, giải thưởng, cài đặt) tại đây.')) {
         if (typeof global.setView === 'function') global.setView('admin');
       }
     });

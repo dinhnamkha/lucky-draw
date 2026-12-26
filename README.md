@@ -30,7 +30,7 @@ Toàn bộ đường dẫn CSS/JS trong `index.html` đều là đường dẫn 
 
 ## Import Excel từ Google Drive (tùy chọn, chỉ dùng được khi online)
 
-Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offline), Admin Panel còn có nút **"Import từ Google Drive"** ở cả mục Danh sách nhân viên và Quản lý giải thưởng, cho phép chọn thẳng file `.xlsx` (hoặc Google Sheets) từ Drive mà không cần tải file về máy trước.
+Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offline), Admin Panel còn có nút **"Nhập từ Google Drive"** ở cả mục Danh sách nhân viên và Quản lý giải thưởng, cho phép chọn thẳng file `.xlsx` (hoặc Google Sheets) từ Drive mà không cần tải file về máy trước.
 
 ⚠️ Đây là **tính năng duy nhất trong ứng dụng cần Internet** — nó gọi trực tiếp script của Google (`accounts.google.com`, `apis.google.com`) để hiện màn hình đăng nhập + chọn file, và những script này chỉ được tải khi bấm nút, nên **không ảnh hưởng gì đến việc chạy ứng dụng offline** bằng import từ máy tính như bình thường.
 
@@ -49,7 +49,7 @@ Client ID/API Key ở đây không phải thông tin bí mật (Google giới h�
 
 ## Logo / Background / Âm thanh từ Google Drive (tùy chọn, chỉ dùng được khi online)
 
-Ngoài upload trực tiếp từ máy (luôn hoạt động, kể cả offline), mục **"4. Thương hiệu"** và **"5. Âm thanh"** trong Admin Panel còn có nút **"☁ Chọn từ Google Drive"** cạnh mỗi nút Upload — cho Logo, Background và cả 3 loại âm thanh (Nhạc nền, Đếm ngược, Chiến thắng). Dùng đúng **Google Drive Picker** (khung chọn file chính thức của Google) — admin **không cần** copy link hay tìm File ID, chỉ cần đăng nhập và bấm chọn file như dùng Google Drive bình thường.
+Ngoài upload trực tiếp từ máy (luôn hoạt động, kể cả offline), mục **"4. Logo và nền sân khấu"** và **"5. Âm thanh"** trong Admin Panel còn có nút **"☁ Chọn từ Google Drive"** cạnh mỗi nút Upload — cho Logo, Background và cả 3 loại âm thanh (Nhạc nền, Đếm ngược, Chiến thắng). Dùng đúng **Google Drive Picker** (khung chọn file chính thức của Google) — admin **không cần** copy link hay tìm File ID, chỉ cần đăng nhập và bấm chọn file như dùng Google Drive bình thường.
 
 Cách dùng:
 1. Bấm **"☁ Chọn từ Google Drive"**. Lần đầu tiên, trình duyệt mở khung đăng nhập Google + màn hình cấp quyền — chỉ cần làm 1 lần, các lần bấm sau (trong cùng phiên làm việc) mở thẳng khung chọn file, không hỏi đăng nhập lại.
@@ -57,7 +57,7 @@ Cách dùng:
 3. Hệ thống tự tải file về và hiện bản xem trước (ảnh hoặc trình phát âm thanh) — kiểm tra đúng file rồi mới bấm **Áp dụng**. Chưa bấm Áp dụng thì Logo/Background/Âm thanh hiện tại **không đổi**.
 4. Nếu chưa đăng nhập, bị từ chối quyền, mất kết nối, hoặc file sai định dạng, ô báo lỗi hiện ngay bên dưới bằng tiếng Việt dễ hiểu — không làm hỏng hay xoá Logo/Background/Âm thanh đang dùng.
 
-Cơ chế lấy file dùng **Google Identity Services (OAuth) + Google Picker API** — đúng chuẩn tích hợp Drive cho ứng dụng chạy hoàn toàn phía trình duyệt, giống hệt cơ chế "Import từ Google Drive" đã có sẵn cho Excel nhân viên/giải thưởng (dùng chung 1 lần đăng nhập, 1 lần cấu hình Client ID/API Key).
+Cơ chế lấy file dùng **Google Identity Services (OAuth) + Google Picker API** — đúng chuẩn tích hợp Drive cho ứng dụng chạy hoàn toàn phía trình duyệt, giống hệt cơ chế "Nhập từ Google Drive" đã có sẵn cho Excel nhân viên/giải thưởng (dùng chung 1 lần đăng nhập, 1 lần cấu hình Client ID/API Key).
 
 Ghi chú:
 - Background chọn từ Drive cũng được tự động nén/resize giống hệt ảnh upload từ máy; nếu ảnh không đúng tỉ lệ 16:9, hệ thống chỉ **cảnh báo nhẹ** (không chặn) và vẫn cho áp dụng.
@@ -70,7 +70,7 @@ Ghi chú:
 
 ### 1. Import danh sách nhân viên
 - Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
-- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **IMPORT EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
+- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **Nhập từ Excel** (chọn file trên máy) hoặc **Nhập từ Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
 - Nếu đã có danh sách cũ, hệ thống hiển thị xem trước, số dòng hợp lệ/trùng/bỏ qua và ba lựa chọn **Thay thế / Thêm vào / Hủy**. Hủy không thay đổi dữ liệu. Trạng thái đã trúng/đã nhường được giữ theo MNV khi import lại.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
 
@@ -81,16 +81,16 @@ Ghi chú:
 
 ### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
 - Vẫn ở mục **"3. Quản lý giải thưởng"**: bấm **⬇ TẢI FILE EXCEL MẪU** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
-- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **IMPORT GIẢI THƯỞNG TỪ EXCEL** (chọn file trên máy) hoặc **Import từ Google Drive**.
+- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **Nhập giải từ Excel** (chọn file trên máy) hoặc **Nhập từ Google Drive**.
 - Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **Thay thế / Thêm vào / Hủy**.
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
 
 ### 4. Upload Logo công ty
-- Mục **"4. Thương hiệu (Logo & Background)"**: bấm **Upload Logo** (PNG/JPG/SVG, tối đa 5MB) hoặc **☁ Chọn từ Google Drive** (xem mục riêng phía trên).
+- Mục **"4. Logo và nền sân khấu"**: bấm **Tải logo lên** (PNG/JPG/SVG, tối đa 5MB) hoặc **☁ Chọn từ Google Drive** (xem mục riêng phía trên).
 - Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật vẫn nhập ở mục **"1. Thông tin sự kiện"**, rồi bấm **Lưu thông tin sự kiện**.
 
 ### 5. Upload Background cho Live Draw (tùy chọn)
-- Vẫn ở mục **"4. Thương hiệu (Logo & Background)"**, phần **Background Live Draw**: bấm **Upload Background** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu) hoặc **☁ Chọn từ Google Drive**.
+- Vẫn ở mục **"4. Logo và nền sân khấu"**, phần **Ảnh nền sân khấu**: bấm **Tải ảnh nền lên** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu) hoặc **☁ Chọn từ Google Drive**.
 - Chọn **chế độ hiển thị**: Cover (phủ toàn màn hình, mặc định) / Contain (hiện toàn bộ ảnh) / Center (giữ nguyên tỉ lệ, căn giữa).
 - Chọn **vị trí** bằng nút Top/Center/Bottom hoặc kéo slider X/Y tùy chỉnh — hữu ích khi ảnh nền có chi tiết quan trọng (logo, hoa mai...) cần tránh bị vòng quay che mất.
 - Chỉnh 4 lớp phủ (**Dark / Red / Gold Overlay**, **Vignette**) để đảm bảo chữ và vòng quay vẫn nổi bật dù ảnh nền sáng hay nhiều chi tiết.
@@ -102,7 +102,7 @@ Ghi chú:
 - Nếu không upload, hệ thống tự dùng âm thanh mặc định (tạo trực tiếp bằng trình duyệt) — chương trình vẫn có tiếng đếm ngược và tiếng chiến thắng bình thường.
 
 ### 7. Bắt đầu Live Draw
-- Bấm nút vàng **▶ START LIVE DRAW** ở góc trên bên phải Admin Panel.
+- Bấm nút vàng **▶ Bắt đầu trình chiếu** ở góc trên bên phải trang Quản trị.
 - Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
 
 ### 8. Quay thưởng
@@ -115,10 +115,10 @@ Ghi chú:
 
 ### 9. Xuất kết quả ra Excel
 - Quay lại Admin Panel (bấm biểu tượng ⚙ nhỏ ở góc phải màn hình Live Draw).
-- Mục **"6. Kết quả quay thưởng"**, bấm **⬇ EXPORT TO EXCEL** để tải file file `.xlsx` có tên theo sự kiện và thời điểm xuất.
+- Mục **"6. Kết quả quay thưởng"**, bấm **Xuất kết quả ra Excel** để tải file file `.xlsx` có tên theo sự kiện và thời điểm xuất.
 
 ### 10. Reset dữ liệu
-- **RESET ALL RESULTS**: chỉ xóa kết quả trúng thưởng, giữ nguyên danh sách nhân viên và giải thưởng — dùng khi muốn quay lại từ đầu với cùng danh sách.
+- **Xóa toàn bộ kết quả**: chỉ xóa kết quả trúng thưởng, giữ nguyên danh sách nhân viên và giải thưởng — dùng khi muốn quay lại từ đầu với cùng danh sách.
 - **XÓA TOÀN BỘ DỮ LIỆU**: xóa hết mọi thứ (nhân viên, giải, kết quả, logo, âm thanh, background, cài đặt) — dùng khi chuẩn bị cho một sự kiện hoàn toàn mới.
 - Cả hai đều yêu cầu xác nhận trước khi xóa.
 

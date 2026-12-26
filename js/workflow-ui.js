@@ -75,12 +75,21 @@
     try { await AppState.ready; } catch (error) { $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
     refresh(); AppState.onChange(refresh);
     guardSingleTab();
-    var sections = ['eventSetup','brandingSetup','readinessSection','resultsSetup'];
+    var sections = ['eventSetup','employeeSetup','prizeSetup','brandingSetup','audioSetup','resultsSetup'], visible = {}, clickedAt = 0;
+    function markStep(id) {
+      document.querySelectorAll('.setup-nav a').forEach(function (link) {
+        if (link.hash === '#'+id) link.setAttribute('aria-current','step'); else link.removeAttribute('aria-current');
+      });
+    }
+    document.querySelector('.setup-nav').addEventListener('click',function (e) {
+      var link=e.target.closest('a'); if (link) { clickedAt=Date.now(); markStep(link.hash.slice(1)); }
+    });
     if (global.IntersectionObserver) {
       var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) { if (entry.isIntersecting) document.querySelectorAll('.setup-nav a').forEach(function (link) {
-          if (link.hash === '#'+entry.target.id) link.setAttribute('aria-current','step'); else link.removeAttribute('aria-current');
-        }); });
+        entries.forEach(function (entry) { visible[entry.target.id]=entry.isIntersecting; });
+        if (Date.now()-clickedAt < 1000) return; // the clicked step wins over side-by-side cards
+        var current=sections.find(function (id) { return visible[id]; });
+        if (current) markStep(current);
       }, {rootMargin:'-10% 0px -55% 0px'});
       sections.forEach(function (id) { observer.observe($(id)); });
     }

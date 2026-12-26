@@ -68,7 +68,7 @@
   }
 
   // Google Drive Client ID / API Key — one shared config used by both the
-  // employee and prize "Import từ Google Drive" buttons (see
+  // employee and prize "Nhập từ Google Drive" buttons (see
   // js/drive-import.js). Just plain settings persistence, same mechanism
   // as the rest of bindSettingsForm().
   function bindDriveConfig() {
@@ -173,7 +173,7 @@
         var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
         if (file) await handleEmployeeExcelFile(file);
       } catch (err) {
-        showToast(err.message || 'Import từ Google Drive thất bại.');
+        showToast(err.message || 'Nhập từ Google Drive thất bại.');
       }
     });
 
@@ -434,7 +434,7 @@
         var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
         if (file) await handlePrizeExcelFile(file);
       } catch (err) {
-        showToast(err.message || 'Import từ Google Drive thất bại.');
+        showToast(err.message || 'Nhập từ Google Drive thất bại.');
       }
     });
   }

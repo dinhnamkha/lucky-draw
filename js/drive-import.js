@@ -10,7 +10,7 @@
  * 100% offline" rule (see CLAUDE.md) — Google's Identity Services and
  * Picker scripts can only be loaded from Google's own servers, and OAuth
  * sign-in requires a live network connection. Both scripts are loaded
- * lazily (only when an admin actually clicks an "Import từ Google Drive"
+ * lazily (only when an admin actually clicks an "Nhập từ Google Drive"
  * button), so opening index.html locally/offline and using local Excel
  * import is completely unaffected — this file simply never runs.
  */
@@ -37,7 +37,7 @@
       s.onload = function () { resolve(); };
       s.onerror = function () {
         delete scriptPromises[src]; // allow retrying on the next click, e.g. once back online
-        reject(new Error('Không tải được ' + src + ' — cần kết nối Internet để dùng Import từ Google Drive.'));
+        reject(new Error('Không tải được ' + src + ' — cần kết nối Internet để dùng Nhập từ Google Drive.'));
       };
       document.head.appendChild(s);
     });
@@ -143,7 +143,7 @@
       throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục "⚙ Cấu hình Google Drive" ở phần Danh sách nhân viên.');
     }
     if (!navigator.onLine) {
-      throw new Error('Không có kết nối Internet — tính năng Import từ Google Drive cần mạng.');
+      throw new Error('Không có kết nối Internet — tính năng Nhập từ Google Drive cần mạng.');
     }
     await ensureGoogleApisLoaded();
     var token = await getAccessToken(clientId);

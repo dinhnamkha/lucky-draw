@@ -18,6 +18,7 @@
      generic compact/iPad-landscape tiers there (see file header). -->
 <link rel="stylesheet" href="css/ipad-operator.css">
 <link rel="stylesheet" href="css/workflow.css">
+<link rel="stylesheet" href="css/stage.css">
 </head>
 <body class="mode-admin">
 
@@ -41,7 +42,7 @@
      the active view. -->
 <div id="ipadModePrompt" class="ipad-mode-prompt hidden">
   <div class="ipad-mode-prompt-card">
-    <p>Bạn đang sử dụng iPad. Bạn có muốn bật <strong>iPad Operator Mode</strong> — giao diện gọn hơn, tối ưu cho người điều hành chương trình?</p>
+    <p>Bạn đang sử dụng iPad. Bạn có muốn bật <strong>chế độ iPad điều khiển</strong> — giao diện gọn hơn, tối ưu cho người điều hành chương trình?</p>
     <div class="ipad-mode-prompt-actions">
       <button type="button" id="ipadPromptEnableBtn" class="btn btn-gold">BẬT OPERATOR MODE</button>
       <button type="button" id="ipadPromptKeepBtn" class="btn btn-outline">GIỮ GIAO DIỆN HIỆN TẠI</button>
@@ -55,11 +56,11 @@
     <div class="admin-topbar-title">
       <span class="admin-topbar-emblem">✿</span>
       <div>
-        <h1>CONDOR LUCKY DRAW — ADMIN PANEL</h1>
+        <h1>CONDOR LUCKY DRAW — QUẢN TRỊ</h1>
         <p>Quản trị chương trình bốc thăm may mắn</p>
       </div>
     </div>
-    <button id="goLiveBtn" type="button" class="btn btn-gold btn-large">▶ START LIVE DRAW</button>
+    <button id="goLiveBtn" type="button" class="btn btn-gold btn-large">▶ Bắt đầu trình chiếu</button>
   </header>
 
   <section class="readiness" id="readinessSection" aria-labelledby="readinessTitle">
@@ -69,14 +70,14 @@
     <div class="form-actions"><button type="button" id="testAudioBtn" class="btn btn-outline">Thử loa</button><button type="button" id="previewLiveBtn" class="btn btn-outline">Xem trước màn hình thật</button><button type="button" id="backupBtn" class="btn btn-primary">Sao lưu sự kiện</button><button type="button" id="restoreBtn" class="btn btn-outline">Khôi phục bản sao lưu</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div>
     <p class="hint" id="backupStatus">Bản sao lưu gồm nhân viên, giải, kết quả, cấu hình và các file hình/nhạc đã tải lên. Hãy cất file ở nơi riêng tư.</p>
   </section>
-  <nav class="setup-nav" aria-label="Các bước chuẩn bị"><a href="#eventSetup">1. Chuẩn bị</a><a href="#brandingSetup">2. Giao diện & âm thanh</a><a href="#readinessSection">3. Chạy chương trình</a><a href="#resultsSetup">4. Kết quả</a></nav>
+  <nav class="setup-nav" aria-label="Các bước chuẩn bị"><a href="#eventSetup">1. Sự kiện</a><a href="#employeeSetup">2. Nhân viên</a><a href="#prizeSetup">3. Giải thưởng</a><a href="#brandingSetup">4. Logo và nền</a><a href="#audioSetup">5. Âm thanh</a><a href="#resultsSetup">6. Kết quả</a></nav>
   <div class="admin-grid">
 
     <!-- Event Settings -->
     <section class="admin-card" id="eventSetup">
       <h2>1. Thông tin sự kiện <span class="jp">/ イベント情報</span></h2>
       <form id="adminSettingsForm" class="admin-form">
-        <label>Tên công ty (Company Name)
+        <label>Tên công ty
           <input type="text" id="adminCompanyName" placeholder="VD: Condor Vietnam Co., Ltd">
         </label>
         <div class="form-row">
@@ -99,31 +100,31 @@
       </form>
 
       <div class="admin-divider" aria-hidden="true"></div>
-      <h3 class="admin-subhead">Chế độ hiển thị Live Draw</h3>
-      <p class="hint">Chọn giao diện Live Draw sẽ hiển thị khi bấm "START LIVE DRAW". Có thể đổi lại bất cứ lúc nào, không ảnh hưởng dữ liệu.</p>
+      <h3 class="admin-subhead">Chế độ trình chiếu</h3>
+      <p class="hint">Chọn giao diện sẽ hiển thị khi bấm "Bắt đầu trình chiếu". Có thể đổi lại bất cứ lúc nào, không ảnh hưởng dữ liệu.</p>
       <div class="display-mode-choice">
         <label class="display-mode-option">
           <input type="radio" name="displayMode" id="displayModeDesktop" value="desktop">
-          <span><strong>Desktop Presentation</strong><small>Màn hình trình chiếu 1920×1080 — dùng cho TV/máy chiếu</small></span>
+          <span><strong>Máy tính / màn chiếu</strong><small>Màn hình trình chiếu 1920×1080 — dùng cho TV/máy chiếu</small></span>
         </label>
         <label class="display-mode-option">
           <input type="radio" name="displayMode" id="displayModeOperator" value="operator">
-          <span><strong>iPad Operator Mode</strong><small>Giao diện gọn cho người điều hành thao tác trên iPad</small></span>
+          <span><strong>iPad điều khiển</strong><small>Giao diện gọn cho người điều hành thao tác trên iPad</small></span>
         </label>
       </div>
     </section>
 
     <!-- Employee Management -->
-    <section class="admin-card">
+    <section class="admin-card" id="employeeSetup">
       <h2>2. Danh sách nhân viên <span class="jp">/ 従業員リスト</span></h2>
       <div class="import-row">
         <label class="btn btn-primary file-btn">
-          IMPORT EXCEL
+          Nhập từ Excel
           <input type="file" id="adminImportInput" accept=".xlsx" hidden>
         </label>
         <button type="button" id="adminImportDriveBtn" class="btn btn-outline">
           <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-          Import từ Google Drive
+          Nhập từ Google Drive
         </button>
         <span class="hint">File .xlsx với cột: MNV | Họ và tên | Bộ phận</span>
       </div>
@@ -159,19 +160,19 @@
     </section>
 
     <!-- Prize Management -->
-    <section class="admin-card admin-card-wide">
+    <section class="admin-card admin-card-wide" id="prizeSetup">
       <h2>3. Quản lý giải thưởng <span class="jp">/ 賞品管理</span></h2>
 
       <div class="import-row">
         <label class="btn btn-primary file-btn">
-          IMPORT GIẢI THƯỞNG TỪ EXCEL
+          Nhập giải từ Excel
           <input type="file" id="adminPrizeImportInput" accept=".xlsx" hidden>
         </label>
         <button type="button" id="adminPrizeImportDriveBtn" class="btn btn-outline">
           <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-          Import từ Google Drive
+          Nhập từ Google Drive
         </button>
-        <button type="button" id="adminPrizeTemplateBtn" class="btn btn-outline">⬇ TẢI FILE EXCEL MẪU</button>
+        <button type="button" id="adminPrizeTemplateBtn" class="btn btn-outline">Tải file Excel mẫu</button>
         <span class="hint">Cột: STT | Tên giải | Chi tiết giải | Số lượng</span>
       </div>
       <div id="adminPrizeImportSummary" class="import-summary"></div>
@@ -193,7 +194,7 @@
           <input type="text" id="adminPrizeDescription" placeholder="VD: Tivi Sony 55 inch 4K">
         </label>
         <div class="form-actions">
-          <button type="submit" id="adminPrizeSubmitBtn" class="btn btn-primary">+ THÊM GIẢI</button>
+          <button type="submit" id="adminPrizeSubmitBtn" class="btn btn-primary">+ Thêm giải</button>
           <button type="button" id="adminPrizeCancelEditBtn" class="btn btn-outline">Hủy</button>
         </div>
       </form>
@@ -202,13 +203,13 @@
 
     <!-- Branding: Logo + Background -->
     <section class="admin-card admin-card-wide" id="brandingSetup">
-      <h2>4. Thương hiệu (Logo &amp; Background) <span class="jp">/ ブランディング</span></h2>
+      <h2>4. Logo và nền sân khấu <span class="jp">/ ブランディング</span></h2>
 
       <h3 class="admin-subhead">Logo</h3>
       <div class="logo-upload-row">
         <img id="adminLogoPreview" class="logo-preview hidden" alt="Logo công ty">
         <label class="btn btn-outline file-btn">
-          Upload Logo
+          Tải logo lên
           <input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml" hidden>
         </label>
         <button type="button" id="adminLogoDriveBtn" class="btn btn-outline">
@@ -228,21 +229,21 @@
 
       <div class="admin-divider" aria-hidden="true"></div>
 
-      <h3 class="admin-subhead">Background Live Draw</h3>
+      <h3 class="admin-subhead">Ảnh nền sân khấu</h3>
       <div class="bg-admin-grid">
         <div class="bg-admin-controls">
           <div class="import-row">
             <label class="btn btn-primary file-btn">
-              Upload Background
+              Tải ảnh nền lên
               <input type="file" id="adminBgInput" accept="image/png,image/jpeg,image/webp" hidden>
             </label>
             <button type="button" id="adminBgDriveBtn" class="btn btn-outline">
               <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
               Chọn từ Google Drive
             </button>
-            <button type="button" id="adminBgResetBtn" class="btn btn-outline btn-danger-outline">Reset mặc định</button>
+            <button type="button" id="adminBgResetBtn" class="btn btn-outline btn-danger-outline">Về nền mặc định</button>
           </div>
-          <span id="adminBgStatus" class="hint">Đang dùng nền Tết mặc định (chưa upload)</span>
+          <span id="adminBgStatus" class="hint">Đang dùng nền Tết mặc định (chưa tải ảnh)</span>
           <span class="hint">PNG, JPG hoặc WEBP — khuyến nghị 1920×1080 (16:9), tối đa 8MB</span>
 
           <div id="adminBgDriveError" class="text-error hint"></div>
@@ -255,23 +256,26 @@
             </div>
           </div>
 
-          <label>Preset dễ đọc
+          <label>Mức làm nền dễ đọc chữ
             <select id="backgroundPreset"><option value="">Tùy chỉnh</option><option value="light">Ảnh sáng</option><option value="dark">Ảnh tối</option><option value="busy">Ảnh nhiều chi tiết</option></select>
           </label>
           <label>Chế độ hiển thị
             <select id="adminBgFitMode">
-              <option value="cover">Cover — phủ toàn màn hình</option>
-              <option value="contain">Contain — hiện toàn bộ ảnh</option>
-              <option value="center">Center — giữ nguyên tỉ lệ, căn giữa</option>
+              <option value="cover">Phủ toàn màn hình</option>
+              <option value="contain">Hiện toàn bộ ảnh</option>
+              <option value="center">Giữ nguyên kích thước, căn giữa</option>
             </select>
           </label>
 
+          <details class="drive-config bg-advanced">
+            <summary>Tinh chỉnh vị trí và lớp phủ</summary>
+            <div class="drive-config-body">
           <div class="bg-position-row">
             <span class="bg-field-label">Vị trí nhanh</span>
             <div class="bg-position-presets">
-              <button type="button" class="btn-icon" data-pos="50,0">Top</button>
-              <button type="button" class="btn-icon" data-pos="50,50">Center</button>
-              <button type="button" class="btn-icon" data-pos="50,100">Bottom</button>
+              <button type="button" class="btn-icon" data-pos="50,0">Trên</button>
+              <button type="button" class="btn-icon" data-pos="50,50">Giữa</button>
+              <button type="button" class="btn-icon" data-pos="50,100">Dưới</button>
             </div>
           </div>
           <label class="bg-slider-label">Vị trí ngang (X): <span id="adminBgPosXValue">50%</span>
@@ -280,18 +284,20 @@
           <label class="bg-slider-label">Vị trí dọc (Y): <span id="adminBgPosYValue">50%</span>
             <input type="range" id="adminBgPosY" min="0" max="100" value="50">
           </label>
-          <label class="bg-slider-label">Dark Overlay: <span id="adminBgDarkValue">45%</span>
+          <label class="bg-slider-label">Lớp phủ tối: <span id="adminBgDarkValue">45%</span>
             <input type="range" id="adminBgDark" min="0" max="80" value="45">
           </label>
-          <label class="bg-slider-label">Red Overlay: <span id="adminBgRedValue">0%</span>
+          <label class="bg-slider-label">Lớp phủ đỏ: <span id="adminBgRedValue">0%</span>
             <input type="range" id="adminBgRed" min="0" max="50" value="0">
           </label>
-          <label class="bg-slider-label">Gold Glow: <span id="adminBgGoldValue">10%</span>
+          <label class="bg-slider-label">Ánh vàng: <span id="adminBgGoldValue">10%</span>
             <input type="range" id="adminBgGold" min="0" max="30" value="10">
           </label>
-          <label class="bg-slider-label">Vignette: <span id="adminBgVignetteValue">35%</span>
+          <label class="bg-slider-label">Tối viền: <span id="adminBgVignetteValue">35%</span>
             <input type="range" id="adminBgVignette" min="0" max="100" value="35">
           </label>
+            </div>
+          </details>
         </div>
 
         <div class="bg-admin-preview">
@@ -310,12 +316,12 @@
     </section>
 
     <!-- Audio -->
-    <section class="admin-card">
+    <section class="admin-card admin-card-wide" id="audioSetup">
       <h2>5. Âm thanh <span class="jp">/ 音声</span></h2>
       <div class="audio-upload-grid">
         <div class="audio-upload-item">
-          <strong>Nhạc nền (Background Music)</strong>
-          <label class="btn btn-outline file-btn">Upload
+          <strong>Nhạc nền</strong>
+          <label class="btn btn-outline file-btn">Tải file lên
             <input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*" hidden>
           </label>
           <button type="button" id="adminAudioDriveBtn_background" class="btn btn-outline">
@@ -333,8 +339,8 @@
           </div>
         </div>
         <div class="audio-upload-item">
-          <strong>Âm đếm ngược (Countdown)</strong>
-          <label class="btn btn-outline file-btn">Upload
+          <strong>Âm đếm ngược</strong>
+          <label class="btn btn-outline file-btn">Tải file lên
             <input type="file" id="adminAudioInput_countdown" accept=".mp3,.wav,.ogg,audio/*" hidden>
           </label>
           <button type="button" id="adminAudioDriveBtn_countdown" class="btn btn-outline">
@@ -352,8 +358,8 @@
           </div>
         </div>
         <div class="audio-upload-item">
-          <strong>Âm chiến thắng (Victory)</strong>
-          <label class="btn btn-outline file-btn">Upload
+          <strong>Âm chiến thắng</strong>
+          <label class="btn btn-outline file-btn">Tải file lên
             <input type="file" id="adminAudioInput_victory" accept=".mp3,.wav,.ogg,audio/*" hidden>
           </label>
           <button type="button" id="adminAudioDriveBtn_victory" class="btn btn-outline">
@@ -379,15 +385,15 @@
       <h2>6. Kết quả quay thưởng <span class="jp">/ 抽選結果</span></h2>
       <div class="list-toolbar">
         <span id="adminResultsCount" class="count-badge">0 người đã trúng</span>
-        <button type="button" id="adminExportBtn" class="btn btn-gold">⬇ EXPORT TO EXCEL</button>
+        <button type="button" id="adminExportBtn" class="btn btn-gold">Xuất kết quả ra Excel</button>
       </div>
       <div class="admin-table-head admin-result-row">
         <span>Giải</span><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Thời gian</span>
       </div>
       <div id="adminResultsList" class="admin-scroll-list"></div>
       <details class="data-danger"><summary>Quản lý dữ liệu & đặt lại</summary><p>Thao tác xóa không thể hoàn tác. Hãy sao lưu sự kiện trước khi tiếp tục.</p><div class="reset-row">
-        <button type="button" id="adminResetResultsBtn" class="btn btn-outline btn-danger-outline">RESET ALL RESULTS</button>
-        <button type="button" id="adminResetAllBtn" class="btn btn-outline btn-danger-outline">XÓA TOÀN BỘ DỮ LIỆU</button>
+        <button type="button" id="adminResetResultsBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ kết quả</button>
+        <button type="button" id="adminResetAllBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ dữ liệu</button>
       </div></details>
     </section>
 
@@ -462,6 +468,10 @@
         <label><input type="checkbox" id="hideRosterToggle"> Ẩn danh sách nhân viên trên sân khấu</label>
         <label><input type="checkbox" id="reducedMotionToggle"> Giảm chuyển động</label>
         <button type="button" id="hideControlsBtn" class="btn btn-outline">Ẩn công cụ (H)</button>
+      <p class="shortcut-hint">
+        <span class="shortcut-hint-label">Phím tắt</span>
+        <kbd>SPACE</kbd><kbd>ENTER</kbd> quay &nbsp;·&nbsp; <kbd>ESC</kbd> đóng bảng tên &nbsp;·&nbsp; <kbd>F</kbd> toàn màn hình &nbsp;·&nbsp; <kbd>M</kbd> âm thanh
+      </p>
       </div></details>
       <button id="fullscreenBtn" type="button" class="control-pill" title="Toàn màn hình (F)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -469,7 +479,7 @@
           <span class="control-pill-label">Toàn màn hình</span>
         </span>
       </button>
-      <button id="backToAdminBtn" type="button" class="btn-icon-round admin-return" title="Về Admin Panel">
+      <button id="backToAdminBtn" type="button" class="btn-icon-round admin-return" title="Về trang Quản trị">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.94 2.44-1.62-.28a7.03 7.03 0 0 0-.52-1.26l.96-1.34a1 1 0 0 0-.1-1.28l-1.42-1.42a1 1 0 0 0-1.28-.1l-1.34.96a7.03 7.03 0 0 0-1.26-.52l-.28-1.62A1 1 0 0 0 13.1 3h-2.2a1 1 0 0 0-.98.84l-.28 1.62c-.44.14-.87.32-1.26.52l-1.34-.96a1 1 0 0 0-1.28.1L4.34 6.9a1 1 0 0 0-.1 1.28l.96 1.34c-.2.4-.38.82-.52 1.26l-1.62.28A1 1 0 0 0 2.22 12v2.2a1 1 0 0 0 .84.98l1.62.28c.14.44.32.86.52 1.26l-.96 1.34a1 1 0 0 0 .1 1.28l1.42 1.42a1 1 0 0 0 1.28.1l1.34-.96c.4.2.82.38 1.26.52l.28 1.62a1 1 0 0 0 .98.84h2.2a1 1 0 0 0 .98-.84l.28-1.62c.44-.14.86-.32 1.26-.52l1.34.96a1 1 0 0 0 1.28-.1l1.42-1.42a1 1 0 0 0 .1-1.28l-.96-1.34c.2-.4.38-.82.52-1.26l1.62-.28a1 1 0 0 0 .84-.98V12a1 1 0 0 0-.84-.98z"/></svg>
       </button>
 
@@ -604,10 +614,6 @@
         </button>
       </div>
 
-      <p class="shortcut-hint">
-        <span class="shortcut-hint-label">Phím tắt</span>
-        <kbd>SPACE</kbd><kbd>ENTER</kbd> quay &nbsp;·&nbsp; <kbd>ESC</kbd> đóng bảng tên &nbsp;·&nbsp; <kbd>F</kbd> toàn màn hình &nbsp;·&nbsp; <kbd>M</kbd> âm thanh
-      </p>
 
       <!-- Phone-only trigger for the results list — on desktop/tablet the
            winner-panel column below is already always visible, so this

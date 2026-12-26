@@ -482,7 +482,7 @@
     var totalEl = totalId && document.getElementById(totalId);
     if (totalEl) totalEl.textContent = AppState.employees.length;
     if (!AppState.employees.length) {
-      list.innerHTML = '<div class="empty-hint">Chưa có danh sách nhân viên.<br>Vào Admin Panel để import file Excel.</div>';
+      list.innerHTML = '<div class="empty-hint">Chưa có danh sách nhân viên.<br>Vào trang Quản trị để nhập file Excel.</div>';
       return;
     }
     var searchInput = searchId && document.getElementById(searchId);
@@ -673,6 +673,8 @@
     var remaining = prize.quantity - drawnCount;
     nameEl.textContent = prize.nameVN; nameEl.title = prize.nameVN;
     descEl.textContent = prize.description || ''; descEl.title = prize.description || '';
+    nameEl.classList.toggle('is-long', prize.nameVN.length > 28);
+    descEl.classList.toggle('is-long', (prize.description || '').length > 50);
     nameJpEl.textContent = prize.nameJP || '';
     roundEl.textContent = remaining > 0
       ? ('LƯỢT QUAY ' + (drawnCount + 1) + ' / ' + prize.quantity)
@@ -853,6 +855,7 @@
       : AppState.pendingDraw ? 'KHÔI PHỤC LƯỢT QUAY' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'HOÀN TẤT GIẢI'
       : AppState.winners.length ? 'QUAY TIẾP' : 'QUAY NGAY';
     var hub = document.querySelector('#drawButton .draw-button-vn');
+    document.getElementById('drawButton').classList.remove('is-readout', 'is-long-id');
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
     if (main) main.textContent = label;
@@ -862,6 +865,16 @@
     if (status) status.textContent = drawing ? (drawPhase === 'saving' ? 'Đang lưu kết quả an toàn…' : 'Đang quay — vui lòng đợi kết quả.')
       : AppState.pendingDraw ? 'Có lượt quay chưa hoàn tất. Khôi phục để lưu đúng người đã chọn.'
       : prize ? 'Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất · Còn ' + Lottery.getEligibleEmployees(AppState.employees).length + ' người đủ điều kiện' : 'Chọn giải để bắt đầu.';
+  }
+
+  // Hub readout during the spin: stays legible even when 300 labels on the rim are not.
+  function showPointerReadout() {
+    var employee = LuckyWheel.getEmployeeAtPointer(), button = document.getElementById('drawButton');
+    if (!employee) return;
+    var hub = button.querySelector('.draw-button-vn');
+    if (hub.textContent !== employee.id) hub.textContent = employee.id;
+    button.classList.add('is-readout');
+    button.classList.toggle('is-long-id', employee.id.length > 7);
   }
 
   function closeReveal() {
@@ -874,12 +887,13 @@
 
   var REVEAL_KEY_LOCK_MS = 2500; // stray SPACE/ENTER/ESC cannot dismiss a name the audience has not read yet
   function presentWinner(winner, prize, employee) {
+    var nameFit = winner.employeeName.length > 42 ? ' is-very-long' : winner.employeeName.length > 22 ? ' is-long' : '';
     var stage = document.getElementById('drawStage');
     stage.innerHTML = '<div class="stage-reveal-backdrop" aria-hidden="true"></div><div class="stage-reveal" role="dialog" aria-modal="true" aria-label="Kết quả đã lưu" data-focus-self="true" data-lock-until="' + (Date.now() + REVEAL_KEY_LOCK_MS) + '" tabindex="-1">' +
       '<button type="button" id="revealCloseBtn" class="reveal-close-btn" aria-label="Đóng thông báo">×</button>' +
-      '<div class="reveal-congrats">CHÚC MỪNG</div><div class="reveal-name">' + escapeHtml(winner.employeeName) + '</div>' +
+      '<div class="reveal-congrats">CHÚC MỪNG</div><div class="reveal-name' + nameFit + '">' + escapeHtml(winner.employeeName) + '</div>' +
       '<div class="reveal-meta">' + escapeHtml(winner.employeeId) + ' · ' + escapeHtml(winner.department) + '</div>' +
-      '<div class="reveal-prize-divider"></div><div class="reveal-prize-line">' + escapeHtml(winner.prizeNameVN) + '</div><div>' + escapeHtml(winner.prizeDescription || '') + '</div>' +
+      '<div class="reveal-prize-divider"></div><div class="reveal-prize-line">' + escapeHtml(winner.prizeNameVN) + '</div><div class="reveal-prize-detail">' + escapeHtml(winner.prizeDescription || '') + '</div>' +
       '<p class="reveal-status">✓ Đã lưu kết quả · Đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
       '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + (AppState.getPrizeRemaining(prize) <= 0 ? 'Chuyển giải tiếp theo' : 'Quay tiếp') + '</button>' +
       '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn">Nhường giải cho người khác</button></div></div>';
@@ -939,12 +953,14 @@
           await LuckyWheel.animateTo(target,8500,LuckyWheel.Easing.wheelSpin,function (deg,crossed,speed) {
             var now = performance.now();
             try {
+              showPointerReadout();
               if (now-lastTick > 45) { AudioSystem.playWheelTick(); setBulbChaseRate(.7+Math.min(1,Math.abs(speed)/900)*2.3); lastTick=now; }
               if (now-lastPing > gap) { gap=pingPointer(document.querySelector('#wheelPointer .wheel-pointer-shape'),1-Math.min(1,Math.abs(speed)/900)*.65); lastPing=now; }
             } catch (effectError) { /* Decorative feedback never blocks the selected result. */ }
           });
           try { LuckyWheel.settleBounce(); flashPointer(document.querySelector('#wheelPointer .wheel-pointer-shape')); lockGlowWheel(document.getElementById('wheelContainer')); } catch (e) { /* optional */ }
           stage.innerHTML = '';
+          showPointerReadout();
           await wait(LANDING_HOLD_MS);
         }
       }

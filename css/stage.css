@@ -1,0 +1,93 @@
+/*
+ * stage.css — calmer, larger Live Draw stage. Loaded last; remove its <link>
+ * in index.html to return to the previous look.
+ * Rules: gold is reserved for the rim, pointer, primary button and key names;
+ * no boxes on the stage; what the audience must read is the largest thing.
+ */
+
+/* ---------- Backdrop: one light pool behind the wheel ---------- */
+.live-view { background: radial-gradient(ellipse 60% 70% at 50% 52%, #6b1020 0%, #3a0913 48%, #1d0509 100%); }
+.live-view .live-bg-decor, .live-view .stage-curtain, .live-view .stage-light-sweep, .live-view .live-lantern { display: none; }
+.live-view .live-header { border: 0; background: none; box-shadow: none; }
+.live-view .live-system-title, .live-view .live-title-ornament { display: none; }
+.live-view .live-title { animation: none; }
+/* Operator tools stay available but step back until they are used. */
+.live-view .live-controls { opacity: .6; transition: opacity .2s ease; }
+.live-view .live-controls:hover, .live-view .live-controls:focus-within, .live-view .live-controls:has([open]) { opacity: 1; }
+.presentation-settings-body .shortcut-hint { display: block; margin: 0; font-size: 12px; line-height: 2.1; text-align: left; opacity: .9; white-space: normal; }
+
+/* ---------- Panels: no boxes ---------- */
+.live-view .panel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.live-view .panel::before, .live-view .panel::after { display: none; }
+/* A custom photo can be bright: give text its own dark backing there. */
+body.has-custom-bg .live-view .panel { background: rgba(24,5,9,.72); border-radius: 20px; }
+body.has-custom-bg .live-view .live-header { background: linear-gradient(180deg, rgba(24,5,9,.8), rgba(24,5,9,0)); }
+body.has-custom-bg .live-view .live-draw-status { width: fit-content; margin-inline: auto; padding: 4px 16px; border-radius: 999px; background: rgba(24,5,9,.72); }
+.live-view .prize-panel-title { display: none; }
+.live-view .prize-panel-body::before { display: none; }
+.live-view .prize-panel-body { border: 0; padding-left: 0; }
+.live-view .prize-panel-name, .live-view .prize-panel-desc, .live-view .winner-name { text-shadow: none; }
+.live-view .prize-ordinal { background: none; border: 0; box-shadow: none; color: var(--gold-light); }
+.live-view .winner-prize-icon, .live-view .winner-rank { display: none; }
+.live-view .winner-panel-title { border: 0; justify-content: flex-start; }
+.live-view .winners-list .winner-card:first-child .winner-name { color: var(--gold-light); }
+
+/* ---------- Wheel ---------- */
+.live-view .wheel-label { fill: #fff6de; font-weight: 700; }
+.live-view .draw-button-vn { font-size: clamp(11px, calc(var(--wheel-size) * 0.032), 46px); }
+.live-view .draw-button-jp { display: none; }
+/* While spinning the hub shows the ID currently under the pointer. */
+.live-view .draw-button.is-readout:disabled { filter: none; }
+.live-view .draw-button.is-readout .draw-button-vn { font-size: clamp(16px, calc(var(--wheel-size) * 0.054), 84px); color: var(--gold-light); font-variant-numeric: tabular-nums; }
+.live-view .draw-button.is-readout.is-long-id .draw-button-vn { font-size: clamp(11px, calc(var(--wheel-size) * 0.03), 46px); overflow-wrap: anywhere; }
+.live-view .action-pill-primary { background: linear-gradient(180deg, #f8dc7c, #d9ae2f); border: 0; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.live-view .prize-panel-jp:empty { display: none; }
+.live-view .action-pill-primary, .live-view .action-pill-primary svg, .live-view .action-pill-primary strong, .live-view .action-pill-primary small { color: #3a0913; -webkit-text-fill-color: currentColor; text-shadow: none; }
+
+/* ---------- Winner: the whole stage ---------- */
+.stage-reveal-backdrop { background: radial-gradient(ellipse at center, rgba(90,12,26,.94), rgba(20,3,6,.98)); }
+.draw-stage .stage-reveal { width: 92vw; max-width: none; background: none; border: 0; box-shadow: none; animation: reveal-sweep .7s cubic-bezier(.2,1,.3,1); }
+.draw-stage .stage-reveal::before, .draw-stage .stage-reveal::after, .stage-reveal .reveal-prize-divider { display: none; }
+.stage-reveal .reveal-congrats { font-size: clamp(18px, min(1.7vw, 3.2vh), 60px); }
+.stage-reveal .reveal-name { --name-fit: 1; font-size: calc(clamp(38px, min(7vw, 13vh), 260px) * var(--name-fit)); line-height: 1.15; margin: 8px 0; text-shadow: none; text-wrap: balance; }
+.stage-reveal .reveal-name.is-long { --name-fit: .74; }
+.stage-reveal .reveal-name.is-very-long { --name-fit: .5; }
+.stage-reveal .reveal-meta { font-size: clamp(16px, min(1.7vw, 3.1vh), 60px); opacity: .9; }
+.stage-reveal .reveal-prize-line { margin-top: clamp(12px, 4vh, 80px); font-size: clamp(22px, min(2.5vw, 4.6vh), 92px); text-shadow: none; }
+.stage-reveal .reveal-prize-detail { font-size: clamp(18px, min(2.1vw, 3.9vh), 78px); line-height: 1.3; color: #fff6de; overflow-wrap: anywhere; }
+.stage-reveal .reveal-status { font-size: clamp(13px, min(.95vw, 1.8vh), 32px); opacity: .8; margin-top: clamp(10px, 3vh, 60px); }
+.stage-reveal .reveal-actions { align-items: center; gap: 18px; }
+.stage-reveal .reveal-actions .btn-gold { font-size: clamp(16px, 1.05vw, 34px); padding: .8em 1.8em; }
+.stage-reveal .yield-prize-btn { margin: 0; background: none; border-color: transparent; font-size: clamp(14px, .85vw, 28px); opacity: .8; }
+.stage-reveal .yield-prize-btn:hover, .stage-reveal .yield-prize-btn:focus-visible { border-color: var(--gold); opacity: 1; }
+
+/* ---------- Desktop / projector sizes (scale up to 4K) ---------- */
+@media (min-width: 1101px) {
+  body:not(.operator-mode) .live-view .live-body.wheel-layout { --side: clamp(230px, 22.4vw, 860px); grid-template-columns: var(--side) minmax(0,1fr) var(--side); }
+  body:not(.operator-mode) .wheel-stage { --wheel-size-base: clamp(300px, min(calc(100vh - 330px), 44vw), 1760px); }
+  body:not(.operator-mode) .live-view .live-title { font-size: clamp(22px, 1.7vw, 64px); }
+  body:not(.operator-mode) .live-view .live-draw-status { font-size: clamp(14px, .95vw, 34px); }
+  body:not(.operator-mode).hide-roster .live-view .left-column { justify-content: center; }
+  body:not(.operator-mode) .live-view .prize-panel-nav { justify-content: flex-start; }
+  body:not(.operator-mode) .live-view .prize-ordinal { font-size: clamp(14px, .95vw, 36px); }
+  body:not(.operator-mode).hide-roster .live-view .prize-panel-name { font-size: clamp(30px, 3.1vw, 118px); line-height: 1.12; -webkit-line-clamp: 3; }
+  body:not(.operator-mode).hide-roster .live-view .prize-panel-desc { font-size: clamp(20px, 1.9vw, 72px); line-height: 1.25; margin-top: .4em; -webkit-line-clamp: 4; }
+  body:not(.operator-mode).hide-roster .live-view .prize-panel-name.is-long { font-size: clamp(22px, 2.1vw, 80px); -webkit-line-clamp: 5; }
+  body:not(.operator-mode).hide-roster .live-view .prize-panel-desc.is-long { font-size: clamp(17px, 1.4vw, 54px); -webkit-line-clamp: 7; }
+  body:not(.operator-mode) .live-view .prize-panel-subline { justify-content: flex-start; gap: 14px; margin-top: 16px; }
+  body:not(.operator-mode) .live-view .prize-panel-round { font-size: clamp(14px, 1.05vw, 40px); padding-left: 0; margin-left: 0; }
+  body:not(.operator-mode) .live-view .prize-dropdown { max-width: clamp(200px, 14vw, 480px); }
+  body:not(.operator-mode) .live-view .winner-panel-title { font-size: clamp(13px, .95vw, 36px); }
+  body:not(.operator-mode) .live-view .winner-card { padding: .7vh 0; }
+  body:not(.operator-mode) .live-view .winner-prize { font-size: clamp(11px, .72vw, 28px); }
+  body:not(.operator-mode) .live-view .winner-name { font-size: clamp(18px, 1.35vw, 52px); }
+  body:not(.operator-mode) .live-view .winners-list .winner-card:first-child .winner-name { font-size: clamp(22px, 1.8vw, 68px); }
+  body:not(.operator-mode) .live-view .winner-meta { font-size: clamp(12px, .8vw, 30px); }
+}
+
+/* ---------- iPad operator ---------- */
+body.operator-mode .live-view .prize-panel-name { font-size: 28px; line-height: 1.15; }
+body.operator-mode .live-view .prize-panel-desc { font-size: 22px; line-height: 1.25; }
+
+/* ---------- Admin ---------- */
+#adminSettingsForm > .btn { align-self: flex-start; }
