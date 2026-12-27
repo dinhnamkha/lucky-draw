@@ -14,7 +14,7 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 .admin-view h1 { font-size: 40px; }
 .admin-view h2 { font-size: 27px; }
 :where(.admin-view) :where(button, input, select) { font: inherit; color: inherit; }
-.admin-view :is(a, button, input, select, summary, .a-scroll):focus-visible, .a-file:focus-within, :is(.workflow-dialog, .ipad-mode-prompt) .btn:focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
+.admin-view :is(a, button, input, select, summary, .a-scroll):focus-visible, .a-file:focus-within, .workflow-dialog .btn:focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
 .a-icons { position: absolute; }
 .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -59,15 +59,14 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 .a-file.a-tool { overflow: visible; }
 .a-file input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; font-size: 0; cursor: pointer; }
 .a-file input::file-selector-button { cursor: pointer; }
-.a-drive[aria-disabled="true"] { opacity: .62; cursor: help; }
-.a-cta, :is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 4px 20px; border: 1.5px solid transparent; border-radius: 99px; font: 700 17px/1.2 "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: 0; text-decoration: none; cursor: pointer; transition: background .15s, transform .1s, box-shadow .1s; }
-.a-cta, :is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) :is(.btn-primary, .btn-gold) { border: 0; background: var(--cherry); color: #fff; font-weight: 850; box-shadow: 0 6px 0 var(--ruby); }
+.a-cta, :is(.admin-view, .workflow-dialog, .unlock-audio-card) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 4px 20px; border: 1.5px solid transparent; border-radius: 99px; font: 700 17px/1.2 "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: 0; text-decoration: none; cursor: pointer; transition: background .15s, transform .1s, box-shadow .1s; }
+.a-cta, :is(.admin-view, .workflow-dialog, .unlock-audio-card) :is(.btn-primary, .btn-gold) { border: 0; background: var(--cherry); color: #fff; font-weight: 850; box-shadow: 0 6px 0 var(--ruby); }
 .a-cta { min-height: 61px; padding: 0 30px; color: #fff !important; font-size: 23px; white-space: nowrap; }
 .a-cta .ic { fill: currentColor; stroke-width: 1; }
-.a-cta:hover, :is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) :is(.btn-primary, .btn-gold):hover { background: #cf1736; }
-.a-cta:active, :is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) :is(.btn-primary, .btn-gold):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ruby); }
-:is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) .btn-outline { border-color: #79a49a; background: #fffefa; color: var(--deep); }
-:is(.admin-view, .workflow-dialog, .ipad-mode-prompt, .unlock-audio-card) .btn-outline:hover { background: var(--mint); }
+.a-cta:hover, :is(.admin-view, .workflow-dialog, .unlock-audio-card) :is(.btn-primary, .btn-gold):hover { background: #cf1736; }
+.a-cta:active, :is(.admin-view, .workflow-dialog, .unlock-audio-card) :is(.btn-primary, .btn-gold):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ruby); }
+:is(.admin-view, .workflow-dialog, .unlock-audio-card) .btn-outline { border-color: #79a49a; background: #fffefa; color: var(--deep); }
+:is(.admin-view, .workflow-dialog, .unlock-audio-card) .btn-outline:hover { background: var(--mint); }
 .admin-view .btn-danger { background: #ffe4e6; color: #a70e2c; }
 .admin-view .btn-danger:hover { background: #ffd0d5; }
 .admin-view :is(.btn, .a-storage button):disabled { opacity: .5; cursor: not-allowed; }
@@ -85,8 +84,9 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 .admin-view details { margin-top: 18px; }
 .admin-view summary { width: fit-content; min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
 .a-aside { display: flex; flex-direction: column; gap: 14px; }
-.a-aside details { margin: 0; }
-.a-aside details > * + * { margin-top: 12px; }
+.a-own { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.a-own label { width: 100%; }
+#eventSetup .a-card { max-width: 820px; }
 .a-aside .a-danger { margin-top: 6px; }
 .text-error { color: #a70e2c; font-weight: 700; }
 .text-success { color: #0a5b4c; font-weight: 700; }
@@ -138,12 +138,6 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 .a-launch p { margin-top: 14px; font-size: 16px; font-weight: 600; }
 
 /* ---------- Event ---------- */
-.a-modes { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.a-modes legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; }
-.a-modes label { display: flex; gap: 12px; padding: 14px 16px; border: 1.5px solid #79a49a; border-radius: 18px; background: #fffefa; cursor: pointer; }
-.a-modes label:has(:checked) { border-color: transparent; background: var(--mint); }
-.a-modes b, .a-modes small { display: block; font-size: 17px; }
-.a-modes small { font-size: 15px; }
 
 /* ---------- Lists ---------- */
 .a-search { margin: 18px 0 14px !important; }
@@ -201,18 +195,13 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 #adminPrizeImportPreview .a-row { margin-top: 18px; }
 
 /* ---------- Logo, background, sounds ---------- */
-.bg-preview-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 18px 0; border-radius: 20px; overflow: hidden; background: url(../assets/stage/preview.jpg) center / cover; }
+.bg-preview-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 0 14px; border-radius: 20px; overflow: hidden; background: url(../assets/stage/preview.jpg) center / cover; }
 body.has-custom-bg .bg-preview-frame { background: #0b2b28; }
 body:not(.has-custom-bg) .bg-preview-frame > :not(.bg-preview-prize-mock) { display: none; }
 .bg-preview-prize-mock { position: absolute; left: 4%; top: 6%; max-width: 46%; padding: 8px 16px 10px; border-radius: 14px; background: var(--board); box-shadow: 0 4px 0 var(--rim); color: var(--ruby); font-size: 20px; font-weight: 900; line-height: 1.2; }
 .bg-preview-prize-mock span { display: block; font-size: 15px; font-weight: 700; color: var(--deep); }
 .a-card > .a-note { margin: 12px 0; }
 .a-card > .a-form { margin-top: 18px; }
-.bg-position-presets { margin: 8px 0 16px; font-weight: 700; }
-.a-logo-preview { align-self: flex-start; max-width: 100%; height: 92px; padding: 10px; border-radius: 14px; background: #fff; object-fit: contain; }
-.a-drive-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 12px; padding: 14px; border-radius: 18px; background: var(--mint); }
-.a-drive-preview img { height: 92px; max-width: 220px; border-radius: 10px; object-fit: contain; }
-.a-drive-preview audio { width: 100%; height: 44px; }
 .sound-list { margin-top: 12px; }
 .sound-btn { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 4px 8px; border: 0; border-top: 1px solid var(--rule); background: none; font-weight: 700; text-align: left; cursor: pointer; }
 .sound-btn .ic { width: 40px; height: 40px; padding: 11px; border-radius: 50%; background: #ffedb7; fill: currentColor; stroke-width: 1; }
@@ -236,9 +225,6 @@ body.is-preview .unlock-audio-overlay { display: none !important; }
 body.mode-admin .toast { top: max(18px, env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -20px); }
 body.mode-admin .toast.show { transform: translate(-50%, 0); }
 body.is-preview .toast { bottom: max(104px, 13vh); }
-.ipad-mode-prompt-card { padding: 20px 22px 24px; border: 0; border-radius: 24px; background: var(--board); color: var(--deep); box-shadow: 0 7px 0 var(--rim), 0 14px 40px rgba(0, 60, 54, .35); font-size: 17px; }
-.ipad-mode-prompt-card p { margin: 0 0 16px; font-size: inherit; line-height: 1.45; }
-.ipad-mode-prompt-card strong { color: var(--ruby); }
 
 /* ---------- Laptops: everything on the overview stays on one screen ---------- */
 @media (min-width: 1101px) and (max-height: 860px) {

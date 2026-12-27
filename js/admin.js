@@ -1,7 +1,7 @@
 /*
  * admin.js
  * All Admin Panel UI wiring: event settings, employee import/management,
- * prize CRUD + reorder, music/logo upload, draw results, export, reset.
+ * prize CRUD + reorder, music/background upload, draw results, export, reset.
  * Reads/writes go through window.AppState (defined in app.js) so the Live
  * Draw view re-renders automatically via AppState's change notifications.
  */
@@ -23,8 +23,7 @@
   // ---------------------------------------------------------------
   // Every change anywhere refreshes this page. A field that differs from what was last filled in
   // holds text the admin typed but has not saved yet, so a refresh leaves it alone.
-  var EVENT_FIELDS = { adminCompanyName: 'companyName', adminTitleVN: 'titleVN', adminTitleJP: 'titleJP', adminSubtitleVN: 'subtitleVN', adminSubtitleJP: 'subtitleJP' };
-  var DRIVE_FIELDS = { adminGoogleClientId: 'googleClientId', adminGoogleApiKey: 'googleApiKey' };
+  var EVENT_FIELDS = { adminTitleVN: 'titleVN', adminTitleJP: 'titleJP', adminSubtitleVN: 'subtitleVN' };
   var filled = {};
   function isDraft(id) { return filled[id] !== undefined && $(id).value !== filled[id]; }
   function fillFields(fields) {
@@ -39,11 +38,7 @@
 
   function fillSettingsForm() {
     fillFields(EVENT_FIELDS);
-    fillFields(DRIVE_FIELDS);
     showDraftHint();
-    var preview = $('adminLogoPreview');
-    if (AppState.logoUrl) { preview.src = AppState.logoUrl; preview.classList.remove('hidden'); }
-    else preview.classList.add('hidden');
   }
 
   function bindSettingsForm() {
@@ -51,48 +46,12 @@
     $('adminSettingsForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       await AppState.saveSettings({
-        companyName: $('adminCompanyName').value.trim(),
         titleVN: $('adminTitleVN').value.trim(),
         titleJP: $('adminTitleJP').value.trim(),
-        subtitleVN: $('adminSubtitleVN').value.trim(),
-        subtitleJP: $('adminSubtitleJP').value.trim()
+        subtitleVN: $('adminSubtitleVN').value.trim()
       });
       forgetDrafts(EVENT_FIELDS);
       showToast('Đã lưu thông tin sự kiện.');
-    });
-
-    $('adminLogoInput').addEventListener('change', async function (e) {
-      var file = e.target.files[0];
-      if (!file) return;
-      if (!/^image\/(png|jpeg|jpg|svg\+xml)$/.test(file.type)) {
-        showToast('Logo phải là file PNG, JPG hoặc SVG.');
-        e.target.value = '';
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('File logo quá lớn (tối đa 5 MB).');
-        e.target.value = '';
-        return;
-      }
-      await AppState.saveLogo(file);
-      fillSettingsForm();
-      showToast('Đã cập nhật logo.');
-      e.target.value = '';
-    });
-  }
-
-  // Google Drive Client ID / API Key — one shared config used by both the
-  // employee and prize "Nhập từ Google Drive" buttons (see
-  // js/drive-import.js). Just plain settings persistence, same mechanism
-  // as the rest of bindSettingsForm().
-  function bindDriveConfig() {
-    $('adminGoogleConfigSaveBtn').addEventListener('click', async function () {
-      await AppState.saveSettings({
-        googleClientId: $('adminGoogleClientId').value.trim(),
-        googleApiKey: $('adminGoogleApiKey').value.trim()
-      });
-      forgetDrafts(DRIVE_FIELDS);
-      showToast('Đã lưu cấu hình Google Drive.');
     });
   }
 
@@ -130,10 +89,6 @@
     }).join('');
   }
 
-  // Shared by the local file input's change handler and the Google Drive
-  // picker button — same file, same validation/preview-free flow, either
-  // way. `file` is a real File object in both cases (Drive import wraps
-  // the downloaded bytes in one — see js/drive-import.js).
   async function handleEmployeeExcelFile(file) {
     if (!file) return;
     if (global.isDrawing && global.isDrawing()) {
@@ -182,16 +137,6 @@
       var file = e.target.files[0];
       await handleEmployeeExcelFile(file);
       e.target.value = '';
-    });
-
-    $('adminImportDriveBtn').addEventListener('click', async function () {
-      var s = AppState.settings;
-      try {
-        var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
-        if (file) await handleEmployeeExcelFile(file);
-      } catch (err) {
-        showToast(err.message || 'Nhập từ Google Drive thất bại.');
-      }
     });
 
     $('adminEmployeeSearch').addEventListener('input', function (e) {
@@ -397,8 +342,6 @@
   // ---------------------------------------------------------------
   var pendingPrizeImport = null;
 
-  // Shared by the local file input's change handler and the Google Drive
-  // picker button — builds the same preview + confirm/cancel UI either way.
   async function handlePrizeExcelFile(file) {
     if (!file) return;
     var summary = $('adminPrizeImportSummary');
@@ -471,16 +414,6 @@
       await handlePrizeExcelFile(file);
       e.target.value = '';
     });
-
-    $('adminPrizeImportDriveBtn').addEventListener('click', async function () {
-      var s = AppState.settings;
-      try {
-        var file = await DriveImport.pickExcelFileFromDrive(s.googleClientId, s.googleApiKey);
-        if (file) await handlePrizeExcelFile(file);
-      } catch (err) {
-        showToast(err.message || 'Nhập từ Google Drive thất bại.');
-      }
-    });
   }
 
   // ---------------------------------------------------------------
@@ -539,7 +472,7 @@
   }
 
   // ---------------------------------------------------------------
-  // Live Draw Background — image + fit/position/overlay, reused by both
+  // Live Draw Background — image + readability level, reused by both
   // the admin's 16:9 preview and the real Live Draw stage via the same
   // BackgroundView.apply() function (see background.js).
   // ---------------------------------------------------------------
@@ -559,14 +492,8 @@
 
   function renderBackgroundAdmin() {
     var s = AppState.backgroundSettings;
-    $('adminBgFitMode').value = s.fitMode;
-    $('adminBgPosX').value = s.posX; $('adminBgPosXValue').textContent = s.posX + '%';
-    $('adminBgPosY').value = s.posY; $('adminBgPosYValue').textContent = s.posY + '%';
-    $('adminBgDark').value = s.overlayDark; $('adminBgDarkValue').textContent = s.overlayDark + '%';
-    $('adminBgRed').value = s.overlayRed; $('adminBgRedValue').textContent = s.overlayRed + '%';
-    $('adminBgGold').value = s.overlayGold; $('adminBgGoldValue').textContent = s.overlayGold + '%';
-    $('adminBgVignette').value = s.vignette; $('adminBgVignetteValue').textContent = s.vignette + '%';
     $('adminBgStatus').textContent = AppState.backgroundUrl ? 'Đang dùng ảnh riêng' : 'Đang dùng nền mặc định';
+    $('adminBgOwn').classList.toggle('hidden', !AppState.backgroundUrl); // nothing to adjust on the built-in set
     BackgroundView.apply(getAdminBgPreviewTargets(), AppState.backgroundUrl, s);
   }
 
@@ -609,45 +536,6 @@
       await AppState.saveBackgroundSettings(Object.assign({}, BackgroundView.DEFAULTS));
       renderBackgroundAdmin();
       showToast('Đã quay về nền mặc định.');
-    });
-
-    $('adminBgFitMode').addEventListener('change', function (e) {
-      AppState.saveBackgroundSettings({ fitMode: e.target.value });
-    });
-
-    document.querySelectorAll('.bg-position-presets [data-pos]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var parts = btn.dataset.pos.split(',');
-        AppState.saveBackgroundSettings({ posX: Number(parts[0]), posY: Number(parts[1]) });
-      });
-    });
-
-    // Sliders: update the preview live on every drag tick (cheap, local
-    // only), but only write to IndexedDB + notify the rest of the app
-    // once the user releases the slider — avoids hammering IndexedDB with
-    // a write per pixel of drag movement.
-    var sliderBindings = [
-      ['adminBgPosX', 'posX', 'adminBgPosXValue'],
-      ['adminBgPosY', 'posY', 'adminBgPosYValue'],
-      ['adminBgDark', 'overlayDark', 'adminBgDarkValue'],
-      ['adminBgRed', 'overlayRed', 'adminBgRedValue'],
-      ['adminBgGold', 'overlayGold', 'adminBgGoldValue'],
-      ['adminBgVignette', 'vignette', 'adminBgVignetteValue']
-    ];
-    sliderBindings.forEach(function (b) {
-      var inputId = b[0], key = b[1], valueId = b[2];
-      var el = $(inputId);
-      el.addEventListener('input', function (e) {
-        $(valueId).textContent = e.target.value + '%';
-        var previewSettings = Object.assign({}, AppState.backgroundSettings);
-        previewSettings[key] = Number(e.target.value);
-        BackgroundView.apply(getAdminBgPreviewTargets(), AppState.backgroundUrl, previewSettings);
-      });
-      el.addEventListener('change', function (e) {
-        var patch = {};
-        patch[key] = Number(e.target.value);
-        AppState.saveBackgroundSettings(patch);
-      });
     });
   }
 
@@ -720,10 +608,10 @@
         showToast('Đang quay. Hãy đợi quay xong rồi xóa toàn bộ dữ liệu.');
         return;
       }
-      if (!window.confirm('CẢNH BÁO: Thao tác này sẽ xóa TOÀN BỘ dữ liệu (nhân viên, giải thưởng, kết quả, logo, âm thanh, cài đặt sự kiện).\nBạn có chắc chắn muốn tiếp tục?')) return;
+      if (!window.confirm('CẢNH BÁO: Thao tác này sẽ xóa TOÀN BỘ dữ liệu (nhân viên, giải thưởng, kết quả, ảnh nền, nhạc nền, thông tin sự kiện).\nBạn có chắc chắn muốn tiếp tục?')) return;
       if (!window.confirm('Xác nhận lần cuối: xóa toàn bộ dữ liệu và không thể khôi phục?')) return;
       await AppState.resetEverything();
-      forgetDrafts(EVENT_FIELDS); forgetDrafts(DRIVE_FIELDS);
+      forgetDrafts(EVENT_FIELDS);
       fillSettingsForm();
       renderEmployeeAdminList('');
       renderPrizeAdminList();
@@ -736,181 +624,16 @@
   }
 
   // ---------------------------------------------------------------
-  // Media from Google Drive — Logo / Background / Background music all share the
-  // same "bấm nút -> Google Picker -> preview -> confirm" shape (see
-  // DriveImport.pickMediaFileFromDrive in js/drive-import.js — same
-  // OAuth + Picker mechanism as the Excel import buttons above, just a
-  // different mime-type filter). No URL/File ID ever touches the admin;
-  // the Picker is Google's own file-browsing UI. One generic binder
-  // parameterized per field instead of five near-duplicate handlers.
-  // Nothing is ever applied until the admin clicks "Áp dụng" on a
-  // successfully previewed file, so cancelling the Picker or picking a
-  // bad file always leaves whatever Logo/Background/Audio is currently
-  // configured untouched — never a blank or crashed state.
-  // ---------------------------------------------------------------
-  function bindDrivePickerMedia(opts) {
-    var pickBtn = $(opts.pickBtn), errorEl = $(opts.errorEl),
-      previewWrap = $(opts.previewWrap), applyBtn = $(opts.applyBtn), cancelBtn = $(opts.cancelBtn),
-      warningEl = opts.warningEl ? $(opts.warningEl) : null;
-    var pendingBlob = null;
-
-    function resetPreview() {
-      pendingBlob = null;
-      previewWrap.classList.add('hidden');
-      previewWrap.querySelectorAll('img,audio').forEach(function (el) { if (el.pause) el.pause(); if (el.src && el.src.indexOf('blob:') === 0) URL.revokeObjectURL(el.src); el.removeAttribute('src'); });
-      if (warningEl) warningEl.classList.add('hidden');
-    }
-
-    pickBtn.addEventListener('click', async function () {
-      errorEl.textContent = '';
-      var s = AppState.settings;
-      pickBtn.disabled = true;
-      try {
-        var result = await DriveImport.pickMediaFileFromDrive(s.googleClientId, s.googleApiKey, opts.pickerOpts);
-        if (!result) return; // admin cancelled the Picker — no error, no change
-        resetPreview();
-        // The Drive API's declared Content-Type is not always reliable
-        // (many uploads come back as generic application/octet-stream),
-        // so the real judge of "is this actually a usable file" is the
-        // <img>/<audio> element itself trying to load the bytes.
-        await opts.onPreview(result.blob, warningEl);
-        pendingBlob = result.blob;
-        previewWrap.classList.remove('hidden');
-      } catch (err) {
-        errorEl.textContent = err.message;
-      } finally {
-        pickBtn.disabled = false;
-      }
-    });
-
-    applyBtn.addEventListener('click', async function () {
-      if (!pendingBlob) return;
-      applyBtn.disabled = true;
-      try {
-        await opts.onApply(pendingBlob);
-        showToast(opts.appliedMessage);
-        resetPreview();
-      } catch (err) {
-        errorEl.textContent = 'Không thể áp dụng: ' + err.message;
-      } finally {
-        applyBtn.disabled = false;
-      }
-    });
-
-    cancelBtn.addEventListener('click', resetPreview);
-  }
-
-  var DRIVE_IMAGE_MIME_TYPES = 'image/png,image/jpeg,image/webp';
-  var DRIVE_AUDIO_MIME_TYPES = 'audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/mp4';
-
-  function bindLogoDriveImport() {
-    bindDrivePickerMedia({
-      pickBtn: 'adminLogoDriveBtn', errorEl: 'adminLogoDriveError',
-      previewWrap: 'adminLogoDrivePreviewWrap', applyBtn: 'adminLogoDriveApplyBtn', cancelBtn: 'adminLogoDriveCancelBtn',
-      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn Logo từ Google Drive', imagesView: true },
-      appliedMessage: 'Đã cập nhật logo từ Google Drive.',
-      onPreview: function (blob) {
-        return new Promise(function (resolve, reject) {
-          var img = $('adminLogoDrivePreviewImg');
-          var url = URL.createObjectURL(blob);
-          img.onload = function () { resolve(); };
-          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải ảnh hợp lệ (cần PNG, JPG hoặc WEBP).')); };
-          img.src = url;
-        });
-      },
-      onApply: async function (blob) {
-        await AppState.saveLogo(blob);
-        fillSettingsForm();
-      }
-    });
-  }
-
-  function bindBackgroundDriveImport() {
-    bindDrivePickerMedia({
-      pickBtn: 'adminBgDriveBtn', errorEl: 'adminBgDriveError',
-      previewWrap: 'adminBgDrivePreviewWrap', applyBtn: 'adminBgDriveApplyBtn', cancelBtn: 'adminBgDriveCancelBtn',
-      warningEl: 'adminBgDriveWarning',
-      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn ảnh nền từ Google Drive', imagesView: true },
-      appliedMessage: 'Đã đổi ảnh nền từ Google Drive.',
-      onPreview: function (blob, warningEl) {
-        return new Promise(function (resolve, reject) {
-          var img = $('adminBgDrivePreviewImg');
-          var url = URL.createObjectURL(blob);
-          img.onload = function () {
-            var ratio = img.naturalWidth / img.naturalHeight;
-            var isWide = Math.abs(ratio - 16 / 9) < 0.08;
-            if (warningEl) warningEl.classList.toggle('hidden', isWide);
-            resolve();
-          };
-          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải ảnh hợp lệ (cần PNG, JPG hoặc WEBP).')); };
-          img.src = url;
-        });
-      },
-      onApply: async function (blob) {
-        var processed;
-        try {
-          // Same downscale-before-save step as the local upload path, so
-          // a large Drive photo doesn't bloat IndexedDB any more than a
-          // large local upload would.
-          processed = await BackgroundView.compressImage(blob, 2560, 0.85);
-        } catch (err) {
-          throw new Error('Không thể xử lý ảnh: ' + err.message);
-        }
-        await AppState.saveBackgroundImage(processed);
-        renderBackgroundAdmin();
-      }
-    });
-  }
-
-  function bindAudioDriveImports() {
-    ['background'].forEach(function (kind) {
-      bindDrivePickerMedia({
-        pickBtn: 'adminAudioDriveBtn_' + kind,
-        errorEl: 'adminAudioDriveError_' + kind,
-        previewWrap: 'adminAudioDrivePreviewWrap_' + kind,
-        applyBtn: 'adminAudioDriveApplyBtn_' + kind,
-        cancelBtn: 'adminAudioDriveCancelBtn_' + kind,
-        pickerOpts: { mimeTypes: DRIVE_AUDIO_MIME_TYPES, title: 'Chọn âm thanh từ Google Drive' },
-        appliedMessage: 'Đã lưu nhạc nền từ Google Drive.',
-        onPreview: function (blob) {
-          return new Promise(function (resolve, reject) {
-            // preload="none" + no .play() call here — the admin must
-            // press the native player's own play button, same autoplay-
-            // safe rule the rest of the app follows.
-            var player = $('adminAudioDrivePreviewPlayer_' + kind);
-            var url = URL.createObjectURL(blob);
-            player.onloadedmetadata = function () { resolve(); };
-            player.onerror = function () { URL.revokeObjectURL(url); reject(new Error('File này không phải âm thanh hợp lệ hoặc định dạng không được trình duyệt hỗ trợ (cần MP3, WAV hoặc OGG).')); };
-            player.preload = 'metadata';
-            player.src = url;
-            player.load();
-          });
-        },
-        onApply: async function (blob) {
-          await AppState.saveBackgroundMusic(blob);
-          updateAudioStatus();
-        }
-      });
-    });
-  }
-
-  // ---------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------
   document.addEventListener('DOMContentLoaded', async function () {
-    // Opened from a folder, Google does not allow Drive: the buttons look unavailable and a click says why.
-    if (global.location.protocol === 'file:') document.querySelectorAll('.a-drive').forEach(function (btn) { btn.setAttribute('aria-disabled', 'true'); btn.title = 'Chỉ dùng được khi mở app qua link web'; });
     bindSettingsForm();
-    bindDriveConfig();
     bindEmployeeManagement();
     bindPrizeManagement();
     bindPrizeExcelImport();
     bindAudioUploads();
     bindSoundList();
     bindBackgroundAdmin();
-    bindLogoDriveImport();
-    bindBackgroundDriveImport();
-    bindAudioDriveImports();
     bindResultsExportReset();
 
     function refreshAdminPanel() {

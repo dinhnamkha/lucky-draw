@@ -1,7 +1,7 @@
 /*
  * background.js
- * Custom Live Draw background: an uploaded image plus fit/position/overlay
- * settings. `apply()` is the single source of truth for turning those
+ * Custom Live Draw background: an uploaded image that always covers the
+ * screen, plus the overlay levels that keep text readable. `apply()` is the single source of truth for turning those
  * settings into CSS — it drives both the real Live Draw stage and the
  * admin's 16:9 preview, so what the admin sees always matches what airs.
  */
@@ -9,20 +9,11 @@
   'use strict';
 
   var DEFAULTS = {
-    fitMode: 'cover',   // 'cover' | 'contain' | 'center'
-    posX: 50,           // 0-100 (%)
-    posY: 50,           // 0-100 (%)
     overlayDark: 45,    // 0-80 (%)
     overlayRed: 0,      // 0-50 (%)
     overlayGold: 10,    // 0-30 (%)
     vignette: 35         // 0-100 (%)
   };
-
-  function backgroundSizeFor(fitMode) {
-    if (fitMode === 'contain') return 'contain';
-    if (fitMode === 'center') return 'auto';
-    return 'cover';
-  }
 
   /**
    * targets = { imageEl, darkEl, redEl, goldEl, vignetteEl } — one image
@@ -33,8 +24,8 @@
   function apply(targets, url, settings) {
     var s = Object.assign({}, DEFAULTS, settings || {});
     targets.imageEl.style.backgroundImage = url ? 'url("' + url + '")' : 'none';
-    targets.imageEl.style.backgroundSize = backgroundSizeFor(s.fitMode);
-    targets.imageEl.style.backgroundPosition = s.posX + '% ' + s.posY + '%';
+    targets.imageEl.style.backgroundSize = 'cover';
+    targets.imageEl.style.backgroundPosition = 'center';
     targets.imageEl.style.backgroundRepeat = 'no-repeat';
     targets.darkEl.style.opacity = String(s.overlayDark / 100);
     targets.redEl.style.opacity = String(s.overlayRed / 100);

@@ -150,7 +150,6 @@
       <li><a href="#step3">Bước 3 — Kết nối &amp; đẩy code lên GitHub</a></li>
       <li><a href="#step4">Bước 4 — Bật GitHub Pages</a></li>
       <li><a href="#step5">Bước 5 — Kiểm tra trang web đã chạy</a></li>
-      <li><a href="#step6">Bước 6 — Cấu hình Import từ Google Drive (tùy chọn)</a></li>
       <li><a href="#step7">Cập nhật code sau này</a></li>
       <li><a href="#step8">Xử lý lỗi thường gặp</a></li>
     </ol>
@@ -260,29 +259,8 @@ git push -u origin main</pre>
     </div>
   </section>
 
-  <section class="step" id="step6">
-    <h2><span class="step-num">6</span>Cấu hình Import từ Google Drive <em style="font-weight:400;font-size:13px;color:var(--ink-soft)">(tùy chọn)</em></h2>
-    <p>Tính năng "Import từ Google Drive" trong Admin Panel cần một Client ID + API Key gắn với đúng địa chỉ web vừa tạo ở Bước 4. Tóm tắt (chi tiết đầy đủ nằm trong <code class="inline">README.md</code> của project):</p>
-    <ol class="substeps">
-      <li>Vào <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>, tạo một Project mới.</li>
-      <li><strong>APIs &amp; Services → Library</strong>: bật <strong>Google Picker API</strong> và <strong>Google Drive API</strong>.</li>
-      <li><strong>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong>, kiểu <strong>Web application</strong>. Ở <strong>Authorized JavaScript origins</strong>, thêm đúng:
-        <div class="codeblock">
-          <pre>https://&lt;username&gt;.github.io</pre>
-        </div>
-        (chỉ phần gốc domain, không kèm tên repo phía sau).
-      </li>
-      <li>Tạo thêm <strong>API key</strong> ở cùng mục Credentials — nên bấm <strong>Restrict key</strong> để giới hạn theo domain trên và chỉ 2 API vừa bật, cho an toàn.</li>
-      <li>Copy Client ID (<code class="inline">xxxxx.apps.googleusercontent.com</code>) và API Key (<code class="inline">AIza...</code>) dán vào mục <strong>"⚙ Cấu hình Google Drive"</strong> trong Admin Panel (phần "2. Danh sách nhân viên"), bấm <strong>Lưu cấu hình</strong>.</li>
-    </ol>
-    <div class="callout tip">
-      <span class="label">Không bắt buộc</span>
-      <p>Đây là tính năng bổ sung — import Excel từ máy tính vẫn luôn hoạt động (kể cả offline) mà không cần làm bước này.</p>
-    </div>
-  </section>
-
   <section class="step" id="step7">
-    <h2><span class="step-num">7</span>Cập nhật code sau này</h2>
+    <h2><span class="step-num">6</span>Cập nhật code sau này</h2>
     <p>Mỗi khi có thay đổi mới trong project (sửa giao diện, thêm tính năng...), lặp lại 3 lệnh sau tại thư mục project để đẩy bản mới lên trang đang chạy:</p>
     <div class="codeblock">
       <button class="copy-btn" onclick="copyBlock(this)">Copy</button>
@@ -309,11 +287,6 @@ git push</pre>
     <h3>Trang chạy nhưng dữ liệu Live Draw hôm trước "biến mất"</h3>
     <ul>
       <li>Bình thường — dữ liệu lưu theo trình duyệt/máy, xem lại lưu ý ở Bước 5.</li>
-    </ul>
-    <h3>Nút "Import từ Google Drive" báo lỗi đăng nhập</h3>
-    <ul>
-      <li>Kiểm tra <strong>Authorized JavaScript origins</strong> ở Google Cloud Console khớp <em>chính xác</em> với domain đang mở (kể cả <code class="inline">https://</code>, không có dấu <code class="inline">/</code> ở cuối).</li>
-      <li>Tính năng này không dùng được khi mở file <code class="inline">index.html</code> trực tiếp (giao thức <code class="inline">file://</code>) — chỉ dùng được khi mở qua địa chỉ GitHub Pages.</li>
     </ul>
   </section>
 

@@ -99,7 +99,6 @@
   .wheel-stage { --wheel-size-base: clamp(320px, min(64vh, 40vw), 640px); }
   .live-header { min-height: 56px; padding-top: max(8px, env(safe-area-inset-top)); }
   .live-title { font-size: 20px; }
-  .live-logo { height: 34px; }
   .action-row { max-width: 92%; }
   .prize-panel-desc, .prize-panel-name { font-size: clamp(17px, 2vw, 24px); }
 }
@@ -150,9 +149,7 @@
     padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-left)) 8px max(14px, env(safe-area-inset-right));
     gap: 8px;
   }
-  .live-logo { height: 28px; }
   .live-system-title { font-size: 8px; }
-  .live-company { font-size: 10px; }
   .live-title { font-size: 17px; }
   .live-subtitle-combined { font-size: 10px; }
   .live-title-ornament { flex: 0 1 20px; margin: 0 8px; }

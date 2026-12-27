@@ -11,8 +11,6 @@
 }
 @media (max-width: 1100px) and (orientation: portrait) {
   .presentation-settings-body { position: fixed; top: max(100px,env(safe-area-inset-top)); right: 16px; left: auto; }
-  body.operator-mode .wheel-stage { --wheel-size-base: min(43dvh,72vw); }
-  body.operator-mode .live-body.wheel-layout { gap: 10px; }
 }
 .workflow-dialog { position: fixed; inset: 0; z-index: 10010; background: rgba(10,3,4,.8); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .presentation-settings { position: relative; font-size: 12px; }
@@ -41,12 +39,6 @@ body.hide-roster .employee-panel { display: none; }
 .unlock-audio-overlay { cursor: default; }
 .unlock-audio-card .btn-outline { border-color: var(--gold); color: var(--gold-pale); }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-/* Desktop stage: size the wheel from the height actually left over by header,
-   status line and draw button, so it cannot cover them on short laptop screens. */
-@media (min-width: 1101px) {
-  body:not(.operator-mode) .live-title { flex-shrink: 0; max-width: 30vw; }
-  body:not(.operator-mode) .wheel-stage { --wheel-size-base: clamp(300px, min(calc(100vh - 330px), 44vw), 1200px); }
-}
 @media (max-width: 760px) {
   .presentation-settings-body { position: fixed; top: 110px; right: 16px; left: 16px; min-width: 0; max-height: 65dvh; overflow: auto; }
   .unlock-audio-card { padding: 24px; max-width: 94vw; }

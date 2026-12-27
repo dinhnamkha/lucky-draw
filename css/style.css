@@ -281,19 +281,14 @@ body.has-custom-bg .stage-light-sweep, body.has-custom-bg .live-lantern { displa
    less content. Logo content start-aligns, controls content end-aligns
    (see .live-controls), each within its own equal-width slot. */
 .live-header-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
-.live-logo { height: 42px; object-fit: contain; }
 .live-header-text { flex: 0 1 auto; text-align: center; }
-/* Permanent system/product identity — smaller and quieter than
-   .live-company below it (which is admin-editable and blank by default),
-   so in the common case where companyName is left empty, this alone reads
-   as the header's brand line above the large event title. */
+/* Permanent system/product identity, quieter than the large event title. */
 .live-system-title {
   font-family: var(--font-signage); font-size: 10px; font-weight: 700;
   letter-spacing: 0.22em; text-transform: uppercase;
   color: var(--gold-light); opacity: 0.85;
 }
 .live-system-title span { color: var(--gold); opacity: 0.7; margin: 0 2px; }
-.live-company { font-family: var(--font-signage); font-size: 12px; letter-spacing: 0.18em; opacity: 0.75; text-transform: uppercase; }
 
 .live-title-row {
   display: flex; align-items: center; justify-content: center; gap: 0;

@@ -24,8 +24,8 @@
     return s.remaining>s.eligible ? 'Cần kiểm tra lại trước khi chạy' : 'Sẵn sàng chạy chương trình';
   }
   function mediaLine() {
-    var logo=AppState.logoUrl, bg=AppState.backgroundUrl, music=AppState.audioMeta.background;
-    return 'Nền '+(bg?'riêng':'mặc định')+', '+(logo?'có':'chưa có')+' logo riêng, '+(music?'có':'chưa có')+' nhạc nền.'+(logo && music?'':' Các mục này không bắt buộc.');
+    var bg=AppState.backgroundUrl, music=AppState.audioMeta.background;
+    return 'Nền '+(bg?'riêng':'mặc định')+', '+(music?'có nhạc nền.':'chưa có nhạc nền (không bắt buộc).');
   }
 
   /* ---------- Overview ---------- */
@@ -66,7 +66,7 @@
     }
     $('backgroundPreviewText').innerHTML=prize ? escape(prize.nameVN)+(prize.description?'<span>'+escape(prize.description)+'</span>':'') : 'Tên giải';
   }
-  var PRESETS={light:{overlayDark:60,overlayRed:8,overlayGold:0,vignette:45},dark:{overlayDark:15,overlayRed:0,overlayGold:6,vignette:20},busy:{overlayDark:65,overlayRed:5,overlayGold:0,vignette:60}};
+  var PRESETS={normal:BackgroundView.DEFAULTS,light:{overlayDark:60,overlayRed:8,overlayGold:0,vignette:45},dark:{overlayDark:15,overlayRed:0,overlayGold:6,vignette:20},busy:{overlayDark:65,overlayRed:5,overlayGold:0,vignette:60}};
   function refresh() {
     renderHero(); renderLatest(); renderCurrentPrize();
     $('saveStatus').textContent='Dữ liệu chỉ lưu trong trình duyệt này. Nhớ bấm Sao lưu.';
@@ -147,7 +147,7 @@
     };
     $('backgroundPreset').onchange=async function (e) {
       var preset=PRESETS[e.target.value];
-      if (!preset) { $('brandingSetup').querySelector('details').open=true; return; } // "Tùy chỉnh": the sliders are in there
+      if (!preset) return;
       try { await AppState.saveBackgroundSettings(preset); showToast('Đã đổi mức làm nền.'); } catch (error) { showToast(error.message); }
     };
     function preference(key,value) { try { localStorage.setItem(key,String(value)); } catch (e) { /* session still works */ } }

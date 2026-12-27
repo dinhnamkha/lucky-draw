@@ -15,18 +15,13 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   }
 
+  var DEFAULT_SETTINGS = { titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW' };
+
   var AppState = {
     employees: [],
     prizes: [],
     winners: [],
-    // googleClientId/googleApiKey configure the optional "Import từ Google
-    // Drive" feature (js/drive-import.js) — a browser-app OAuth Client ID
-    // and API key are not secrets (Google's own security model for them is
-    // origin restriction, configured in Google Cloud Console, not
-    // confidentiality), so storing them in plain settings here is standard
-    // practice, same as any client-side Google Picker integration.
-    settings: { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' },
-    logoUrl: null,
+    settings: Object.assign({}, DEFAULT_SETTINGS),
     audioMeta: { background: false },
     currentPrizeId: null,
     backgroundUrl: null,
@@ -39,12 +34,11 @@
     notify: function () { this.listeners.forEach(function (fn) { fn(); }); },
 
     async init() {
-      var [employees, prizes, winners, settingsRow, logoRow, bgRow, liveBgRow, liveBgSettingsRow] = await Promise.all([
+      var [employees, prizes, winners, settingsRow, bgRow, liveBgRow, liveBgSettingsRow] = await Promise.all([
         Storage.getAll('employees'),
         Storage.getAll('prizes'),
         Storage.getAll('winners'),
         Storage.get('settings', 'event'),
-        Storage.get('media', 'logo'),
         Storage.get('media', 'audioBackground'),
         Storage.get('media', 'liveBackground'),
         Storage.get('settings', 'liveBackground')
@@ -52,9 +46,9 @@
       this.employees = employees || [];
       this.prizes = (prizes || []).sort(function (a, b) { return a.order - b.order; });
       this.winners = winners || [];
-      if (settingsRow) this.settings = Object.assign(this.settings, settingsRow.value);
+      // Data and backups from older versions may still carry fields this version no longer has.
+      if (settingsRow) Object.keys(DEFAULT_SETTINGS).forEach(function (key) { if (typeof settingsRow.value[key] === 'string') this.settings[key] = settingsRow.value[key]; }, this);
 
-      if (logoRow && logoRow.blob) this.logoUrl = URL.createObjectURL(logoRow.blob);
       if (bgRow && bgRow.blob) { AudioSystem.setBackgroundMusic(bgRow.blob); this.audioMeta.background = true; }
       if (liveBgRow && liveBgRow.blob) this.backgroundUrl = URL.createObjectURL(liveBgRow.blob);
       if (liveBgSettingsRow) this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS, liveBgSettingsRow.value);
@@ -235,13 +229,6 @@
       this.settings = settings;
       this.notify();
     },
-    async saveLogo(blob) {
-      this.assertMutable();
-      await Storage.put('media', { key: 'logo', blob: blob });
-      if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
-      this.logoUrl = URL.createObjectURL(blob);
-      this.notify();
-    },
     async saveBackgroundMusic(blob) {
       this.assertMutable();
       await Storage.put('media', { key: 'audioBackground', blob: blob });
@@ -294,9 +281,7 @@
       this.prizes = [];
       this.winners = [];
       this.currentPrizeId = null;
-      this.settings = { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' };
-      if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
-      this.logoUrl = null;
+      this.settings = Object.assign({}, DEFAULT_SETTINGS);
       this.audioMeta = { background: false };
       AudioSystem.setBackgroundMusic(null);
       if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
@@ -425,17 +410,9 @@
   }
 
   function renderHeader() {
-    var logo = document.getElementById('liveLogo');
-    if (AppState.logoUrl) { logo.src = AppState.logoUrl; logo.style.display = ''; }
-    else { logo.style.display = 'none'; }
-    document.getElementById('liveCompanyName').textContent = AppState.settings.companyName || '';
     document.getElementById('liveTitleVN').textContent = AppState.settings.titleVN || '';
 
-    // Japanese title + both subtitles used to be three separate stacked
-    // lines (monotonous, and any empty field left an awkward gap). They're
-    // combined into one line with a gold dot between whichever parts are
-    // actually filled in — never a dangling separator next to nothing.
-    var parts = [AppState.settings.titleJP, AppState.settings.subtitleVN, AppState.settings.subtitleJP]
+    var parts = [AppState.settings.titleJP, AppState.settings.subtitleVN]
       .filter(function (s) { return s && s.trim(); });
     document.getElementById('liveSubtitleCombined').innerHTML = parts
       .map(function (s) { return '<span>' + escapeHtml(s) + '</span>'; })

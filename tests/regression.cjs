@@ -136,6 +136,15 @@ async function main() {
     await w.Storage.replaceSnapshot(decoded);
     assert.equal((await w.Storage.getAll('employees')).length,3); assert.equal((await w.Storage.get('media','logo')).blob.size,5);
     pass('Full backup round-trip preserves event, winner history and exact media bytes');
+    // Files saved by older versions carry fields and media this version no longer has.
+    const older=JSON.parse(JSON.stringify(encoded)), oldEvent=older.stores.settings.find(r=>r.key==='event');
+    Object.assign(oldEvent.value,{companyName:'Công ty cũ',subtitleJP:'旧',googleClientId:'x',googleApiKey:'y'});
+    older.stores.settings=older.stores.settings.filter(r=>r.key!=='liveBackground').concat({key:'liveBackground',value:{fitMode:'contain',posX:0,posY:100,overlayDark:60,overlayRed:8,overlayGold:0,vignette:45}});
+    await w.Storage.replaceSnapshot(w.EventBackup.decode(older)); await state.init(); w.setView('live');
+    assert.deepEqual(Object.keys(state.settings).sort(),['subtitleVN','titleJP','titleVN']); assert.equal(state.settings.titleVN,'Sự kiện thử nghiệm');
+    assert.equal($('liveDrawView').textContent.includes('Công ty cũ'),false); assert.equal($('liveBgImage').style.backgroundSize,'cover'); assert.equal($('backgroundPreset').value,'light');
+    for (const id of ['adminLogoInput','adminCompanyName','adminSubtitleJP','displayModeOperator','ipadModePrompt','operatorMenu','adminBgPosX','adminGoogleClientId','adminImportDriveBtn']) assert.equal($(id),null,id);
+    pass('Backups from older versions still restore; removed settings no longer reach the stage');
     const bad=JSON.parse(JSON.stringify(encoded)); bad.version=99;
     assert.throws(()=>w.EventBackup.decode(bad));
     bad.version=1; bad.stores.prizes[0].quantity=-1; assert.throws(()=>w.EventBackup.decode(bad));
@@ -200,13 +209,13 @@ async function main() {
     const type = (id,text) => { $(id).value = text; $(id).dispatchEvent(new w.Event('input',{bubbles:true})); };
     const send = async id => { $(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})); await delay(); await delay(); };
     w.setView('admin'); w.document.activeElement.blur();
-    type('adminTitleVN','TÊN CHƯA LƯU'); type('adminGoogleClientId','chưa lưu');
+    type('adminTitleVN','TÊN CHƯA LƯU');
     type('adminPrizeNameVN','Giải thêm'); $('adminPrizeQuantity').value = 1; await send('adminPrizeForm');
-    assert.ok(state.prizes.some(p=>p.nameVN==='Giải thêm')); assert.equal($('adminTitleVN').value,'TÊN CHƯA LƯU'); assert.equal($('adminGoogleClientId').value,'chưa lưu');
+    assert.ok(state.prizes.some(p=>p.nameVN==='Giải thêm')); assert.equal($('adminTitleVN').value,'TÊN CHƯA LƯU');
     assert.equal($('adminSettingsDraft').classList.contains('hidden'),false);
     type('adminTitleVN','  TÊN ĐÃ LƯU '); await send('adminSettingsForm');
     assert.equal(state.settings.titleVN,'TÊN ĐÃ LƯU'); assert.equal($('adminTitleVN').value,'TÊN ĐÃ LƯU'); assert.equal($('adminSettingsDraft').classList.contains('hidden'),true);
-    assert.equal($('adminGoogleClientId').value,'chưa lưu'); pass('Unsaved event and Drive fields survive changes elsewhere on the page');
+    pass('Unsaved event text survives changes elsewhere on the page');
 
     const edit = () => $('adminPrizeList').querySelector('[data-action=edit]').click();
     edit(); type('adminPrizeNameVN','Tên sửa dở'); assert.equal($('adminPrizeSubmitBtn').textContent,'Cập nhật giải');

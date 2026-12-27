@@ -23,7 +23,6 @@
 
   .live-body.wheel-layout { grid-template-columns: minmax(190px, 17%) 1fr minmax(190px, 17%); gap: 16px; padding: 16px 20px 18px; }
   .live-title { font-size: 19px; }
-  .live-logo { height: 34px; }
   .live-header { min-height: 52px; padding: 6px 18px; }
   .wheel-stage { --wheel-size-base: clamp(360px, min(62vh, 42vw), 680px); }
   .prize-panel-desc { font-size: clamp(16px, 1.6vw, 22px); }
@@ -42,7 +41,6 @@
   .prize-panel { max-height: 160px; overflow-y: auto; }
   .employee-panel, .winner-panel { max-height: 180px; }
   .wheel-stage { --wheel-size-base: clamp(260px, min(48vh, 70vw), 460px); }
-  .live-logo { height: 32px; }
   .live-title { font-size: 17px; }
   .live-lantern { display: none; }
   .action-row { max-width: 100%; }
