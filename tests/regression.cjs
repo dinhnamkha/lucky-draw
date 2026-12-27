@@ -26,7 +26,7 @@ async function boot() {
   // jsdom has no layout; provide only visibility for focus-management tests.
   w.HTMLElement.prototype.getClientRects = function () { return this.closest('.hidden') ? [] : [{width:100,height:30}]; };
   w.matchMedia = () => ({matches:false,addEventListener(){}});
-  w.confirm = () => true;
+  w.confirm = () => true; w.scrollTo = () => {};
   for (const script of w.document.querySelectorAll('script[src]')) w.eval(fs.readFileSync(path.join(root,script.getAttribute('src')),'utf8'));
   await w.AppState.ready;
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -39,6 +39,7 @@ async function main() {
   const dom = await boot(), w = dom.window, $ = id => w.document.getElementById(id), state = w.AppState;
   try {
     assert.match($('readinessStats').textContent,/Nhân viên/); pass('Checklist boots with empty data');
+    assert.equal($('readinessTitle').textContent,'Chưa sẵn sàng chạy chương trình');
     await state.replaceEmployees([{id:'001',name:'Nguyễn An',department:'QA',isWinner:false},{id:'002',name:'Trần Bình',department:'HR',isWinner:false},{id:'003',name:'Lê Chi',department:'IT',isWinner:false}]);
     await state.addPrize({id:'p1',nameVN:'Giải đặc biệt',description:'Tivi 55 inch',quantity:1});
     await state.addPrize({id:'p2',nameVN:'Giải may mắn',description:'Quà lưu niệm',quantity:2});
@@ -90,6 +91,16 @@ async function main() {
     const music = [...w.document.querySelectorAll('body > audio')][0];
     assert.equal(music.volume,.2); w.AudioSystem.setVolume(0); assert.equal(music.volume,0);
     w.AudioSystem.setMuted(true); assert.equal(music.muted,true); pass('Uploaded music follows volume including zero and mute');
+
+    for (const kind of ['countdown','victory']) {
+      const all = w.DRAW_SOUNDS[kind].map(s => s.id), dealt = Array.from({length:200}, () => w.AudioSystem.dealCue(kind));
+      assert.equal(new Set(all).size,5);
+      assert.equal(JSON.parse(w.localStorage.getItem('lucky-draw-sound-decks')).last[kind],dealt[199]);
+      for (let i = 0; i < 200; i += 5) assert.equal(new Set(dealt.slice(i,i+5)).size,5);
+      for (let i = 1; i < 200; i++) assert.notEqual(dealt[i],dealt[i-1]);
+      assert.equal(w.AudioSystem.dealCue(kind, id => id === all[2]),all[2]); assert.equal(w.AudioSystem.dealCue(kind, () => false),null);
+    }
+    pass('Every five draws use five different sounds, never the same twice in a row');
 
     const countBefore = state.winners.length;
     $('muteToggle').focus(); $('muteToggle').dispatchEvent(new w.KeyboardEvent('keydown',{code:'Enter',key:'Enter',bubbles:true})); await delay();
@@ -185,6 +196,66 @@ async function main() {
 
     await state.resetAllResults();
     assert.equal(state.winners.length,0); assert.ok(state.employees.every(e=>!e.isWinner)); pass('Reset results retains roster and clears eligibility flags');
+
+    const type = (id,text) => { $(id).value = text; $(id).dispatchEvent(new w.Event('input',{bubbles:true})); };
+    const send = async id => { $(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})); await delay(); await delay(); };
+    w.setView('admin'); w.document.activeElement.blur();
+    type('adminTitleVN','TÊN CHƯA LƯU'); type('adminGoogleClientId','chưa lưu');
+    type('adminPrizeNameVN','Giải thêm'); $('adminPrizeQuantity').value = 1; await send('adminPrizeForm');
+    assert.ok(state.prizes.some(p=>p.nameVN==='Giải thêm')); assert.equal($('adminTitleVN').value,'TÊN CHƯA LƯU'); assert.equal($('adminGoogleClientId').value,'chưa lưu');
+    assert.equal($('adminSettingsDraft').classList.contains('hidden'),false);
+    type('adminTitleVN','  TÊN ĐÃ LƯU '); await send('adminSettingsForm');
+    assert.equal(state.settings.titleVN,'TÊN ĐÃ LƯU'); assert.equal($('adminTitleVN').value,'TÊN ĐÃ LƯU'); assert.equal($('adminSettingsDraft').classList.contains('hidden'),true);
+    assert.equal($('adminGoogleClientId').value,'chưa lưu'); pass('Unsaved event and Drive fields survive changes elsewhere on the page');
+
+    const edit = () => $('adminPrizeList').querySelector('[data-action=edit]').click();
+    edit(); type('adminPrizeNameVN','Tên sửa dở'); assert.equal($('adminPrizeSubmitBtn').textContent,'Cập nhật giải');
+    await state.replacePrizes([{nameVN:'Giải mới',description:'',quantity:1}]);
+    assert.equal($('adminPrizeSubmitBtn').textContent,'+ Thêm giải'); assert.equal($('adminPrizeNameVN').value,''); assert.equal(state.prizes[0].nameVN,'Giải mới');
+    edit(); type('adminPrizeNameVN','Giải mới sửa'); const put = w.Storage.put;
+    w.Storage.put = async () => { throw new Error('simulated disk error'); }; await send('adminPrizeForm');
+    assert.equal(state.prizes[0].nameVN,'Giải mới'); assert.equal($('adminPrizeNameVN').value,'Giải mới sửa');
+    w.Storage.put = put; await send('adminPrizeForm'); assert.equal(state.prizes[0].nameVN,'Giải mới sửa'); pass('Editing a prize that was replaced resets the form; a failed save keeps what was typed');
+
+    const title = () => $('readinessTitle').textContent; assert.equal(title(),'Sẵn sàng chạy chương trình');
+    await state.updatePrize({...state.prizes[0],quantity:99}); assert.equal(title(),'Cần kiểm tra lại trước khi chạy');
+    await state.updatePrize({...state.prizes[0],quantity:1}); state.setCurrentPrize(state.prizes[0].id); w.setView('live'); await w.runDraw(); assert.equal(title(),'Đã trao hết giải');
+    await state.clearEmployees(); assert.equal(title(),'Chưa sẵn sàng chạy chương trình'); pass('The checklist heading follows the data');
+
+    // Preparation page: one section at a time, view-only preview, deleting from the edit form.
+    await state.resetAllResults();
+    await state.replaceEmployees(['001','002','003'].map(id=>({id,name:'Người '+id,department:'QA',isWinner:false})));
+    await state.replacePrizes([{id:'a',nameVN:'Giải A',description:'Quà A',quantity:1},{id:'b',nameVN:'Giải B',description:'Quà B',quantity:1}]);
+    w.setView('admin');
+    const open = () => [...w.document.querySelectorAll('.a-panel')].filter(p=>!p.hidden).map(p=>p.id).join();
+    for (const link of w.document.querySelectorAll('.a-nav a')) {
+      w.location.hash = link.hash; await delay();
+      assert.equal('#'+open(),link.hash); assert.equal(w.document.querySelectorAll('.a-nav a[aria-current=page]').length,1); assert.equal(link.getAttribute('aria-current'),'page');
+    }
+    pass('Every menu item opens exactly its own section');
+
+    state.setCurrentPrize('b'); $('previewLiveBtn').click();
+    assert.equal(w.document.body.classList.contains('mode-live'),true); assert.match($('drawButtonMain').textContent,/Thoát xem thử/); assert.equal($('drawButtonMain').disabled,false);
+    state.setCurrentPrize('a'); await w.runDraw(); $('drawButton').click(); await delay();
+    w.document.activeElement.blur(); w.document.dispatchEvent(new w.KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true,cancelable:true})); await delay();
+    assert.equal(w.isDrawing(),false); assert.equal(state.pendingDraw,null); assert.equal((await w.Storage.getAll('winners')).length,0); assert.equal(await w.Storage.get('settings','pendingDraw'),undefined);
+    $('drawButtonMain').click(); assert.equal(w.document.body.classList.contains('mode-admin'),true); assert.equal(state.currentPrizeId,'b'); assert.equal(open(),'readinessSection');
+    state.pendingDraw = {id:'x',employee:{...state.employees[0]},prize:{...state.prizes[0]}}; $('previewLiveBtn').click();
+    assert.equal(w.document.body.classList.contains('mode-admin'),true); state.pendingDraw = null;
+    pass('Preview never draws or saves, puts the chosen prize back and waits for an unfinished draw');
+
+    w.setView('live'); await w.runDraw(); assert.equal(state.winners.length,1); $('revealCloseBtn').click(); w.setView('admin');
+    assert.match($('overviewWinners').textContent,new RegExp(state.winners[0].employeeName)); assert.match($('overviewPrize').textContent,/Giải B/); assert.match($('overviewPrize').textContent,/Đã trao 1\/1/); assert.equal($('navResultsCount').textContent,'1');
+    pass('A real draw still works after a preview and shows up on the overview');
+
+    assert.equal($('adminPrizeDanger').classList.contains('hidden'),true); edit(); assert.match($('adminPrizeDeleteBtn').textContent,/Xóa Giải A/);
+    w.confirm = () => false; $('adminPrizeDeleteBtn').click(); await delay(); assert.equal(state.prizes.length,2);
+    w.confirm = () => true; $('adminPrizeDeleteBtn').click(); await delay(); await delay();
+    assert.equal(state.prizes.map(p=>p.id).join(),'b'); assert.equal($('adminPrizeSubmitBtn').textContent,'+ Thêm giải'); assert.equal($('adminPrizeDanger').classList.contains('hidden'),true); assert.equal(state.winners.length,1);
+    pass('A prize is deleted from its edit form, only after confirmation');
+
+    type('adminEmployeeSearch','002'); assert.equal($('adminEmployeeCount').textContent,'Tìm thấy 1/3'); assert.match($('adminClearEmployeesBtn').textContent,/Xóa cả 3 nhân viên/);
+    await state.clearEmployees(); w.setView('live'); $('drawButtonMain').click(); assert.equal(open(),'employeeSetup'); pass('Searching never narrows "delete all"; the stage without staff leads to the staff section');
     console.log('\n'+checks+' integration checks passed. Visual/browser/device QA remains separate.');
   } finally { dom.window.close(); }
 }

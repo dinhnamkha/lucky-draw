@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/ipad-operator.css">
 <link rel="stylesheet" href="css/workflow.css">
 <link rel="stylesheet" href="css/stage-2027.css">
+<link rel="stylesheet" href="css/admin.css">
 </head>
 <body class="mode-admin">
 
@@ -44,101 +45,158 @@
   <div class="ipad-mode-prompt-card">
     <p>Bạn đang sử dụng iPad. Bạn có muốn bật <strong>chế độ iPad điều khiển</strong> — giao diện gọn hơn, tối ưu cho người điều hành chương trình?</p>
     <div class="ipad-mode-prompt-actions">
-      <button type="button" id="ipadPromptEnableBtn" class="btn btn-gold">BẬT OPERATOR MODE</button>
-      <button type="button" id="ipadPromptKeepBtn" class="btn btn-outline">GIỮ GIAO DIỆN HIỆN TẠI</button>
+      <button type="button" id="ipadPromptEnableBtn" class="btn btn-gold">Bật giao diện iPad</button>
+      <button type="button" id="ipadPromptKeepBtn" class="btn btn-outline">Giữ như hiện tại</button>
     </div>
   </div>
 </div>
 
-<!-- ============================= ADMIN PANEL ============================= -->
+<!-- ============================= ADMIN PANEL =============================
+     One section at a time (js/workflow-ui.js: showSection); look in css/admin.css. -->
 <section id="adminView" class="admin-view" role="main">
-  <header class="admin-topbar">
-    <div class="admin-topbar-title">
-      <span class="admin-topbar-emblem">✿</span>
-      <div>
-        <h1>CONDOR LUCKY DRAW — QUẢN TRỊ</h1>
-        <p>Quản trị chương trình bốc thăm may mắn</p>
-      </div>
+  <svg width="0" height="0" class="a-icons" aria-hidden="true"><defs>
+    <symbol viewBox="0 0 24 24" id="i-home"><path d="M3 10l9-8 9 8v11H3z M9 21v-8h6v8"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-event"><path d="M4 5h16v16H4z M4 10h16 M8 3v4m8-4v4 M8 15l3 3 5-5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-users"><path d="M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12.5 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a4 4 0 0 1 0 7 M18 14q4 1 4 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-gift"><path d="M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9C1 9 5-2 10 5L12 9C23 9 19-2 14 5z"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-image"><path d="M3 4h18v16H3z M3 17l5-5 4 4 5-6 4 5 M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-music"><path d="M9 18V5l12-3v13M9 9l12-3 M9 18a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0 M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-cup"><path d="M6 3h12v6a6 6 0 1 1-12 0z M6 5H2q0 7 5 7 M18 5h4q0 7-5 7 M12 15v5 M7 21h10"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-speaker"><path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-eye"><path d="M2 12Q12-4 22 12 12 28 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-save"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-restore"><path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8 M12 7v5l3 2"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-play"><path d="M6 3l14 9-14 9z"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-check"><path d="M4 12l5 5L20 6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-next"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-edit"><path d="M4 15L16 3l5 5L9 20l-6 1z M13 6l5 5 M4 15l5 5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-trash"><path d="M3 6h18 M6 6l1 15h10l1-15 M9 6V3h6v3 M10 10v7m4-7v7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-up"><path d="M5 15l7-7 7 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-down"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-plus"><path d="M5 12h14 M12 5v14"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-drive"><path d="M8 3h8l7 13-4 6H5l-4-6z M8 3l7 13 M16 3L5 22 M9 16h14"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 2h10l5 5v15H5z M14 2v6h6 M9 12l6 6 M15 12l-6 6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-screen"><path d="M2 4h20v13H2z M12 17v4 M8 21h8"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-lock"><path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-grip"><path d="M9 5v.1m6-.1v.1M9 12v.1m6-.1v.1M9 19v.1m6-.1v.1"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-stop"><path d="M6 6h12v12H6z"/></symbol>
+    <symbol viewBox="0 0 64 64" id="i-mai"><g fill="currentColor"><ellipse cx="32" cy="18" rx="15" ry="17"/><ellipse cx="32" cy="18" rx="15" ry="17" transform="rotate(72 32 32)"/><ellipse cx="32" cy="18" rx="15" ry="17" transform="rotate(144 32 32)"/><ellipse cx="32" cy="18" rx="15" ry="17" transform="rotate(216 32 32)"/><ellipse cx="32" cy="18" rx="15" ry="17" transform="rotate(288 32 32)"/></g><circle cx="32" cy="32" r="6" fill="#c52239"/><g fill="#a42a25"><circle cx="32" cy="21" r="1.9" transform="rotate(0 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(40 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(80 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(120 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(160 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(200 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(240 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(280 32 32)"/><circle cx="32" cy="21" r="1.9" transform="rotate(320 32 32)"/></g></symbol>
+  </defs></svg>
+
+  <aside class="a-side">
+    <div class="a-brand"><div class="a-logo"><img src="assets/logo/condor.svg" alt="Condor"></div><b>Quản trị</b></div>
+    <nav class="a-nav" aria-label="Các mục quản trị">
+      <a href="#readinessSection" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Tổng quan</a>
+      <a href="#eventSetup"><svg class="ic" aria-hidden="true"><use href="#i-event"/></svg>Sự kiện</a>
+      <a href="#employeeSetup"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Nhân viên</a>
+      <a href="#prizeSetup"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Giải thưởng</a>
+      <a href="#brandingSetup"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Logo và nền</a>
+      <a href="#audioSetup"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg>Âm thanh</a>
+      <a href="#resultsSetup"><svg class="ic" aria-hidden="true"><use href="#i-cup"/></svg>Kết quả<span id="navResultsCount" class="a-count hidden"></span></a>
+    </nav>
+    <div class="a-storage">
+      <button type="button" id="backupBtn"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Sao lưu</button>
+      <button type="button" id="restoreBtn"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Khôi phục</button>
+      <input type="file" id="restoreInput" accept=".json,application/json" hidden>
     </div>
-    <button id="goLiveBtn" type="button" class="btn btn-gold btn-large">▶ Bắt đầu trình chiếu</button>
-  </header>
+    <p id="backupStatus" class="a-storage-status" role="status"></p>
+  </aside>
 
-  <section class="readiness" id="readinessSection" aria-labelledby="readinessTitle">
-    <div class="readiness-heading"><div><h2 id="readinessTitle">Sẵn sàng chạy chương trình</h2><p>Dữ liệu lưu trên trình duyệt này, không tự đồng bộ sang thiết bị khác.</p></div><span id="saveStatus" role="status">Đang tải dữ liệu…</span></div>
-    <div id="readinessStats" class="readiness-stats"></div>
-    <p id="readinessMessage" role="status"></p>
-    <div class="form-actions"><button type="button" id="testAudioBtn" class="btn btn-outline">Thử loa</button><button type="button" id="previewLiveBtn" class="btn btn-outline">Xem trước màn hình thật</button><button type="button" id="backupBtn" class="btn btn-primary">Sao lưu sự kiện</button><button type="button" id="restoreBtn" class="btn btn-outline">Khôi phục bản sao lưu</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div>
-    <p class="hint" id="backupStatus">Bản sao lưu gồm nhân viên, giải, kết quả, cấu hình và các file hình/nhạc đã tải lên. Hãy cất file ở nơi riêng tư.</p>
-  </section>
-  <nav class="setup-nav" aria-label="Các bước chuẩn bị"><a href="#eventSetup">1. Sự kiện</a><a href="#employeeSetup">2. Nhân viên</a><a href="#prizeSetup">3. Giải thưởng</a><a href="#brandingSetup">4. Logo và nền</a><a href="#audioSetup">5. Âm thanh</a><a href="#resultsSetup">6. Kết quả</a></nav>
-  <div class="admin-grid">
-
-    <!-- Event Settings -->
-    <section class="admin-card" id="eventSetup">
-      <h2>1. Thông tin sự kiện <span class="jp">/ イベント情報</span></h2>
-      <form id="adminSettingsForm" class="admin-form">
-        <label>Tên công ty
-          <input type="text" id="adminCompanyName" placeholder="VD: Condor Vietnam Co., Ltd">
-        </label>
-        <div class="form-row">
-          <label>Tên sự kiện - Tiếng Việt
-            <input type="text" id="adminTitleVN" placeholder="TẾT SUM VẦY 2027">
-          </label>
-          <label>Tên sự kiện - Tiếng Nhật
-            <input type="text" id="adminTitleJP" placeholder="お楽しみ抽選会">
-          </label>
+  <div class="a-main">
+    <!-- Overview -->
+    <section class="a-panel a-overview" id="readinessSection" aria-labelledby="overviewTitle">
+      <header class="a-card a-hero a-hang">
+        <div class="a-hero-text">
+          <p id="readinessTitle" class="a-status" role="status">Đang kiểm tra dữ liệu</p>
+          <h1 id="overviewTitle"></h1>
+          <p id="overviewSub" class="a-sub"></p>
+          <div id="readinessMessage" class="a-notes"></div>
         </div>
-        <div class="form-row">
-          <label>Phụ đề - Tiếng Việt
-            <input type="text" id="adminSubtitleVN" placeholder="LUCKY DRAW">
-          </label>
-          <label>Phụ đề - Tiếng Nhật
-            <input type="text" id="adminSubtitleJP" placeholder="">
-          </label>
+        <img id="overviewScene" class="a-scene" src="assets/stage/preview.jpg" alt="Sân khấu quay thưởng">
+        <div id="readinessStats" class="a-stats"></div>
+      </header>
+      <section class="a-card a-latest" aria-labelledby="latestHeading">
+        <div class="a-spread"><h2 id="latestHeading">Người trúng gần nhất</h2><span id="overviewWinnersCount" class="a-badge"></span></div>
+        <div id="overviewWinners"></div>
+      </section>
+      <section class="a-card a-current" aria-labelledby="currentHeading">
+        <div class="a-spread"><h2 id="currentHeading">Giải hiện tại</h2><svg class="a-flower" aria-hidden="true"><use href="#i-mai"/></svg></div>
+        <div id="overviewPrize"></div>
+        <a href="#prizeSetup" class="btn btn-outline"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Quản lý giải thưởng</a>
+      </section>
+      <div class="a-foot">
+        <p id="saveStatus" class="a-local" role="status">Đang tải dữ liệu…</p>
+        <div class="a-pill">
+          <button type="button" id="testAudioBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg>Thử loa</button>
+          <button type="button" id="previewLiveBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Xem trước</button>
         </div>
-        <button type="submit" class="btn btn-primary">Lưu thông tin sự kiện</button>
-      </form>
-
-      <div class="admin-divider" aria-hidden="true"></div>
-      <h3 class="admin-subhead">Chế độ trình chiếu</h3>
-      <p class="hint">Chọn giao diện sẽ hiển thị khi bấm "Bắt đầu trình chiếu". Có thể đổi lại bất cứ lúc nào, không ảnh hưởng dữ liệu.</p>
-      <div class="display-mode-choice">
-        <label class="display-mode-option">
-          <input type="radio" name="displayMode" id="displayModeDesktop" value="desktop">
-          <span><strong>Máy tính / màn chiếu</strong><small>Màn hình trình chiếu 1920×1080 — dùng cho TV/máy chiếu</small></span>
-        </label>
-        <label class="display-mode-option">
-          <input type="radio" name="displayMode" id="displayModeOperator" value="operator">
-          <span><strong>iPad điều khiển</strong><small>Giao diện gọn cho người điều hành thao tác trên iPad</small></span>
-        </label>
+        <div class="a-launch">
+          <button type="button" id="goLiveBtn" class="a-cta"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Bắt đầu trình chiếu</button>
+          <p>Quay sẽ lưu kết quả thật.</p>
+        </div>
       </div>
     </section>
 
-    <!-- Employee Management -->
-    <section class="admin-card" id="employeeSetup">
-      <h2>2. Danh sách nhân viên <span class="jp">/ 従業員リスト</span></h2>
-      <div class="import-row">
-        <label class="btn btn-primary file-btn">
-          Nhập từ Excel
-          <input type="file" id="adminImportInput" accept=".xlsx" hidden>
+    <!-- Event -->
+    <section class="a-panel a-split" id="eventSetup" aria-labelledby="eventHeading" hidden>
+      <header class="a-head"><h1 id="eventHeading">Sự kiện</h1></header>
+      <form id="adminSettingsForm" class="a-card a-form">
+        <h2>Tên trên màn chiếu</h2>
+        <label class="a-wide">Tên công ty
+          <input type="text" id="adminCompanyName" placeholder="VD: Condor Vietnam Co., Ltd">
         </label>
-        <button type="button" id="adminImportDriveBtn" class="btn btn-outline">
-          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-          Nhập từ Google Drive
-        </button>
-        <span class="hint">File .xlsx với cột: MNV | Họ và tên | Bộ phận</span>
-      </div>
-      <div id="adminImportSummary" class="import-summary" role="status"></div><div id="adminEmployeeImportPreview" class="prize-import-preview hidden"></div>
-      <!-- Chỉ cần cấu hình 1 lần — dùng chung cho cả import Nhân viên và
-           Giải thưởng từ Google Drive. Client ID/API Key của Google không
-           phải bí mật (Google giới hạn qua "Authorized origins" phía Google
-           Cloud Console, không qua việc giữ kín chuỗi này) nên lưu thẳng
-           trong Cài đặt là bình thường, giống mọi tích hợp Google Picker
-           chạy phía client khác. -->
-      <details class="drive-config">
-        <summary>⚙ Cấu hình Google Drive (chỉ cần làm 1 lần)</summary>
-        <div class="drive-config-body">
-          <p class="hint">Cần tạo OAuth Client ID + API Key trong Google Cloud Console (xem hướng dẫn trong README). Chỉ áp dụng khi mở ứng dụng qua Internet (không dùng được khi mở file offline).</p>
+        <label>Tên sự kiện tiếng Việt
+          <input type="text" id="adminTitleVN" placeholder="TẾT SUM VẦY 2027">
+        </label>
+        <label>Tên sự kiện tiếng Nhật
+          <input type="text" id="adminTitleJP" lang="ja" placeholder="お楽しみ抽選会">
+        </label>
+        <label>Phụ đề tiếng Việt
+          <input type="text" id="adminSubtitleVN" placeholder="LUCKY DRAW">
+        </label>
+        <label>Phụ đề tiếng Nhật
+          <input type="text" id="adminSubtitleJP" lang="ja">
+        </label>
+        <div class="a-row a-wide">
+          <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+          <span id="adminSettingsDraft" class="a-badge hidden" role="status">Có thay đổi chưa lưu</span>
+        </div>
+      </form>
+      <fieldset class="a-card a-modes">
+        <legend><h2>Màn hình trình chiếu</h2></legend>
+        <label>
+          <input type="radio" name="displayMode" id="displayModeDesktop" value="desktop">
+          <span><b>Máy tính / màn chiếu</b><small>Màn hình 1920×1080 cho TV, máy chiếu</small></span>
+        </label>
+        <label>
+          <input type="radio" name="displayMode" id="displayModeOperator" value="operator">
+          <span><b>iPad điều khiển</b><small>Giao diện gọn cho người điều hành</small></span>
+        </label>
+        <p class="a-note">Đổi lúc nào cũng được, dữ liệu vẫn giữ nguyên.</p>
+      </fieldset>
+    </section>
+
+    <!-- Employees -->
+    <section class="a-panel a-split" id="employeeSetup" aria-labelledby="employeeHeading" hidden>
+      <header class="a-head"><h1 id="employeeHeading">Nhân viên</h1>
+        <div class="a-pill"><label class="a-tool a-file"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Nhập từ Excel<input type="file" id="adminImportInput" accept=".xlsx"></label><button type="button" id="adminImportDriveBtn" class="a-tool a-drive"><svg class="ic" aria-hidden="true"><use href="#i-drive"/></svg>Google Drive</button></div>
+      </header>
+      <div id="adminImportSummary" class="a-summary" role="status"></div>
+      <section class="a-card">
+        <div class="a-spread"><h2>Danh sách</h2><span id="adminEmployeeCount" class="a-badge">0 nhân viên</span></div>
+        <input type="search" id="adminEmployeeSearch" class="a-search" aria-label="Tìm nhân viên" placeholder="Tìm theo mã, tên hoặc bộ phận">
+        <div class="admin-emp-row a-table-head"><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Trạng thái</span></div>
+        <div id="adminEmployeeList" class="a-scroll" tabindex="0" role="region" aria-label="Danh sách nhân viên"></div>
+      </section>
+      <section class="a-card a-aside">
+        <h2>Cách nhập</h2>
+        <p>File Excel (.xlsx) có ba cột <b>MNV</b>, <b>Họ và tên</b>, <b>Bộ phận</b>. Có bảng xem trước rồi mới lưu.</p>
+        <!-- Client ID và API Key của Google không phải bí mật: Google giới hạn theo
+             "Authorized origins", nên lưu trong Cài đặt là bình thường. Dùng chung cho
+             mọi nút Google Drive trên trang. -->
+        <details class="drive-config">
+          <summary>Cấu hình Google Drive (làm 1 lần)</summary>
+          <p class="a-note">Chỉ dùng khi mở app qua link web. Cách lấy hai mã này có trong README.</p>
           <label>Google Client ID
             <input type="text" id="adminGoogleClientId" placeholder="xxxxxxxx.apps.googleusercontent.com">
           </label>
@@ -146,257 +204,170 @@
             <input type="text" id="adminGoogleApiKey" placeholder="AIza...">
           </label>
           <button type="button" id="adminGoogleConfigSaveBtn" class="btn btn-outline">Lưu cấu hình</button>
-        </div>
-      </details>
-      <div class="list-toolbar">
-        <input type="search" id="adminEmployeeSearch" placeholder="Tìm theo MNV, tên, bộ phận...">
-        <span id="adminEmployeeCount" class="count-badge">0 nhân viên</span>
-        <button type="button" id="adminClearEmployeesBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ</button>
-      </div>
-      <div class="admin-table-head admin-emp-row">
-        <span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Trạng thái</span>
-      </div>
-      <div id="adminEmployeeList" class="admin-scroll-list"></div>
+        </details>
+        <div class="a-danger"><button type="button" id="adminClearEmployeesBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Xóa cả danh sách</span></button></div>
+      </section>
     </section>
 
-    <!-- Prize Management -->
-    <section class="admin-card admin-card-wide" id="prizeSetup">
-      <h2>3. Quản lý giải thưởng <span class="jp">/ 賞品管理</span></h2>
-
-      <div class="import-row">
-        <label class="btn btn-primary file-btn">
-          Nhập giải từ Excel
-          <input type="file" id="adminPrizeImportInput" accept=".xlsx" hidden>
+    <!-- Prizes -->
+    <section class="a-panel a-split" id="prizeSetup" aria-labelledby="prizeHeading" hidden>
+      <header class="a-head"><h1 id="prizeHeading">Giải thưởng</h1>
+        <div class="a-pill"><label class="a-tool a-file"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Nhập từ Excel<input type="file" id="adminPrizeImportInput" accept=".xlsx"></label><button type="button" id="adminPrizeImportDriveBtn" class="a-tool a-drive"><svg class="ic" aria-hidden="true"><use href="#i-drive"/></svg>Google Drive</button><button type="button" id="adminPrizeTemplateBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Tải mẫu Excel</button></div>
+      </header>
+      <div id="adminPrizeImportSummary" class="a-summary" role="status"></div>
+      <div id="adminPrizeImportPreview" class="a-card a-full hidden"></div>
+      <section class="a-card a-pool">
+        <div class="a-spread"><h2>Thứ tự quay</h2><span id="adminPrizeRemaining" class="a-badge"></span></div>
+        <div id="adminPrizeList"></div>
+        <div class="a-spread a-pool-foot"><b id="adminPrizeTotal"></b><span>Chọn Sửa để đổi hoặc xóa giải.</span></div>
+      </section>
+      <form id="adminPrizeForm" class="a-card a-form a-prize-form">
+        <h2 id="adminPrizeFormTitle">Thêm giải mới</h2>
+        <label>Tên giải tiếng Việt *
+          <input type="text" id="adminPrizeNameVN" placeholder="GIẢI ĐẶC BIỆT" required>
         </label>
-        <button type="button" id="adminPrizeImportDriveBtn" class="btn btn-outline">
-          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-          Nhập từ Google Drive
-        </button>
-        <button type="button" id="adminPrizeTemplateBtn" class="btn btn-outline">Tải file Excel mẫu</button>
-        <span class="hint">Cột: STT | Tên giải | Chi tiết giải | Số lượng</span>
-      </div>
-      <div id="adminPrizeImportSummary" class="import-summary"></div>
-      <div id="adminPrizeImportPreview" class="prize-import-preview hidden"></div>
-
-      <form id="adminPrizeForm" class="admin-form prize-form">
-        <div class="form-row">
-          <label>Tên giải - Tiếng Việt
-            <input type="text" id="adminPrizeNameVN" placeholder="GIẢI ĐẶC BIỆT" required>
-          </label>
-          <label>Tên giải - Tiếng Nhật
-            <input type="text" id="adminPrizeNameJP" placeholder="特賞">
-          </label>
-          <label class="qty-field">Số lượng người trúng
-            <input type="number" id="adminPrizeQuantity" min="1" value="1" required>
-          </label>
-        </div>
-        <label>Chi tiết giải (mô tả món quà)
+        <label>Tên giải tiếng Nhật
+          <input type="text" id="adminPrizeNameJP" lang="ja" placeholder="特賞">
+        </label>
+        <label class="a-qty">Số suất *
+          <input type="number" id="adminPrizeQuantity" min="1" value="1" required>
+        </label>
+        <label class="a-wide">Chi tiết giải
           <input type="text" id="adminPrizeDescription" placeholder="VD: Tivi Sony 55 inch 4K">
         </label>
-        <div class="form-actions">
+        <div class="a-row a-wide">
           <button type="submit" id="adminPrizeSubmitBtn" class="btn btn-primary">+ Thêm giải</button>
           <button type="button" id="adminPrizeCancelEditBtn" class="btn btn-outline">Hủy</button>
         </div>
+        <div class="a-danger a-wide hidden" id="adminPrizeDanger"><button type="button" id="adminPrizeDeleteBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Xóa giải</span></button></div>
       </form>
-      <div id="adminPrizeList" class="admin-scroll-list prize-list"></div>
+      <p class="a-note a-full">Cột Excel gồm STT, Tên giải, Chi tiết giải và Số lượng.</p>
     </section>
 
-    <!-- Branding: Logo + Background -->
-    <section class="admin-card admin-card-wide" id="brandingSetup">
-      <h2>4. Logo và nền sân khấu <span class="jp">/ ブランディング</span></h2>
-
-      <h3 class="admin-subhead">Logo</h3>
-      <div class="logo-upload-row">
-        <img id="adminLogoPreview" class="logo-preview hidden" alt="Logo công ty">
-        <label class="btn btn-outline file-btn">
-          Tải logo lên
-          <input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml" hidden>
-        </label>
-        <button type="button" id="adminLogoDriveBtn" class="btn btn-outline">
-          <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-          Chọn từ Google Drive
-        </button>
-        <span class="hint">Máy tính: PNG, JPG hoặc SVG (tối đa 5MB) — Google Drive: PNG, JPG hoặc WEBP</span>
-      </div>
-      <div id="adminLogoDriveError" class="text-error hint"></div>
-      <div id="adminLogoDrivePreviewWrap" class="drive-media-preview hidden">
-        <img id="adminLogoDrivePreviewImg" class="drive-media-preview-img" alt="Xem trước logo từ Google Drive">
-        <div class="drive-media-preview-actions">
-          <button type="button" id="adminLogoDriveApplyBtn" class="btn btn-primary">Áp dụng</button>
-          <button type="button" id="adminLogoDriveCancelBtn" class="btn btn-outline">Hủy</button>
+    <!-- Branding: logo + background -->
+    <section class="a-panel a-split" id="brandingSetup" aria-labelledby="brandingHeading" hidden>
+      <header class="a-head"><h1 id="brandingHeading">Logo và nền</h1></header>
+      <section class="a-card">
+        <div class="a-spread"><h2>Ảnh nền sân khấu</h2><span id="adminBgStatus" class="a-badge"></span></div>
+        <div class="bg-preview-frame">
+          <div class="stage-bg-image" id="adminBgPreviewImage"></div>
+          <div class="stage-bg-overlay overlay-dark" id="adminBgPreviewOverlayDark"></div>
+          <div class="stage-bg-overlay overlay-red" id="adminBgPreviewOverlayRed"></div>
+          <div class="stage-bg-overlay overlay-gold" id="adminBgPreviewOverlayGold"></div>
+          <div class="stage-bg-vignette" id="adminBgPreviewVignette"></div>
+          <div class="bg-preview-prize-mock" id="backgroundPreviewText"></div>
         </div>
-      </div>
-
-      <div class="admin-divider" aria-hidden="true"></div>
-
-      <h3 class="admin-subhead">Ảnh nền sân khấu</h3>
-      <div class="bg-admin-grid">
-        <div class="bg-admin-controls">
-          <div class="import-row">
-            <label class="btn btn-primary file-btn">
-              Tải ảnh nền lên
-              <input type="file" id="adminBgInput" accept="image/png,image/jpeg,image/webp" hidden>
-            </label>
-            <button type="button" id="adminBgDriveBtn" class="btn btn-outline">
-              <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-              Chọn từ Google Drive
-            </button>
-            <button type="button" id="adminBgResetBtn" class="btn btn-outline btn-danger-outline">Về nền mặc định</button>
-          </div>
-          <span id="adminBgStatus" class="hint">Đang dùng nền Tết mặc định (chưa tải ảnh)</span>
-          <span class="hint">PNG, JPG hoặc WEBP — khuyến nghị 1920×1080 (16:9), tối đa 8MB</span>
-
-          <div id="adminBgDriveError" class="text-error hint"></div>
-          <div id="adminBgDriveWarning" class="callout-warn hint hidden">Khuyến nghị sử dụng ảnh nền 1920×1080 (16:9) để có chất lượng hiển thị tốt nhất.</div>
-          <div id="adminBgDrivePreviewWrap" class="drive-media-preview hidden">
-            <img id="adminBgDrivePreviewImg" class="drive-media-preview-img drive-media-preview-img-wide" alt="Xem trước background từ Google Drive">
-            <div class="drive-media-preview-actions">
-              <button type="button" id="adminBgDriveApplyBtn" class="btn btn-primary">Áp dụng</button>
-              <button type="button" id="adminBgDriveCancelBtn" class="btn btn-outline">Hủy</button>
-            </div>
-          </div>
-
+        <div class="a-row">
+          <label class="btn btn-outline a-file"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Tải ảnh nền lên<input type="file" id="adminBgInput" accept="image/png,image/jpeg,image/webp"></label>
+          <button type="button" id="adminBgDriveBtn" class="btn btn-outline a-drive"><svg class="ic" aria-hidden="true"><use href="#i-drive"/></svg>Google Drive</button>
+          <button type="button" id="adminBgResetBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Về nền mặc định</button>
+        </div>
+        <p class="a-note">Ảnh PNG, JPG hoặc WEBP, nên dùng 1920×1080, tối đa 8 MB. Bấm “Xem trước” ở Tổng quan để xem đúng màn hình thật.</p>
+        <div id="adminBgDriveError" class="text-error"></div>
+        <div id="adminBgDriveWarning" class="a-note hidden">Ảnh này không đúng tỷ lệ 16:9 nên có thể bị cắt. Nên dùng ảnh 1920×1080.</div>
+        <div id="adminBgDrivePreviewWrap" class="a-drive-preview hidden">
+          <img id="adminBgDrivePreviewImg" alt="Ảnh nền vừa chọn từ Google Drive">
+          <div class="a-row"><button type="button" id="adminBgDriveApplyBtn" class="btn btn-primary">Áp dụng</button><button type="button" id="adminBgDriveCancelBtn" class="btn btn-outline">Hủy</button></div>
+        </div>
+        <div class="a-form">
           <label>Mức làm nền dễ đọc chữ
             <select id="backgroundPreset"><option value="">Tùy chỉnh</option><option value="light">Ảnh sáng</option><option value="dark">Ảnh tối</option><option value="busy">Ảnh nhiều chi tiết</option></select>
           </label>
-          <label>Chế độ hiển thị
+          <label>Cách đặt ảnh
             <select id="adminBgFitMode">
               <option value="cover">Phủ toàn màn hình</option>
               <option value="contain">Hiện toàn bộ ảnh</option>
               <option value="center">Giữ nguyên kích thước, căn giữa</option>
             </select>
           </label>
-
-          <details class="drive-config bg-advanced">
-            <summary>Tinh chỉnh vị trí và lớp phủ</summary>
-            <div class="drive-config-body">
-          <div class="bg-position-row">
-            <span class="bg-field-label">Vị trí nhanh</span>
-            <div class="bg-position-presets">
-              <button type="button" class="btn-icon" data-pos="50,0">Trên</button>
-              <button type="button" class="btn-icon" data-pos="50,50">Giữa</button>
-              <button type="button" class="btn-icon" data-pos="50,100">Dưới</button>
-            </div>
-          </div>
-          <label class="bg-slider-label">Vị trí ngang (X): <span id="adminBgPosXValue">50%</span>
-            <input type="range" id="adminBgPosX" min="0" max="100" value="50">
-          </label>
-          <label class="bg-slider-label">Vị trí dọc (Y): <span id="adminBgPosYValue">50%</span>
-            <input type="range" id="adminBgPosY" min="0" max="100" value="50">
-          </label>
-          <label class="bg-slider-label">Lớp phủ tối: <span id="adminBgDarkValue">45%</span>
-            <input type="range" id="adminBgDark" min="0" max="80" value="45">
-          </label>
-          <label class="bg-slider-label">Lớp phủ đỏ: <span id="adminBgRedValue">0%</span>
-            <input type="range" id="adminBgRed" min="0" max="50" value="0">
-          </label>
-          <label class="bg-slider-label">Ánh vàng: <span id="adminBgGoldValue">10%</span>
-            <input type="range" id="adminBgGold" min="0" max="30" value="10">
-          </label>
-          <label class="bg-slider-label">Tối viền: <span id="adminBgVignetteValue">35%</span>
-            <input type="range" id="adminBgVignette" min="0" max="100" value="35">
-          </label>
-            </div>
-          </details>
         </div>
-
-        <div class="bg-admin-preview">
-          <div class="bg-preview-frame">
-            <div class="stage-bg-image" id="adminBgPreviewImage"></div>
-            <div class="stage-bg-overlay overlay-dark" id="adminBgPreviewOverlayDark"></div>
-            <div class="stage-bg-overlay overlay-red" id="adminBgPreviewOverlayRed"></div>
-            <div class="stage-bg-overlay overlay-gold" id="adminBgPreviewOverlayGold"></div>
-            <div class="stage-bg-vignette" id="adminBgPreviewVignette"></div>
-            <div class="bg-preview-wheel-mock" aria-hidden="true"></div>
-            <div class="bg-preview-prize-mock" id="backgroundPreviewText"></div>
+        <details>
+          <summary>Tinh chỉnh vị trí và lớp phủ</summary>
+          <div class="a-row bg-position-presets"><span>Vị trí nhanh</span>
+            <button type="button" class="btn btn-outline" data-pos="50,0">Trên</button>
+            <button type="button" class="btn btn-outline" data-pos="50,50">Giữa</button>
+            <button type="button" class="btn btn-outline" data-pos="50,100">Dưới</button>
           </div>
-          <p class="hint">Xem trước bố cục nền 16:9. Dùng “Xem trước màn hình thật” để kiểm tra đầy đủ.</p>
+          <div class="a-form">
+            <label>Vị trí ngang <output id="adminBgPosXValue">50%</output>
+              <input type="range" id="adminBgPosX" min="0" max="100" value="50">
+            </label>
+            <label>Vị trí dọc <output id="adminBgPosYValue">50%</output>
+              <input type="range" id="adminBgPosY" min="0" max="100" value="50">
+            </label>
+            <label>Lớp phủ tối <output id="adminBgDarkValue">45%</output>
+              <input type="range" id="adminBgDark" min="0" max="80" value="45">
+            </label>
+            <label>Lớp phủ đỏ <output id="adminBgRedValue">0%</output>
+              <input type="range" id="adminBgRed" min="0" max="50" value="0">
+            </label>
+            <label>Ánh vàng <output id="adminBgGoldValue">10%</output>
+              <input type="range" id="adminBgGold" min="0" max="30" value="10">
+            </label>
+            <label>Tối viền <output id="adminBgVignetteValue">35%</output>
+              <input type="range" id="adminBgVignette" min="0" max="100" value="35">
+            </label>
+          </div>
+        </details>
+      </section>
+      <section class="a-card a-aside">
+        <h2>Logo công ty</h2>
+        <p>Hiện trên bảng tên giải, bên cạnh biển Condor có sẵn. Không bắt buộc.</p>
+        <img id="adminLogoPreview" class="a-logo-preview hidden" alt="Logo công ty đang dùng">
+        <div class="a-row">
+          <label class="btn btn-outline a-file"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Tải logo lên<input type="file" id="adminLogoInput" accept="image/png,image/jpeg,image/svg+xml"></label>
+          <button type="button" id="adminLogoDriveBtn" class="btn btn-outline a-drive"><svg class="ic" aria-hidden="true"><use href="#i-drive"/></svg>Google Drive</button>
         </div>
-      </div>
+        <p class="a-note">PNG, JPG hoặc SVG, tối đa 5 MB. Từ Google Drive: PNG, JPG hoặc WEBP.</p>
+        <div id="adminLogoDriveError" class="text-error"></div>
+        <div id="adminLogoDrivePreviewWrap" class="a-drive-preview hidden">
+          <img id="adminLogoDrivePreviewImg" alt="Logo vừa chọn từ Google Drive">
+          <div class="a-row"><button type="button" id="adminLogoDriveApplyBtn" class="btn btn-primary">Áp dụng</button><button type="button" id="adminLogoDriveCancelBtn" class="btn btn-outline">Hủy</button></div>
+        </div>
+      </section>
     </section>
 
     <!-- Audio -->
-    <section class="admin-card admin-card-wide" id="audioSetup">
-      <h2>5. Âm thanh <span class="jp">/ 音声</span></h2>
-      <div class="audio-upload-grid">
-        <div class="audio-upload-item">
-          <strong>Nhạc nền</strong>
-          <label class="btn btn-outline file-btn">Tải file lên
-            <input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <button type="button" id="adminAudioDriveBtn_background" class="btn btn-outline">
-            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-            Google Drive
-          </button>
-          <span id="adminAudioStatus_background" class="hint">Chưa có (dùng âm mặc định)</span>
-          <div id="adminAudioDriveError_background" class="text-error hint"></div>
-          <div id="adminAudioDrivePreviewWrap_background" class="drive-media-preview hidden">
-            <audio id="adminAudioDrivePreviewPlayer_background" controls preload="none"></audio>
-            <div class="drive-media-preview-actions">
-              <button type="button" id="adminAudioDriveApplyBtn_background" class="btn btn-primary">Áp dụng</button>
-              <button type="button" id="adminAudioDriveCancelBtn_background" class="btn btn-outline">Hủy</button>
-            </div>
-          </div>
+    <section class="a-panel a-thirds" id="audioSetup" aria-labelledby="audioHeading" hidden>
+      <header class="a-head"><h1 id="audioHeading">Âm thanh</h1></header>
+      <section class="a-card"><h2>Đếm ngược</h2><div class="sound-list" id="soundList_countdown"></div></section>
+      <section class="a-card"><h2>Chiến thắng</h2><div class="sound-list" id="soundList_victory"></div></section>
+      <section class="a-card a-aside">
+        <h2>Nhạc nền</h2>
+        <p id="adminAudioStatus_background" class="a-badge"></p>
+        <p>Phát trong lúc trình chiếu, tự nhỏ lại khi quay. Không bắt buộc.</p>
+        <div class="a-row">
+          <label class="btn btn-outline a-file"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg>Tải nhạc lên<input type="file" id="adminAudioInput_background" accept=".mp3,.wav,.ogg,audio/*"></label>
+          <button type="button" id="adminAudioDriveBtn_background" class="btn btn-outline a-drive"><svg class="ic" aria-hidden="true"><use href="#i-drive"/></svg>Google Drive</button>
         </div>
-        <div class="audio-upload-item">
-          <strong>Âm đếm ngược</strong>
-          <label class="btn btn-outline file-btn">Tải file lên
-            <input type="file" id="adminAudioInput_countdown" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <button type="button" id="adminAudioDriveBtn_countdown" class="btn btn-outline">
-            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-            Google Drive
-          </button>
-          <span id="adminAudioStatus_countdown" class="hint">Chưa có (dùng âm mặc định)</span>
-          <div id="adminAudioDriveError_countdown" class="text-error hint"></div>
-          <div id="adminAudioDrivePreviewWrap_countdown" class="drive-media-preview hidden">
-            <audio id="adminAudioDrivePreviewPlayer_countdown" controls preload="none"></audio>
-            <div class="drive-media-preview-actions">
-              <button type="button" id="adminAudioDriveApplyBtn_countdown" class="btn btn-primary">Áp dụng</button>
-              <button type="button" id="adminAudioDriveCancelBtn_countdown" class="btn btn-outline">Hủy</button>
-            </div>
-          </div>
+        <p class="a-note">MP3, WAV hoặc OGG, tối đa 15 MB.</p>
+        <div id="adminAudioDriveError_background" class="text-error"></div>
+        <div id="adminAudioDrivePreviewWrap_background" class="a-drive-preview hidden">
+          <audio id="adminAudioDrivePreviewPlayer_background" controls preload="none"></audio>
+          <div class="a-row"><button type="button" id="adminAudioDriveApplyBtn_background" class="btn btn-primary">Áp dụng</button><button type="button" id="adminAudioDriveCancelBtn_background" class="btn btn-outline">Hủy</button></div>
         </div>
-        <div class="audio-upload-item">
-          <strong>Âm chiến thắng</strong>
-          <label class="btn btn-outline file-btn">Tải file lên
-            <input type="file" id="adminAudioInput_victory" accept=".mp3,.wav,.ogg,audio/*" hidden>
-          </label>
-          <button type="button" id="adminAudioDriveBtn_victory" class="btn btn-outline">
-            <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 15H3z"/><path d="M8.3 15h7.4"/></svg>
-            Google Drive
-          </button>
-          <span id="adminAudioStatus_victory" class="hint">Chưa có (dùng âm mặc định)</span>
-          <div id="adminAudioDriveError_victory" class="text-error hint"></div>
-          <div id="adminAudioDrivePreviewWrap_victory" class="drive-media-preview hidden">
-            <audio id="adminAudioDrivePreviewPlayer_victory" controls preload="none"></audio>
-            <div class="drive-media-preview-actions">
-              <button type="button" id="adminAudioDriveApplyBtn_victory" class="btn btn-primary">Áp dụng</button>
-              <button type="button" id="adminAudioDriveCancelBtn_victory" class="btn btn-outline">Hủy</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="hint">Âm hiệu ứng (quay bánh xe, công bố) hiện do trình duyệt tự tạo trực tiếp, không phải file — chưa có khe cấu hình riêng để thay bằng file ngoài.</p>
+      </section>
+      <p class="a-note a-full">Bấm tên để nghe thử, bấm lại để dừng. Mỗi lượt quay, app tự chọn một âm đếm ngược và một âm chiến thắng, dùng hết 5 âm mới lặp lại.</p>
     </section>
 
-    <!-- Draw Results -->
-    <section class="admin-card admin-card-wide" id="resultsSetup">
-      <h2>6. Kết quả quay thưởng <span class="jp">/ 抽選結果</span></h2>
-      <div class="list-toolbar">
-        <span id="adminResultsCount" class="count-badge">0 người đã trúng</span>
-        <button type="button" id="adminExportBtn" class="btn btn-gold">Xuất kết quả ra Excel</button>
-      </div>
-      <div class="admin-table-head admin-result-row">
-        <span>Giải</span><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Thời gian</span>
-      </div>
-      <div id="adminResultsList" class="admin-scroll-list"></div>
-      <details class="data-danger"><summary>Quản lý dữ liệu & đặt lại</summary><p>Thao tác xóa không thể hoàn tác. Hãy sao lưu sự kiện trước khi tiếp tục.</p><div class="reset-row">
-        <button type="button" id="adminResetResultsBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ kết quả</button>
-        <button type="button" id="adminResetAllBtn" class="btn btn-outline btn-danger-outline">Xóa toàn bộ dữ liệu</button>
-      </div></details>
+    <!-- Results -->
+    <section class="a-panel" id="resultsSetup" aria-labelledby="resultsHeading" hidden>
+      <header class="a-head"><h1 id="resultsHeading">Kết quả</h1><span id="adminResultsCount" class="a-badge">0 người đã trúng</span>
+        <div class="a-pill"><button type="button" id="adminExportBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Xuất ra Excel</button></div>
+      </header>
+      <section class="a-card">
+        <div class="admin-result-row a-table-head"><span>Giải</span><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Thời gian</span><span></span></div>
+        <div id="adminResultsList" class="a-scroll" tabindex="0" role="region" aria-label="Danh sách kết quả"></div>
+      </section>
+      <details class="a-card a-reset">
+        <summary>Xóa dữ liệu, làm lại từ đầu</summary>
+        <p>Đã xóa thì không lấy lại được. Hãy bấm Sao lưu trước.</p>
+        <div class="a-row">
+          <button type="button" id="adminResetResultsBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Xóa toàn bộ kết quả</button>
+          <button type="button" id="adminResetAllBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Xóa toàn bộ dữ liệu</button>
+        </div>
+      </details>
     </section>
-
   </div>
 </section>
 
@@ -557,6 +528,7 @@
 <script src="js/excel.js"></script>
 <script src="js/wheel.js"></script>
 <script src="js/lottery.js"></script>
+<script src="js/sounds.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/stage-goat.js"></script>

@@ -51,38 +51,6 @@
    never show a redundant button; the compact tier below reveals it. */
 .results-view-btn { display: none; }
 .employee-modal { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.admin-topbar {
-  padding-top: max(22px, env(safe-area-inset-top));
-  padding-left: max(36px, env(safe-area-inset-left));
-  padding-right: max(36px, env(safe-area-inset-right));
-}
-.admin-grid { padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 30px)); }
-
-/* Data tables (employee list, draw results) use fixed pixel columns that
-   were only ever sized for desktop — found via real testing that this was
-   the one place still forcing the whole PAGE to overflow horizontally at
-   phone widths (~375-430px). The header row is a separate sibling element
-   from the scrollable body (index.html), so a scroll-container fix would
-   need the two to scroll in lockstep; shrinking the columns to genuinely
-   fit instead is simpler and keeps header/body aligned for free. */
-@media (max-width: 480px) {
-  .admin-table-head.admin-emp-row, .admin-emp-row {
-    grid-template-columns: 46px 1fr 64px 44px;
-    font-size: 11px;
-    gap: 6px;
-  }
-  .admin-table-head.admin-result-row, .admin-result-row {
-    grid-template-columns: 54px 48px 1fr 64px;
-    font-size: 10px;
-    gap: 4px;
-  }
-  /* "Thời gian" (draw timestamp) is the least essential column at this
-     width — dropped rather than squeezed illegibly; still exported in
-     full via Excel export, which is the record of truth anyway. */
-  .admin-result-row > :last-child, .admin-table-head.admin-result-row > :last-child {
-    display: none;
-  }
-}
 
 /* ---------------------------------------------------------------------- */
 /* 3. Touch ergonomics — any real touchscreen, iPad or iPhone, regardless  */

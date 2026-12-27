@@ -26,11 +26,12 @@
   function framing(win) {
     var key = win ? 'win' : 'idle'; if (frames[key]) return frames[key];
     var v = Stage3D.views[layoutName()], W = global.innerWidth, H = global.innerHeight, r = room || { top: H * 0.27, bottom: H * 0.9, win: H * 0.9 }, floor = win ? r.win : r.bottom;
-    var tall = v.top - v.low, unit = win ? Math.min(H / v.h, W / v.minW) : Math.max(1, Math.min((r.bottom - r.top) / tall, W / v.span));
+    var tall = v.top - v.low, unit = win ? Math.min(H / v.h, W / v.minW) : Math.max(1, Math.min((r.bottom - r.top) / tall, W / v.span, r.bottom / (v.sky - v.low)));
     // Winner: step back when a long name needs the height, so the goat's horns stay below it. Pictures must still cover the screen.
     if (win && r.text) unit = Math.max(unit * 0.7, in3d() ? 0 : W / v.stillWin[0], in3d() ? 0 : H / (v.stillWin[2] - v.stillWin[1]), Math.min(unit, (r.win - r.text - 6) / (4.75 * v.hero - v.low)));
-    var spare = win ? 0 : Math.max(0, (r.bottom - r.top) / unit - tall);
-    return (frames[key] = { unit: unit, h: H / unit, y: v.low - (H - floor) / unit + H / unit / 2 - spare / 4 });
+    // Lift the set into spare room, but never so far that the logo board leaves the screen.
+    var lift = win ? 0 : Math.max(0, Math.min(((r.bottom - r.top) / unit - tall) / 4, r.bottom / unit + v.low - v.sky));
+    return (frames[key] = { unit: unit, h: H / unit, y: v.low - (H - floor) / unit + H / unit / 2 - lift });
   }
   function layPictures() {
     var v = Stage3D.views[layoutName()], W = global.innerWidth, H = global.innerHeight;

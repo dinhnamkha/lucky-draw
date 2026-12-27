@@ -260,9 +260,3 @@ body.has-custom-bg.has-3d #liveDrawView :is(.reveal-status, .yield-prize-btn, .r
   #liveDrawView :is(.s27-nav, .s27-tools) { min-height: 42px; padding: 0 4px; }
   .s27-tool { min-width: 38px; min-height: 40px; padding: 0 3px; }
 }
-
-/* ---------- Admin ---------- */
-#adminSettingsForm > .btn { align-self: flex-start; }
-.bg-preview-frame { background: url(../assets/stage/wide.jpg) center / cover; }
-body:not(.has-custom-bg) .bg-preview-frame > :not(.bg-preview-prize-mock) { display: none; }
-body:not(.has-custom-bg) .bg-preview-prize-mock, body:not(.has-custom-bg) .bg-preview-prize-mock span { color: var(--deep); text-shadow: none; }

@@ -45,6 +45,10 @@
   }
 
   var pickerApiLoaded = false;
+  function requireWeb() {
+    if (global.location.protocol === 'file:') throw new Error('Google Drive chỉ dùng được khi mở app qua link web. Ở bản trên máy, hãy chọn file từ máy.');
+  }
+
   function ensureGoogleApisLoaded() {
     return Promise.all([loadScriptOnce(GIS_SRC), loadScriptOnce(GAPI_SRC)]).then(function () {
       if (pickerApiLoaded) return;
@@ -139,8 +143,9 @@
    * @returns {Promise<File|null>}
    */
   async function pickExcelFileFromDrive(clientId, apiKey) {
+    requireWeb();
     if (!clientId || !apiKey) {
-      throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục "⚙ Cấu hình Google Drive" ở phần Danh sách nhân viên.');
+      throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục “Cấu hình Google Drive” ở trang Nhân viên.');
     }
     if (!navigator.onLine) {
       throw new Error('Không có kết nối Internet — tính năng Nhập từ Google Drive cần mạng.');
@@ -225,8 +230,9 @@
    * @returns {Promise<{blob: Blob, mimeType: string, name: string}|null>}
    */
   async function pickMediaFileFromDrive(clientId, apiKey, opts) {
+    requireWeb();
     if (!clientId || !apiKey) {
-      throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục "⚙ Cấu hình Google Drive" ở phần Danh sách nhân viên.');
+      throw new Error('Chưa cấu hình Google Client ID / API Key — mở mục “Cấu hình Google Drive” ở trang Nhân viên.');
     }
     if (!navigator.onLine) {
       throw new Error('Không có kết nối Internet — tính năng Google Drive cần mạng.');

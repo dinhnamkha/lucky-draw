@@ -1,10 +1,9 @@
 /*
  * audio.js
- * All sound for the draw. Works out of the box with procedurally generated
- * tones (no shipped audio files needed) but happily swaps in admin-uploaded
- * .mp3/.wav/.ogg files for background music, countdown ticks, and the
- * victory sting. Everything routes through one AudioContext + gain graph so
- * volume/mute apply uniformly and nothing overlaps itself.
+ * All sound for the draw: the ten countdown and victory cues from js/sounds.js,
+ * dealt so every turn sounds different, a short generated click for each wheel
+ * segment, and optional background music uploaded by the admin. Cues and clicks
+ * run through one AudioContext + gain graph so volume and mute apply to all.
  */
 (function (global) {
   'use strict';
@@ -16,7 +15,8 @@
   var musicEl = null; // <audio> element used for uploaded background music (loops, streams from Blob)
   var muted = false;
   var volume = 0.7;
-  var customBuffers = { countdown: null, victory: null };
+  var musicDuck = 1, duckTimer = null; // uploaded music steps back while a cue plays
+  var buffers = {}, playing = []; // decoded cues by id; cues sounding now
   var backgroundBlobUrl = null;
 
   // Sound is decorative everywhere it's called from — most critically, from
@@ -38,8 +38,9 @@
         sfxGain.connect(masterGain);
         masterGain.connect(ctx.destination);
         applyVolume();
+        decodeCues();
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') Promise.resolve(ctx.resume()).catch(function () { /* needs a user gesture first */ });
     } catch (e) { ctx = null; }
     return ctx;
   }
@@ -49,7 +50,7 @@
     masterGain.gain.value = muted ? 0 : volume;
   }
 
-  // --- Procedural fallback sounds (Web Audio oscillators, zero asset files) ---
+  // --- Generated click (Web Audio oscillator, no file) ---
   function beep(freq, duration, type, startDelay, gainPeak) {
     ensureContext();
     if (!ctx) return;
@@ -67,58 +68,76 @@
     osc.stop(t0 + duration + 0.05);
   }
 
-  function playCountdownTick() {
-    if (customBuffers.countdown) { playBuffer(customBuffers.countdown); return; }
-    beep(880, 0.18, 'square', 0, 0.4);
+  // --- Countdown and victory cues ---
+  // One after another: ten short decodes off the main thread, long before the first one is needed.
+  function decodeCues() {
+    var list = DRAW_SOUNDS.countdown.concat(DRAW_SOUNDS.victory);
+    list.reduce(function (before, cue) {
+      return before.then(function () {
+        return new Promise(function (resolve) {
+          var raw = atob(cue.mp3), bytes = new Uint8Array(raw.length);
+          for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          ctx.decodeAudioData(bytes.buffer, function (buffer) { buffers[cue.id] = buffer; resolve(); }, resolve);
+        });
+      }).catch(function () { /* this cue stays silent, the others still play */ });
+    }, Promise.resolve());
   }
 
-  function playVictoryFanfare() {
-    if (customBuffers.victory) { playBuffer(customBuffers.victory); return; }
+  // Each list is dealt like a shuffled deck: all five are heard before one comes back, and never the
+  // same one twice in a row. The decks are remembered, so a reload mid-event does not start over.
+  var DECK_KEY = 'lucky-draw-sound-decks', decks = { countdown: [], victory: [] }, last = {};
+  try { var kept = JSON.parse(localStorage.getItem(DECK_KEY)); if (kept) { decks = { countdown: [].concat(kept.decks.countdown), victory: [].concat(kept.decks.victory) }; last = kept.last || {}; } } catch (e) { /* start with new decks */ }
+  function dealCue(kind, usable) {
+    var all = DRAW_SOUNDS[kind].map(function (cue) { return cue.id; }).filter(usable || function () { return true; });
+    var deck = decks[kind].filter(function (id) { return all.indexOf(id) >= 0; });
+    if (!all.length) return null;
+    if (!deck.length) {
+      deck = all.slice();
+      for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+      if (deck[0] === last[kind]) deck.push(deck.shift());
+    }
+    last[kind] = deck.shift(); decks[kind] = deck;
+    try { localStorage.setItem(DECK_KEY, JSON.stringify({ decks: decks, last: last })); } catch (e) { /* private window: remembered until reload */ }
+    return last[kind];
+  }
+
+  function playCue(id, onEnd) {
     ensureContext();
-    var notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6 — simple triumphant arpeggio
-    notes.forEach(function (f, i) { beep(f, 0.5, 'triangle', i * 0.12, 0.45); });
+    if (!ctx || !buffers[id]) return false;
+    var cue = DRAW_SOUNDS.countdown.concat(DRAW_SOUNDS.victory).find(function (c) { return c.id === id; });
+    var item = { src: ctx.createBufferSource(), gain: ctx.createGain() };
+    item.src.buffer = buffers[id]; item.src.connect(item.gain); item.gain.connect(sfxGain);
+    item.src.onended = function () { playing = playing.filter(function (p) { return p !== item; }); if (!playing.length) duckMusic(1); if (onEnd) onEnd(); };
+    playing.push(item); duckMusic(0.25);
+    item.src.start(0, cue.lead);
+    return true;
   }
-
-  function playRevealChime() {
-    if (customBuffers.countdown) return;
-    beep(660, 0.4, 'sine', 0, 0.3);
+  function ready(id) { return !!buffers[id]; }
+  function playCountdown() { return playCue(dealCue('countdown', ready)); }
+  function playVictory() { return playCue(dealCue('victory', ready)); }
+  // A new turn or leaving Live Draw: whatever still rings fades out instead of running into the next sound.
+  function stopCues() {
+    playing.forEach(function (item) {
+      if (item.fading) return;
+      item.fading = true;
+      try {
+        item.gain.gain.setValueAtTime(1, ctx.currentTime); item.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.35);
+        item.src.stop(ctx.currentTime + 0.4);
+      } catch (e) { /* already ended */ }
+    });
+  }
+  function duckMusic(to) {
+    clearInterval(duckTimer);
+    if (!musicEl) { musicDuck = to; return; }
+    duckTimer = setInterval(function () {
+      musicDuck += Math.max(-0.12, Math.min(0.04, to - musicDuck)); if (Math.abs(to - musicDuck) < 0.005) { musicDuck = to; clearInterval(duckTimer); }
+      musicEl.volume = volume * musicDuck;
+    }, 40);
   }
 
   // Short, quiet click for each wheel segment the pointer crosses while spinning.
   function playWheelTick() {
     beep(1400, 0.05, 'square', 0, 0.18);
-  }
-
-  // Distinct "lock-in" sound for the moment the wheel settles exactly on the winner.
-  function playWheelLockIn() {
-    ensureContext();
-    beep(392, 0.22, 'triangle', 0, 0.4);
-    beep(587.33, 0.3, 'triangle', 0.05, 0.4);
-  }
-
-  function playBuffer(audioBuffer) {
-    ensureContext();
-    if (!ctx) return;
-    var src = ctx.createBufferSource();
-    src.buffer = audioBuffer;
-    src.connect(sfxGain);
-    src.start();
-  }
-
-  async function decodeUploadedAudio(blob) {
-    ensureContext();
-    if (!ctx) throw new Error('Trình duyệt này không hỗ trợ phát âm thanh.');
-    var arrayBuffer = await blob.arrayBuffer();
-    return new Promise(function (resolve, reject) {
-      ctx.decodeAudioData(arrayBuffer.slice(0), resolve, reject);
-    });
-  }
-
-  async function setCountdownSound(blob) {
-    customBuffers.countdown = blob ? await decodeUploadedAudio(blob) : null;
-  }
-  async function setVictorySound(blob) {
-    customBuffers.victory = blob ? await decodeUploadedAudio(blob) : null;
   }
 
   function setBackgroundMusic(blob) {
@@ -136,13 +155,13 @@
     }
     backgroundBlobUrl = URL.createObjectURL(blob);
     musicEl.src = backgroundBlobUrl;
-    musicEl.volume = volume; musicEl.muted = muted;
+    musicEl.volume = volume * musicDuck; musicEl.muted = muted;
   }
 
   function playBackgroundMusic() {
     ensureContext();
     if (musicEl && musicEl.src) {
-      musicEl.volume = volume;
+      musicEl.volume = volume * musicDuck;
       musicEl.play().catch(function () { /* needs a user gesture first; ignored */ });
     }
   }
@@ -160,19 +179,18 @@
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
     applyVolume();
-    if (musicEl) musicEl.volume = volume; // HTMLAudioElement is separate from the synthesized SFX gain graph
+    if (musicEl) musicEl.volume = volume * musicDuck; // HTMLAudioElement is separate from the synthesized SFX gain graph
   }
   function getVolume() { return volume; }
 
   global.AudioSystem = {
     ensureContext: ensureContext,
-    playCountdownTick: playCountdownTick,
-    playVictoryFanfare: playVictoryFanfare,
-    playRevealChime: playRevealChime,
+    playCountdown: playCountdown,
+    playVictory: playVictory,
+    playCue: playCue,
+    stopCues: stopCues,
+    dealCue: dealCue,
     playWheelTick: playWheelTick,
-    playWheelLockIn: playWheelLockIn,
-    setCountdownSound: setCountdownSound,
-    setVictorySound: setVictorySound,
     setBackgroundMusic: setBackgroundMusic,
     playBackgroundMusic: playBackgroundMusic,
     pauseBackgroundMusic: pauseBackgroundMusic,

@@ -7,28 +7,91 @@
     return {employees:AppState.employees.length, eligible:Lottery.getEligibleEmployees(AppState.employees).length,
       total:AppState.prizes.reduce(function (n,p) { return n+p.quantity; },0), remaining:AppState.prizes.reduce(function (n,p) { return n+Math.max(0,AppState.getPrizeRemaining(p)); },0)};
   }
+  // What still needs attention, each with the section where it is settled.
   function warnings() {
     var s=stats(), items=[];
-    if (!s.employees) items.push('Chưa có nhân viên.');
-    if (!AppState.prizes.length) items.push('Chưa có giải thưởng.');
-    if (s.remaining>s.eligible) items.push('Còn '+s.remaining+' suất nhưng chỉ có '+s.eligible+' người đủ điều kiện.');
-    if (AppState.pendingDraw) items.push('Có lượt quay cần khôi phục. Vào Live Draw và chọn Khôi phục.');
+    if (AppState.pendingDraw) items.push({text:'Bấm Bắt đầu trình chiếu rồi chọn Khôi phục để lưu đúng người đã chọn.'});
+    if (!s.employees) items.push({text:'Chưa có nhân viên.',to:'employeeSetup'});
+    if (!AppState.prizes.length) items.push({text:'Chưa có giải thưởng.',to:'prizeSetup'});
+    if (s.remaining>s.eligible && s.employees) items.push({text:'Còn '+s.remaining+' suất nhưng chỉ có '+s.eligible+' người đủ điều kiện.',to:'prizeSetup'});
+    if (s.employees && s.total && !s.remaining) items.push({text:'Tất cả suất giải đã có người trúng.',to:'resultsSetup'});
     return items;
   }
-  function refresh() {
-    var s=stats();
-    $('readinessStats').innerHTML=[[s.employees,'Nhân viên'],[s.eligible,'Còn đủ điều kiện'],[s.total,'Tổng suất giải'],[s.remaining,'Suất chưa trao']].map(function (item) { return '<div class="readiness-stat"><strong>'+item[0]+'</strong><span>'+item[1]+'</span></div>'; }).join('');
-    var message=warnings();
-    $('readinessMessage').textContent=(message.length ? message.join(' ') : 'Đã có dữ liệu để bắt đầu.') + ' Logo: '+(AppState.logoUrl?'đã tải':'tùy chọn')+' · Nền: '+(AppState.backgroundUrl?'đã tải':'mặc định')+' · Nhạc nền: '+(AppState.audioMeta.background?'đã tải':'chưa tải (tùy chọn)')+' · Đếm ngược/chiến thắng: '+(AppState.audioMeta.countdown?'file riêng':'mặc định')+'/'+(AppState.audioMeta.victory?'file riêng':'mặc định');
-    $('readinessMessage').classList.toggle('warning',!!message.length);
-    $('saveStatus').textContent=AppState.pendingDraw?'Lượt quay đang chờ hoàn tất':'Dữ liệu đã nạp từ bộ nhớ trình duyệt';
-    var p=AppState.prizes.find(function (p) { return p.id===AppState.currentPrizeId; }) || AppState.prizes[0];
-    $('backgroundPreviewText').innerHTML=escape(AppState.settings.titleVN)+'<br>'+escape(p?p.nameVN:'Chưa có giải')+'<span>'+escape(p?p.description:'')+'</span>';
+  function readinessTitle(s) {
+    if (AppState.pendingDraw) return 'Có lượt quay chưa hoàn tất';
+    if (!s.employees || !s.total) return 'Chưa sẵn sàng chạy chương trình';
+    if (!s.remaining) return 'Đã trao hết giải';
+    return s.remaining>s.eligible ? 'Cần kiểm tra lại trước khi chạy' : 'Sẵn sàng chạy chương trình';
   }
+  function mediaLine() {
+    var logo=AppState.logoUrl, bg=AppState.backgroundUrl, music=AppState.audioMeta.background;
+    return 'Nền '+(bg?'riêng':'mặc định')+', '+(logo?'có':'chưa có')+' logo riêng, '+(music?'có':'chưa có')+' nhạc nền.'+(logo && music?'':' Các mục này không bắt buộc.');
+  }
+
+  /* ---------- Overview ---------- */
+  function renderHero() {
+    var s=stats(), title=readinessTitle(s), set=AppState.settings, items=warnings();
+    $('readinessTitle').textContent=title;
+    $('readinessTitle').classList.toggle('is-warn',title!=='Sẵn sàng chạy chương trình' && title!=='Đã trao hết giải');
+    $('overviewTitle').textContent=set.titleVN || 'Chưa đặt tên sự kiện'; $('overviewTitle').classList.toggle('is-long',set.titleVN.length>26);
+    $('overviewSub').innerHTML=(set.titleJP?'<span lang="ja">'+escape(set.titleJP)+'</span>':'')+(set.subtitleVN?'<span>'+escape(set.subtitleVN)+'</span>':'');
+    $('readinessMessage').innerHTML=items.length ? items.map(function (item) {
+      return item.to ? '<a href="#'+item.to+'">'+escape(item.text)+'<svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></a>' : '<b>'+escape(item.text)+'</b>';
+    }).join('') : mediaLine();
+    var scene=$('overviewScene'), picture=AppState.backgroundUrl || 'assets/stage/preview.jpg';
+    if (scene.getAttribute('src')!==picture) scene.src=picture;
+    $('readinessStats').innerHTML=[[s.employees,'Nhân viên'],[s.eligible,'Còn đủ điều kiện'],[s.total,'Tổng suất giải'],[s.remaining,'Suất chưa trao']].map(function (item) { return '<div><strong>'+item[0]+'</strong>'+item[1]+'</div>'; }).join('');
+  }
+  function renderLatest() {
+    var active=AppState.winners.filter(function (w) { return w.status!=='yielded'; });
+    var latest=active.slice().sort(function (a,b) { return new Date(b.drawTime)-new Date(a.drawTime); }).slice(0,4);
+    var onePrize=latest.length && latest.every(function (w) { return w.prizeNameVN===latest[0].prizeNameVN; });
+    $('overviewWinnersCount').textContent=active.length ? active.length+' người đã trúng' : '';
+    $('overviewWinners').innerHTML=!latest.length ? '<p class="a-empty">Chưa quay lượt nào. Người trúng sẽ hiện ở đây.</p>' :
+      (onePrize ? '<p>'+escape(latest[0].prizeNameVN)+'</p>' : '')+latest.map(function (w) {
+        return '<div class="a-winner"><span>'+escape(w.employeeId)+'</span><b>'+escape(w.employeeName)+'</b><span title="'+escape(onePrize?w.department:w.prizeNameVN)+'">'+escape(onePrize?w.department:w.prizeNameVN)+'</span></div>';
+      }).join('');
+    $('navResultsCount').textContent=active.length; $('navResultsCount').classList.toggle('hidden',!active.length);
+  }
+  function renderCurrentPrize() {
+    var chosen=AppState.prizes.find(function (p) { return p.id===AppState.currentPrizeId; });
+    var prize=chosen || AppState.prizes.find(function (p) { return AppState.getPrizeRemaining(p)>0; }) || AppState.prizes[0];
+    $('currentHeading').textContent=chosen || !prize ? 'Giải hiện tại' : 'Giải tiếp theo';
+    if (!prize) $('overviewPrize').innerHTML='<p class="a-empty">Chưa có giải nào. Thêm giải để bắt đầu.</p>';
+    else {
+      var drawn=AppState.getPrizeDrawnCount(prize.id), left=Math.max(0,prize.quantity-drawn);
+      $('overviewPrize').innerHTML='<h3>'+escape(prize.nameVN)+'</h3><p>'+escape(prize.description)+'</p>'+
+        '<div class="a-progress" aria-hidden="true"><i style="width:'+Math.min(100,Math.round(drawn/prize.quantity*100))+'%"></i></div>'+
+        '<div class="a-spread"><span>Đã trao '+drawn+'/'+prize.quantity+'</span><b>'+(left?'Còn '+left+' suất':'Đã trao đủ')+'</b></div>';
+    }
+    $('backgroundPreviewText').innerHTML=prize ? escape(prize.nameVN)+(prize.description?'<span>'+escape(prize.description)+'</span>':'') : 'Tên giải';
+  }
+  var PRESETS={light:{overlayDark:60,overlayRed:8,overlayGold:0,vignette:45},dark:{overlayDark:15,overlayRed:0,overlayGold:6,vignette:20},busy:{overlayDark:65,overlayRed:5,overlayGold:0,vignette:60}};
+  function refresh() {
+    renderHero(); renderLatest(); renderCurrentPrize();
+    $('saveStatus').textContent='Dữ liệu chỉ lưu trong trình duyệt này. Nhớ bấm Sao lưu.';
+    var now=AppState.backgroundSettings;
+    $('backgroundPreset').value=Object.keys(PRESETS).find(function (name) { return Object.keys(PRESETS[name]).every(function (key) { return now[key]===PRESETS[name][key]; }); }) || '';
+  }
+
+  /* ---------- One section at a time ---------- */
+  // The address keeps the section (#prizeSetup), so Back and reload stay where the admin was.
+  function showSection() {
+    var panels=Array.from(document.querySelectorAll('.a-panel'));
+    var open=panels.find(function (p) { return '#'+p.id===location.hash; }) || panels[0];
+    panels.forEach(function (p) { p.hidden=p!==open; });
+    document.querySelectorAll('.a-nav a').forEach(function (link) {
+      if (link.hash==='#'+open.id) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+    });
+    global.scrollTo(0,0);
+  }
+  function openSection(id) { location.hash=id; showSection(); }
+  global.openAdminSection=openSection;
+
   async function enterLive() {
     if (Workflow.busy) { showToast('Đang xử lý dữ liệu, vui lòng đợi.'); return; }
-    var message=warnings();
-    var answer=await Workflow.choose({title:'Kiểm tra trước khi trình chiếu',message:(message.length?message.join('\n'):'Danh sách và giải thưởng đã sẵn sàng.')+'\nLogo, nền và nhạc tùy chỉnh không bắt buộc. Hãy thử loa trước khi chạy chương trình.\nĐây là màn hình sử dụng dữ liệu thật: bấm quay sẽ lưu kết quả thật.',choices:[{label:'Quay lại chuẩn bị',value:null},{label:AppState.pendingDraw?'Vào khôi phục lượt quay':'Vào Live Draw',value:'live',primary:true}]});
+    var items=warnings();
+    var answer=await Workflow.choose({title:'Kiểm tra trước khi trình chiếu',message:(items.length?items.map(function (item) { return item.text; }).join('\n'):'Danh sách và giải thưởng đã sẵn sàng.')+'\nHãy thử loa trước khi chạy chương trình.\nMàn hình này dùng dữ liệu thật: bấm quay sẽ lưu kết quả thật.',choices:[{label:'Quay lại chuẩn bị',value:null},{label:AppState.pendingDraw?'Vào khôi phục lượt quay':'Vào trình chiếu',value:'live',primary:true}]});
     if (answer==='live') setView('live');
   }
   function ensureIdle() {
@@ -72,33 +135,20 @@
     request({});
   }
   document.addEventListener('DOMContentLoaded', async function () {
-    try { await AppState.ready; } catch (error) { $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
+    try { await AppState.ready; } catch (error) { $('readinessTitle').textContent='Chưa mở được dữ liệu'; $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
     refresh(); AppState.onChange(refresh);
     guardSingleTab();
-    var sections = ['eventSetup','employeeSetup','prizeSetup','brandingSetup','audioSetup','resultsSetup'], visible = {}, clickedAt = 0;
-    function markStep(id) {
-      document.querySelectorAll('.setup-nav a').forEach(function (link) {
-        if (link.hash === '#'+id) link.setAttribute('aria-current','step'); else link.removeAttribute('aria-current');
-      });
-    }
-    document.querySelector('.setup-nav').addEventListener('click',function (e) {
-      var link=e.target.closest('a'); if (link) { clickedAt=Date.now(); markStep(link.hash.slice(1)); }
-    });
-    if (global.IntersectionObserver) {
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) { visible[entry.target.id]=entry.isIntersecting; });
-        if (Date.now()-clickedAt < 1000) return; // the clicked step wins over side-by-side cards
-        var current=sections.find(function (id) { return visible[id]; });
-        if (current) markStep(current);
-      }, {rootMargin:'-10% 0px -55% 0px'});
-      sections.forEach(function (id) { observer.observe($(id)); });
-    }
+    showSection(); global.addEventListener('hashchange',showSection);
     $('goLiveBtn').addEventListener('click',function (e) { e.stopImmediatePropagation(); enterLive(); },true);
-    $('previewLiveBtn').onclick=enterLive;
-    $('testAudioBtn').onclick=function () { AudioSystem.ensureContext(); AudioSystem.setMuted(false); $('muteToggle').classList.remove('is-muted'); AudioSystem.playRevealChime(); showToast('Đang phát âm thử. Kiểm tra loa và âm lượng thiết bị.'); };
+    $('previewLiveBtn').onclick=function () { setView('preview'); };
+    $('testAudioBtn').onclick=function () { // same as tapping the first victory sound under Âm thanh
+      var sample = document.querySelector('#soundList_victory .sound-btn'), playing = sample.getAttribute('aria-pressed') === 'true';
+      sample.click(); if (!playing) showToast('Đang phát âm thử. Kiểm tra loa và âm lượng thiết bị.');
+    };
     $('backgroundPreset').onchange=async function (e) {
-      var presets={light:{overlayDark:60,overlayRed:8,overlayGold:0,vignette:45},dark:{overlayDark:15,overlayRed:0,overlayGold:6,vignette:20},busy:{overlayDark:65,overlayRed:5,overlayGold:0,vignette:60}};
-      if (presets[e.target.value]) try { await AppState.saveBackgroundSettings(presets[e.target.value]); showToast('Đã áp dụng preset nền.'); } catch (error) { showToast(error.message); }
+      var preset=PRESETS[e.target.value];
+      if (!preset) { $('brandingSetup').querySelector('details').open=true; return; } // "Tùy chỉnh": the sliders are in there
+      try { await AppState.saveBackgroundSettings(preset); showToast('Đã đổi mức làm nền.'); } catch (error) { showToast(error.message); }
     };
     function preference(key,value) { try { localStorage.setItem(key,String(value)); } catch (e) { /* session still works */ } }
     ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
@@ -118,12 +168,12 @@
     ['employeeListModal','resultsListModal'].forEach(function (id) { $(id).addEventListener('cancel-dialog',function () { Workflow.closeModal($(id)); }); });
     $('backupBtn').onclick=async function () {
       try {
-        ensureIdle(); Workflow.busy=true; this.disabled=true; $('backupStatus').textContent='Đang đóng gói dữ liệu và media…';
+        ensureIdle(); Workflow.busy=true; this.disabled=true; $('backupStatus').textContent='Đang tạo file sao lưu…';
         var snapshot=await Storage.snapshot();
         if (snapshot.settings.some(function (s) { return s.key==='pendingDraw'; })) throw new Error('Có lượt quay chưa hoàn tất.');
         var data=await EventBackup.encode(snapshot);
         EventBackup.download(new Blob([JSON.stringify(data)],{type:'application/json'}),EventBackup.filename('Sao_luu','.json'));
-        $('backupStatus').textContent='Đã tạo file sao lưu đầy đủ. Kiểm tra file trong thư mục tải xuống.';
+        $('backupStatus').textContent='Đã tạo file sao lưu trong thư mục tải xuống.';
       } catch (error) { $('backupStatus').textContent='Chưa sao lưu: '+error.message; }
       finally { Workflow.busy=false; this.disabled=false; }
     };
@@ -134,7 +184,7 @@
         ensureIdle(); Workflow.busy=true; $('restoreBtn').disabled=true;
         if (file.size>150*1024*1024) throw new Error('File sao lưu vượt quá 150MB.');
         var data=EventBackup.decode(JSON.parse(await file.text()));
-        var choice=await Workflow.choose({title:'Khôi phục sự kiện',message:data.employees.length+' nhân viên · '+data.prizes.length+' giải · '+data.winners.length+' kết quả · '+data.media.length+' file media.\nDữ liệu hiện tại sẽ được thay thế. Hãy hủy và sao lưu trước nếu cần giữ lại.',choices:[{label:'Hủy',value:null},{label:'Thay thế và khôi phục',value:'restore',primary:true}]});
+        var choice=await Workflow.choose({title:'Khôi phục sự kiện',message:'File này có '+data.employees.length+' nhân viên, '+data.prizes.length+' giải, '+data.winners.length+' kết quả và '+data.media.length+' file ảnh, nhạc.\nDữ liệu hiện tại sẽ bị thay thế. Nếu cần giữ lại, hãy bấm Hủy rồi Sao lưu trước.',choices:[{label:'Hủy',value:null},{label:'Thay thế và khôi phục',value:'restore',primary:true}]});
         if (choice!=='restore') { $('backupStatus').textContent='Đã hủy khôi phục. Không thay đổi dữ liệu.'; return; }
         await Storage.replaceSnapshot(data);
         $('backupStatus').textContent='Khôi phục thành công. Đang tải lại sự kiện…';

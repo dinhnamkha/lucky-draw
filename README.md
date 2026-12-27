@@ -30,7 +30,7 @@ Toàn bộ đường dẫn CSS/JS trong `index.html` đều là đường dẫn 
 
 ## Import Excel từ Google Drive (tùy chọn, chỉ dùng được khi online)
 
-Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offline), Admin Panel còn có nút **"Nhập từ Google Drive"** ở cả mục Danh sách nhân viên và Quản lý giải thưởng, cho phép chọn thẳng file `.xlsx` (hoặc Google Sheets) từ Drive mà không cần tải file về máy trước.
+Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offline), trang Quản trị còn có nút **Google Drive** cạnh nút **Nhập từ Excel** ở cả mục Nhân viên và Giải thưởng, cho phép chọn thẳng file `.xlsx` (hoặc Google Sheets) từ Drive mà không cần tải file về máy trước.
 
 ⚠️ Đây là **tính năng duy nhất trong ứng dụng cần Internet** — nó gọi trực tiếp script của Google (`accounts.google.com`, `apis.google.com`) để hiện màn hình đăng nhập + chọn file, và những script này chỉ được tải khi bấm nút, nên **không ảnh hưởng gì đến việc chạy ứng dụng offline** bằng import từ máy tính như bình thường.
 
@@ -41,7 +41,7 @@ Ngoài import file Excel từ máy tính (luôn hoạt động, kể cả offlin
 3. Vào **APIs & Services → Credentials → Create Credentials**:
    - Tạo **OAuth client ID**, kiểu **Web application**. Ở mục **Authorized JavaScript origins**, thêm đúng domain sẽ chạy ứng dụng, ví dụ `https://<username>.github.io` (và `http://localhost:8000` hoặc cổng tương ứng nếu muốn test ở máy local qua một server nội bộ — mở trực tiếp bằng file `index.html` với giao thức `file://` sẽ **không** dùng được tính năng này, vì Google không chấp nhận origin `file://`).
    - Tạo thêm **API key**. Nên bấm **Restrict key** → giới hạn theo **HTTP referrers** trùng với domain ở trên, và giới hạn API được phép dùng chỉ gồm Picker API + Drive API, cho an toàn.
-4. Copy **Client ID** (dạng `xxxxx.apps.googleusercontent.com`) và **API Key** (dạng `AIza...`), dán vào mục **"⚙ Cấu hình Google Drive"** trong Admin Panel (phần "2. Danh sách nhân viên"), bấm **Lưu cấu hình**. Cấu hình dùng chung cho cả import Nhân viên và Giải thưởng.
+4. Copy **Client ID** (dạng `xxxxx.apps.googleusercontent.com`) và **API Key** (dạng `AIza...`), dán vào **Cấu hình Google Drive** ở mục **Nhân viên** của trang Quản trị, bấm **Lưu cấu hình**. Cấu hình dùng chung cho cả import Nhân viên và Giải thưởng.
 
 Client ID/API Key ở đây không phải thông tin bí mật (Google giới hạn quyền qua domain đã khai báo ở bước 3, không qua việc giữ kín 2 chuỗi này), nên lưu trong Admin Panel như trên là an toàn và đúng cách làm chuẩn của Google cho ứng dụng chạy hoàn toàn phía trình duyệt.
 
@@ -49,10 +49,10 @@ Client ID/API Key ở đây không phải thông tin bí mật (Google giới h�
 
 ## Logo / Background / Âm thanh từ Google Drive (tùy chọn, chỉ dùng được khi online)
 
-Ngoài upload trực tiếp từ máy (luôn hoạt động, kể cả offline), mục **"4. Logo và nền sân khấu"** và **"5. Âm thanh"** trong Admin Panel còn có nút **"☁ Chọn từ Google Drive"** cạnh mỗi nút Upload — cho Logo, Background và cả 3 loại âm thanh (Nhạc nền, Đếm ngược, Chiến thắng). Dùng đúng **Google Drive Picker** (khung chọn file chính thức của Google) — admin **không cần** copy link hay tìm File ID, chỉ cần đăng nhập và bấm chọn file như dùng Google Drive bình thường.
+Ngoài upload trực tiếp từ máy (luôn hoạt động, kể cả offline), mục **Logo và nền** và mục **Âm thanh** của trang Quản trị còn có nút **Google Drive** cạnh mỗi nút tải lên, cho logo, ảnh nền và nhạc nền. Khi mở app bằng file trên máy, các nút này mờ đi vì Google chỉ cho dùng qua link web. Dùng đúng **Google Drive Picker** (khung chọn file chính thức của Google) — admin **không cần** copy link hay tìm File ID, chỉ cần đăng nhập và bấm chọn file như dùng Google Drive bình thường.
 
 Cách dùng:
-1. Bấm **"☁ Chọn từ Google Drive"**. Lần đầu tiên, trình duyệt mở khung đăng nhập Google + màn hình cấp quyền — chỉ cần làm 1 lần, các lần bấm sau (trong cùng phiên làm việc) mở thẳng khung chọn file, không hỏi đăng nhập lại.
+1. Bấm **Google Drive**. Lần đầu tiên, trình duyệt mở khung đăng nhập Google + màn hình cấp quyền — chỉ cần làm 1 lần, các lần bấm sau (trong cùng phiên làm việc) mở thẳng khung chọn file, không hỏi đăng nhập lại.
 2. Trong khung Google Drive Picker hiện ra, duyệt và chọn đúng file (ảnh hoặc âm thanh) — **không cần** file phải để chế độ chia sẻ công khai, chỉ cần đó là file admin có quyền truy cập trong Drive của họ.
 3. Hệ thống tự tải file về và hiện bản xem trước (ảnh hoặc trình phát âm thanh) — kiểm tra đúng file rồi mới bấm **Áp dụng**. Chưa bấm Áp dụng thì Logo/Background/Âm thanh hiện tại **không đổi**.
 4. Nếu chưa đăng nhập, bị từ chối quyền, mất kết nối, hoặc file sai định dạng, ô báo lỗi hiện ngay bên dưới bằng tiếng Việt dễ hiểu — không làm hỏng hay xoá Logo/Background/Âm thanh đang dùng.
@@ -68,41 +68,45 @@ Ghi chú:
 
 ## Hướng dẫn sử dụng nhanh (dành cho người không biết lập trình)
 
+Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **Tổng quan**, **Sự kiện**, **Nhân viên**, **Giải thưởng**, **Logo và nền**, **Âm thanh**, **Kết quả**. Nút **Sao lưu** và **Khôi phục** nằm dưới menu (trên iPad và điện thoại nằm trên cùng, bên phải). **Tổng quan** cho biết đã sẵn sàng chưa; còn thiếu gì thì bấm vào dòng nhắc màu hồng để tới đúng mục.
+
 ### 1. Import danh sách nhân viên
 - Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
-- Trong Admin Panel, mục **"2. Danh sách nhân viên"**, bấm **Nhập từ Excel** (chọn file trên máy) hoặc **Nhập từ Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
+- Mục **Nhân viên**, bấm **Nhập từ Excel** (chọn file trên máy) hoặc **Google Drive** (cần online + cấu hình 1 lần, xem mục riêng phía trên).
 - Nếu đã có danh sách cũ, hệ thống hiển thị xem trước, số dòng hợp lệ/trùng/bỏ qua và ba lựa chọn **Thay thế / Thêm vào / Hủy**. Hủy không thay đổi dữ liệu. Trạng thái đã trúng/đã nhường được giữ theo MNV khi import lại.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
 
 ### 2. Tạo giải thưởng
-- Mục **"3. Quản lý giải thưởng"**: nhập Tên giải, **Chi tiết giải** (mô tả món quà, ví dụ "Tivi Sony 55 inch 4K"), tiếng Nhật tùy chọn, và **Số lượng người trúng**, bấm **+ THÊM GIẢI**.
-- Có thể **Sửa**, **Xóa**, hoặc đổi thứ tự bằng cách **kéo thả** hàng giải (giữ vào biểu tượng ⠿) hoặc dùng nút **↑ ↓**.
+- Mục **Giải thưởng**, ô **Thêm giải mới**: nhập Tên giải, **Chi tiết giải** (mô tả món quà, ví dụ "Tivi Sony 55 inch 4K"), tiếng Nhật tùy chọn, và **Số suất**, bấm **+ Thêm giải**.
+- Bấm **Sửa** ở hàng giải để đổi thông tin; nút **Xóa** giải nằm dưới ô sửa. Đổi thứ tự bằng cách **kéo thả** hàng giải hoặc bấm mũi tên lên, xuống.
 - Giải thưởng sẽ hiện theo đúng thứ tự này trong Live Draw Mode, gồm cả tên giải và chi tiết giải.
 
 ### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
-- Vẫn ở mục **"3. Quản lý giải thưởng"**: bấm **⬇ TẢI FILE EXCEL MẪU** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
-- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **Nhập giải từ Excel** (chọn file trên máy) hoặc **Nhập từ Google Drive**.
-- Hệ thống hiển thị bảng xem trước để kiểm tra trước khi xác nhận; nếu đã có giải trong hệ thống, có thể chọn **Thay thế / Thêm vào / Hủy**.
+- Vẫn ở mục **Giải thưởng**: bấm **Tải mẫu Excel** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
+- Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **Nhập từ Excel** (chọn file trên máy) hoặc **Google Drive**.
+- Kiểm tra bảng xem trước, bấm **Nhập các giải này**, rồi chọn **Thay thế / Thêm vào / Hủy**.
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
 
 ### 4. Upload Logo công ty
-- Mục **"4. Logo và nền sân khấu"**: bấm **Tải logo lên** (PNG/JPG/SVG, tối đa 5MB) hoặc **☁ Chọn từ Google Drive** (xem mục riêng phía trên).
-- Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật vẫn nhập ở mục **"1. Thông tin sự kiện"**, rồi bấm **Lưu thông tin sự kiện**.
+- Mục **Logo và nền**: bấm **Tải logo lên** (PNG/JPG/SVG, tối đa 5MB) hoặc **Google Drive** (xem mục riêng phía trên).
+- Tên công ty, Tên sự kiện và Phụ đề bằng tiếng Việt/tiếng Nhật nhập ở mục **Sự kiện**, rồi bấm **Lưu thông tin**.
 
 ### 5. Upload Background cho Live Draw (tùy chọn)
-- Vẫn ở mục **"4. Logo và nền sân khấu"**, phần **Ảnh nền sân khấu**: bấm **Tải ảnh nền lên** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu) hoặc **☁ Chọn từ Google Drive**.
-- Chọn **chế độ hiển thị**: Cover (phủ toàn màn hình, mặc định) / Contain (hiện toàn bộ ảnh) / Center (giữ nguyên tỉ lệ, căn giữa).
-- Chọn **vị trí** bằng nút Top/Center/Bottom hoặc kéo slider X/Y tùy chỉnh — hữu ích khi ảnh nền có chi tiết quan trọng (logo, hoa mai...) cần tránh bị vòng quay che mất.
-- Chỉnh 4 lớp phủ (**Dark / Red / Gold Overlay**, **Vignette**) để đảm bảo chữ và vòng quay vẫn nổi bật dù ảnh nền sáng hay nhiều chi tiết.
-- Khung xem trước tỷ lệ 16:9 bên phải hiển thị đúng những gì sẽ chiếu trên Live Draw thật.
-- Bấm **Reset mặc định** để xóa background tùy chỉnh và quay về nền mặc định của hệ thống.
+- Vẫn ở mục **Logo và nền**, phần **Ảnh nền sân khấu**: bấm **Tải ảnh nền lên** (PNG/JPG/WEBP, khuyến nghị 1920×1080, tối đa 8MB — ảnh sẽ tự động được nén/resize trước khi lưu) hoặc **Google Drive**.
+- Chọn **Cách đặt ảnh**: phủ toàn màn hình (mặc định), hiện toàn bộ ảnh, hoặc giữ nguyên kích thước và căn giữa.
+- Mở **Tinh chỉnh vị trí và lớp phủ** để chọn **vị trí** (Trên, Giữa, Dưới hoặc kéo thanh trượt) — hữu ích khi ảnh nền có chi tiết quan trọng (logo, hoa mai...) cần tránh bị vòng quay che mất.
+- **Mức làm nền dễ đọc chữ** có sẵn ba mức; muốn tự chỉnh thì kéo bốn thanh **Lớp phủ tối, Lớp phủ đỏ, Ánh vàng, Tối viền** để đảm bảo chữ và vòng quay vẫn nổi bật dù ảnh nền sáng hay nhiều chi tiết.
+- Khung 16:9 cho xem nhanh ảnh nền. Muốn xem đúng màn hình thật, bấm **Xem trước** ở mục **Tổng quan**.
+- Bấm **Về nền mặc định** để bỏ ảnh nền riêng.
 
-### 6. Upload âm thanh (tùy chọn)
-- Mục **"5. Âm thanh"**: upload Nhạc nền, Âm đếm ngược, Âm chiến thắng (.mp3/.wav/.ogg) hoặc bấm **Google Drive** cho từng loại.
-- Nếu không upload, hệ thống tự dùng âm thanh mặc định (tạo trực tiếp bằng trình duyệt) — chương trình vẫn có tiếng đếm ngược và tiếng chiến thắng bình thường.
+### 6. Âm thanh
+- App có sẵn **5 âm đếm ngược** và **5 âm chiến thắng**. Mỗi lượt quay app tự chọn một cặp, dùng hết 5 âm mới lặp lại và không bao giờ trùng với lượt vừa rồi.
+- Nghe thử ở mục **Âm thanh**: bấm tên âm để nghe, bấm lại để dừng.
+- **Nhạc nền** (tùy chọn): tải file .mp3/.wav/.ogg hoặc bấm **Google Drive**. Nhạc nền tự nhỏ lại khi có tiếng đếm ngược và chiến thắng.
 
-### 7. Bắt đầu Live Draw
-- Bấm nút vàng **▶ Bắt đầu trình chiếu** ở góc trên bên phải trang Quản trị.
+### 7. Xem trước và bắt đầu trình chiếu
+- **Xem trước** (mục **Tổng quan**) mở đúng sân khấu để ngắm: không quay, không lưu gì, không phát nhạc. Bấm **Thoát xem thử** để quay về.
+- Tới giờ quay, bấm nút đỏ **Bắt đầu trình chiếu** ở góc dưới bên phải mục **Tổng quan**. Từ đây mỗi lượt quay lưu kết quả thật.
 - Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
 
 ### 8. Quay thưởng
@@ -114,12 +118,13 @@ Ghi chú:
 - Có thể kéo slider **◐** ở góc trên phải để chỉnh độ trong suốt của vòng quay (50–100%) nếu muốn nhìn rõ ảnh nền phía sau hơn — chỉ làm mờ phần ô/viền vòng quay, không ảnh hưởng chữ, kim chỉ hay hiệu ứng.
 
 ### 9. Xuất kết quả ra Excel
-- Quay lại Admin Panel (bấm biểu tượng ⚙ nhỏ ở góc phải màn hình Live Draw).
-- Mục **"6. Kết quả quay thưởng"**, bấm **Xuất kết quả ra Excel** để tải file file `.xlsx` có tên theo sự kiện và thời điểm xuất.
+- Quay lại trang Quản trị (bấm biểu tượng ngôi nhà ở góc dưới bên phải màn hình trình chiếu).
+- Mục **Kết quả**, bấm **Xuất ra Excel** để tải file `.xlsx` có tên theo sự kiện và thời điểm xuất.
 
-### 10. Reset dữ liệu
+### 10. Xóa dữ liệu
+Cuối mục **Kết quả**, mở **Xóa dữ liệu, làm lại từ đầu**:
 - **Xóa toàn bộ kết quả**: chỉ xóa kết quả trúng thưởng, giữ nguyên danh sách nhân viên và giải thưởng — dùng khi muốn quay lại từ đầu với cùng danh sách.
-- **XÓA TOÀN BỘ DỮ LIỆU**: xóa hết mọi thứ (nhân viên, giải, kết quả, logo, âm thanh, background, cài đặt) — dùng khi chuẩn bị cho một sự kiện hoàn toàn mới.
+- **Xóa toàn bộ dữ liệu**: xóa hết mọi thứ (nhân viên, giải, kết quả, logo, âm thanh, background, cài đặt) — dùng khi chuẩn bị cho một sự kiện hoàn toàn mới.
 - Cả hai đều yêu cầu xác nhận trước khi xóa.
 
 ### 11. Chạy toàn màn hình
@@ -140,7 +145,9 @@ Ghi chú:
 tet-2027-lucky-draw/
 ├── index.html              # Mở file này để chạy ứng dụng
 ├── css/
-│   ├── style.css           # Giao diện chính (màu sắc, layout Admin + Live Draw)
+│   ├── style.css           # Nền tảng chung và màn trình chiếu
+│   ├── stage-2027.css      # Sân khấu 2027
+│   ├── admin.css           # Trang Quản trị và các hộp thoại
 │   ├── animations.css      # Hiệu ứng chuyển động, glow, countdown, reveal...
 │   └── responsive.css      # Tối ưu cho Full HD, 4K, laptop, tablet
 ├── js/
@@ -152,7 +159,8 @@ tet-2027-lucky-draw/
 │   ├── drive-import.js             # Google Picker + OAuth: Excel nhân viên/giải thưởng VÀ Logo/Background/Âm thanh
 │   ├── export.js                   # Xuất kết quả + mẫu Excel
 │   ├── lottery.js                   # Logic random công bằng, không trùng người thắng
-│   ├── audio.js                      # Âm thanh (mặc định + upload)
+│   ├── audio.js                      # Phát âm thanh: đổi âm mỗi lượt, tiếng vòng quay, nhạc nền
+│   ├── sounds.js                     # 5 âm đếm ngược + 5 âm chiến thắng (MP3 nhúng sẵn, chạy offline)
 │   ├── effects.js                     # Cánh hoa rơi (khi không chạy được 3D)
 │   ├── stage-3d.js                    # Cảnh 2027 3D: vòng quay, dê, bảng Condor, bóng bay
 │   ├── stage-goat.js                  # Dê robot: ống uốn, tôn dập, chân thủy lực
@@ -177,18 +185,17 @@ tet-2027-lucky-draw/
 
 ## Cập nhật quy trình vận hành (15/11/2026)
 
-- **Sẵn sàng chạy chương trình** ở đầu Admin: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao và media. Có nút thử loa, xem màn hình thật và checklist trước Live. Xem trước Live dùng dữ liệu thật; bấm quay sẽ ghi kết quả thật.
+- **Tổng quan** ở trang Quản trị: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao. Có nút **Thử loa** và **Xem trước** (chỉ xem, không quay, không lưu).
 - **Cài đặt trình chiếu** gom zoom/độ trong suốt, ẩn danh sách nhân viên và giảm chuyển động. Có thể ẩn công cụ bằng nút hoặc phím **H**, hiện lại bằng nút ở góc màn hình hoặc H.
 - Popup hiện tên giải đã cấu hình và món quà, chặn click xuyên. **Quay tiếp** bắt đầu lượt tiếp theo của cùng giải; **Chuyển giải tiếp theo** chỉ chọn giải mới, chưa quay. Hủy xác nhận nhường giải vẫn có thể bấm nhường lại sau đó.
 - Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
 - Export có cột **Chi tiết giải** và tên file theo sự kiện/ngày giờ. Các kết quả mới giữ mô tả giải lúc trúng; dữ liệu cũ chỉ có thể lấy mô tả hiện tại nếu giải vẫn còn.
-- Preset nền **Ảnh sáng / Ảnh tối / Ảnh nhiều chi tiết** giúp chỉnh nhanh. Preview nhỏ là bố cục nền với thông tin thật; xem Live để kiểm tra toàn màn hình.
 
 ### Sao lưu và chuyển sang máy khác
 
-1. Hoàn tất mọi lượt quay, bấm **Sao lưu sự kiện** trong Admin. File JSON chứa danh sách, giải, kết quả, cấu hình và ảnh/nhạc đã tải lên.
+1. Hoàn tất mọi lượt quay, bấm **Sao lưu** ở trang Quản trị. File JSON chứa danh sách, giải, kết quả, cấu hình và ảnh/nhạc đã tải lên.
 2. Giữ file ở nơi riêng tư vì có dữ liệu nhân viên. Sao chép sang thiết bị cần chạy.
-3. Trên thiết bị đích mở ứng dụng → **Khôi phục bản sao lưu** → chọn JSON → kiểm tra số lượng → xác nhận **Thay thế và khôi phục**. Ứng dụng tải lại với dữ liệu vừa phục hồi. Dữ liệu cũ trên trình duyệt đích bị thay thế, vì vậy nên sao lưu trước.
+3. Trên thiết bị đích mở ứng dụng → **Khôi phục** → chọn JSON → kiểm tra số lượng → xác nhận **Thay thế và khôi phục**. Ứng dụng tải lại với dữ liệu vừa phục hồi. Dữ liệu cũ trên trình duyệt đích bị thay thế, vì vậy nên sao lưu trước.
 4. File sai phiên bản/định dạng bị từ chối trước khi ghi. Lỗi giao dịch khôi phục sẽ rollback. Giới hạn file JSON đầu vào là 150MB; nên dùng ảnh/nhạc dung lượng vừa phải.
 
 Đây là chuyển dữ liệu thủ công bằng file, không phải đồng bộ từ xa giữa máy tính và iPad. File Excel kết quả không chứa media/cấu hình nên không thay thế được bản sao lưu đầy đủ.

@@ -1,7 +1,7 @@
 /*
  * admin.js
  * All Admin Panel UI wiring: event settings, employee import/management,
- * prize CRUD + reorder, audio/logo upload, draw results, export, reset.
+ * prize CRUD + reorder, music/logo upload, draw results, export, reset.
  * Reads/writes go through window.AppState (defined in app.js) so the Live
  * Draw view re-renders automatically via AppState's change notifications.
  */
@@ -14,27 +14,40 @@
     });
   }
   function $(id) { return document.getElementById(id); }
+  function icon(name) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; }
 
   var editingPrizeId = null;
 
   // ---------------------------------------------------------------
   // Event settings
   // ---------------------------------------------------------------
+  // Every change anywhere refreshes this page. A field that differs from what was last filled in
+  // holds text the admin typed but has not saved yet, so a refresh leaves it alone.
+  var EVENT_FIELDS = { adminCompanyName: 'companyName', adminTitleVN: 'titleVN', adminTitleJP: 'titleJP', adminSubtitleVN: 'subtitleVN', adminSubtitleJP: 'subtitleJP' };
+  var DRIVE_FIELDS = { adminGoogleClientId: 'googleClientId', adminGoogleApiKey: 'googleApiKey' };
+  var filled = {};
+  function isDraft(id) { return filled[id] !== undefined && $(id).value !== filled[id]; }
+  function fillFields(fields) {
+    Object.keys(fields).forEach(function (id) {
+      if (isDraft(id)) return;
+      filled[id] = AppState.settings[fields[id]] || '';
+      if ($(id).value !== filled[id]) $(id).value = filled[id];
+    });
+  }
+  function forgetDrafts(fields) { Object.keys(fields).forEach(function (id) { delete filled[id]; }); fillFields(fields); showDraftHint(); }
+  function showDraftHint() { $('adminSettingsDraft').classList.toggle('hidden', !Object.keys(EVENT_FIELDS).some(isDraft)); }
+
   function fillSettingsForm() {
-    var s = AppState.settings;
-    $('adminCompanyName').value = s.companyName || '';
-    $('adminTitleVN').value = s.titleVN || '';
-    $('adminTitleJP').value = s.titleJP || '';
-    $('adminSubtitleVN').value = s.subtitleVN || '';
-    $('adminSubtitleJP').value = s.subtitleJP || '';
+    fillFields(EVENT_FIELDS);
+    fillFields(DRIVE_FIELDS);
+    showDraftHint();
     var preview = $('adminLogoPreview');
     if (AppState.logoUrl) { preview.src = AppState.logoUrl; preview.classList.remove('hidden'); }
     else preview.classList.add('hidden');
-    $('adminGoogleClientId').value = s.googleClientId || '';
-    $('adminGoogleApiKey').value = s.googleApiKey || '';
   }
 
   function bindSettingsForm() {
+    $('adminSettingsForm').addEventListener('input', showDraftHint);
     $('adminSettingsForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       await AppState.saveSettings({
@@ -44,6 +57,7 @@
         subtitleVN: $('adminSubtitleVN').value.trim(),
         subtitleJP: $('adminSubtitleJP').value.trim()
       });
+      forgetDrafts(EVENT_FIELDS);
       showToast('Đã lưu thông tin sự kiện.');
     });
 
@@ -56,7 +70,7 @@
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        showToast('File logo quá lớn (tối đa 5MB).');
+        showToast('File logo quá lớn (tối đa 5 MB).');
         e.target.value = '';
         return;
       }
@@ -77,6 +91,7 @@
         googleClientId: $('adminGoogleClientId').value.trim(),
         googleApiKey: $('adminGoogleApiKey').value.trim()
       });
+      forgetDrafts(DRIVE_FIELDS);
       showToast('Đã lưu cấu hình Google Drive.');
     });
   }
@@ -88,27 +103,29 @@
     var listEl = $('adminEmployeeList');
     var countEl = $('adminEmployeeCount');
     var employees = AppState.employees;
-    countEl.textContent = employees.length + ' nhân viên';
     var filtered = employees;
-    if (filterText) {
-      var norm = filterText.trim().toLowerCase();
+    var norm = (filterText || '').trim().toLowerCase();
+    if (norm) {
       filtered = employees.filter(function (e) {
         return e.id.toLowerCase().indexOf(norm) !== -1 ||
           e.name.toLowerCase().indexOf(norm) !== -1 ||
           e.department.toLowerCase().indexOf(norm) !== -1;
       });
     }
+    countEl.textContent = norm ? 'Tìm thấy ' + filtered.length + '/' + employees.length : employees.length + ' nhân viên';
+    var clearBtn = $('adminClearEmployeesBtn');
+    clearBtn.disabled = !employees.length;
+    clearBtn.querySelector('span').textContent = employees.length ? 'Xóa cả ' + employees.length + ' nhân viên' : 'Xóa cả danh sách'; // never just the ones found
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="empty-hint">' + (employees.length ? 'Không tìm thấy kết quả.' : 'Chưa có nhân viên nào. Hãy import file Excel.') + '</div>';
+      listEl.innerHTML = '<div class="empty-hint">' + (employees.length ? 'Không tìm thấy ai. Thử mã nhân viên hoặc một phần tên.' : 'Chưa có nhân viên nào. Bấm Nhập từ Excel để thêm.') + '</div>';
       return;
     }
     listEl.innerHTML = filtered.map(function (e) {
-      var statusLabel = e.isWinner ? (e.winnerStatus === 'yielded' ? '↺ Đã nhường' : '✓ Đã trúng') : '';
       return '<div class="admin-emp-row">' +
         '<span>' + escapeHtml(e.id) + '</span>' +
-        '<span>' + escapeHtml(e.name) + '</span>' +
+        '<b>' + escapeHtml(e.name) + '</b>' +
         '<span>' + escapeHtml(e.department) + '</span>' +
-        '<span>' + statusLabel + '</span>' +
+        '<span>' + (!e.isWinner ? '' : e.winnerStatus === 'yielded' ? '<span class="a-tag is-yielded">Đã nhường</span>' : '<span class="a-tag">Đã trúng</span>') + '</span>' +
         '</div>';
     }).join('');
   }
@@ -120,7 +137,7 @@
   async function handleEmployeeExcelFile(file) {
     if (!file) return;
     if (global.isDrawing && global.isDrawing()) {
-      showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import danh sách nhân viên.');
+      showToast('Đang quay. Hãy đợi quay xong rồi nhập danh sách nhân viên.');
       return;
     }
     var summary = $('adminImportSummary');
@@ -135,13 +152,13 @@
     var duplicates = result.employees.filter(function (e) { return AppState.employees.some(function (existing) { return existing.id === e.id; }); }).length;
     var mode = await Workflow.choose({
       title:'Xem trước danh sách nhân viên',
-      message:result.employees.length + ' dòng hợp lệ · ' + duplicates + ' MNV đã có · ' + result.warnings.length + ' dòng bỏ qua. Hiển thị tối đa 15 dòng.\n' +
-        (AppState.winners.length ? 'Đã có kết quả: trạng thái đã trúng/đã nhường sẽ được giữ theo MNV, kể cả khi thay danh sách.' : 'Chọn cách nhập danh sách; Hủy không thay đổi dữ liệu.'),
+      message:result.employees.length + ' dòng hợp lệ, ' + duplicates + ' mã đã có, ' + result.warnings.length + ' dòng bỏ qua. Bảng dưới hiện tối đa 15 dòng.\n' +
+        (AppState.winners.length ? 'Đã có kết quả quay: người đã trúng hoặc đã nhường vẫn được giữ theo mã nhân viên, kể cả khi thay danh sách.' : 'Chọn cách nhập. Bấm Hủy thì không thay đổi gì.'),
       rows:result.employees.map(function (e) { return [e.id,e.name,e.department]; }),
       choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]
     });
-    if (!mode) { summary.textContent='Đã hủy import. Dữ liệu hiện tại được giữ nguyên.'; return; }
-    if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi import.'); return; }
+    if (!mode) { summary.textContent='Đã hủy nhập. Dữ liệu hiện tại được giữ nguyên.'; return; }
+    if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi nhập.'); return; }
 
     var addedCount;
     if (mode === 'replace') {
@@ -151,10 +168,10 @@
       addedCount = await AppState.appendEmployees(result.employees);
     }
 
-    var msg = 'Đã import thành công ' + addedCount + ' nhân viên.';
+    var msg = 'Đã nhập ' + addedCount + ' nhân viên.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-      (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+      (result.warnings.length ? '<details><summary>Xem các dòng bị bỏ qua</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
     showToast(msg);
     renderEmployeeAdminList('');
     $('adminEmployeeSearch').value = '';
@@ -184,10 +201,10 @@
     $('adminClearEmployeesBtn').addEventListener('click', async function () {
       if (!AppState.employees.length) return;
       if (global.isDrawing && global.isDrawing()) {
-        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới xóa danh sách nhân viên.');
+        showToast('Đang quay. Hãy đợi quay xong rồi xóa danh sách nhân viên.');
         return;
       }
-      if (!window.confirm('Xóa danh sách nhân viên hiện tại? Lịch sử kết quả vẫn được giữ.\nHãy sao lưu trước nếu cần phục hồi.\nTổng cộng ' + AppState.employees.length + ' nhân viên khỏi hệ thống?')) return;
+      if (!window.confirm('Xóa cả ' + AppState.employees.length + ' nhân viên?\nLịch sử kết quả vẫn được giữ. Hãy sao lưu trước nếu có thể cần lại.')) return;
       await AppState.clearEmployees();
       renderEmployeeAdminList('');
       showToast('Đã xóa danh sách nhân viên.');
@@ -198,32 +215,61 @@
   // Prize management
   // ---------------------------------------------------------------
   function renderPrizeAdminList() {
-    var listEl = $('adminPrizeList');
-    if (!AppState.prizes.length) {
-      listEl.innerHTML = '<div class="empty-hint">Chưa có giải thưởng nào. Hãy thêm giải mới hoặc import từ Excel.</div>';
+    var listEl = $('adminPrizeList'), prizes = AppState.prizes;
+    if (editingPrizeId && !editedPrize()) resetPrizeForm(); // the prize being edited was replaced or deleted
+    var slots = prizes.reduce(function (n, p) { return n + p.quantity; }, 0);
+    var left = prizes.reduce(function (n, p) { return n + Math.max(0, AppState.getPrizeRemaining(p)); }, 0);
+    $('adminPrizeRemaining').textContent = prizes.length ? (left ? 'Còn ' + left + ' suất' : 'Đã trao hết') : '';
+    $('adminPrizeTotal').textContent = prizes.length + ' giải, ' + slots + ' suất';
+    if (!prizes.length) {
+      listEl.innerHTML = '<div class="empty-hint">Chưa có giải nào. Điền ô Thêm giải mới hoặc bấm Nhập từ Excel.</div>';
       return;
     }
-    listEl.innerHTML = AppState.prizes.map(function (p, i) {
-      var drawn = AppState.getPrizeDrawnCount(p.id);
-      return '<div class="admin-prize-row" draggable="true" data-id="' + escapeHtml(p.id) + '">' +
-        '<span class="prize-drag-handle" title="Kéo để sắp xếp">⠿</span>' +
-        '<span class="prize-order">#' + p.order + '</span>' +
-        '<span class="prize-names"><strong>' + escapeHtml(p.nameVN) + '</strong>' + (p.nameJP ? ' <em>(' + escapeHtml(p.nameJP) + ')</em>' : '') +
-        (p.description ? '<br><span class="prize-desc-preview">' + escapeHtml(p.description) + '</span>' : '') + '</span>' +
-        '<span class="prize-qty">' + drawn + '/' + p.quantity + ' đã quay</span>' +
-        '<span class="prize-actions">' +
-        '<button type="button" class="btn-icon" data-action="up" ' + (i === 0 ? 'disabled' : '') + '>↑</button>' +
-        '<button type="button" class="btn-icon" data-action="down" ' + (i === AppState.prizes.length - 1 ? 'disabled' : '') + '>↓</button>' +
-        '<button type="button" class="btn-icon" data-action="edit">Sửa</button>' +
-        '<button type="button" class="btn-icon btn-danger" data-action="delete">Xóa</button>' +
-        '</span></div>';
+    // The list is drawn again after every move: give the keyboard its button back.
+    var focused = listEl.contains(document.activeElement) && document.activeElement.closest('button');
+    var back = focused && { id: focused.closest('.admin-prize-row').dataset.id, action: focused.dataset.action };
+    listEl.innerHTML = prizes.map(function (p, i) {
+      var name = escapeHtml(p.nameVN);
+      return '<div class="admin-prize-row' + (p.id === editingPrizeId ? ' is-editing' : '') + '" draggable="true" data-id="' + escapeHtml(p.id) + '">' +
+        icon('grip') +
+        '<span class="prize-order">' + (i + 1) + '</span>' +
+        '<span class="prize-names"><b>' + name + '</b>' + (p.nameJP ? ' <i lang="ja">' + escapeHtml(p.nameJP) + '</i>' : '') + (p.description ? '<small>' + escapeHtml(p.description) + '</small>' : '') + '</span>' +
+        '<span class="prize-qty"><b>' + AppState.getPrizeDrawnCount(p.id) + '/' + p.quantity + '</b> đã trao</span>' +
+        '<span class="prize-move">' +
+        '<button type="button" data-action="up" aria-label="Đưa ' + name + ' lên trước" title="Lên trước" ' + (i === 0 ? 'disabled' : '') + '>' + icon('up') + '</button>' +
+        '<button type="button" data-action="down" aria-label="Đưa ' + name + ' xuống sau" title="Xuống sau" ' + (i === prizes.length - 1 ? 'disabled' : '') + '>' + icon('down') + '</button></span>' +
+        '<button type="button" class="btn btn-outline" data-action="edit" aria-label="Sửa ' + name + '">' + icon('edit') + 'Sửa' + '</button></div>';
     }).join('');
+    if (back) focusPrizeButton(back.id, back.action);
+  }
+  function focusPrizeButton(id, action) {
+    var row = Array.from($('adminPrizeList').children).find(function (r) { return r.dataset.id === id; });
+    if (!row) return;
+    var button = row.querySelector('[data-action=' + action + ']');
+    (button.disabled ? row.querySelector('.prize-move button:not(:disabled)') || row.querySelector('[data-action=edit]') : button).focus();
   }
 
+  function editedPrize() { return AppState.prizes.find(function (p) { return p.id === editingPrizeId; }); }
+
+  function showPrizeFormMode() {
+    var prize = editedPrize();
+    $('adminPrizeFormTitle').textContent = prize ? 'Sửa giải' : 'Thêm giải mới';
+    $('adminPrizeSubmitBtn').textContent = prize ? 'Cập nhật giải' : '+ Thêm giải';
+    $('adminPrizeCancelEditBtn').textContent = prize ? 'Hủy sửa' : 'Nhập lại';
+    $('adminPrizeDanger').classList.toggle('hidden', !prize);
+    if (prize) $('adminPrizeDeleteBtn').querySelector('span').textContent = 'Xóa ' + prize.nameVN;
+  }
   function resetPrizeForm() {
     editingPrizeId = null;
     $('adminPrizeForm').reset();
-    $('adminPrizeSubmitBtn').textContent = '+ THÊM GIẢI';
+    showPrizeFormMode();
+  }
+  // Back to the list, on the row that was open, instead of leaving the admin at an empty form.
+  function leavePrizeForm() {
+    var id = editingPrizeId;
+    resetPrizeForm();
+    renderPrizeAdminList();
+    if (id) focusPrizeButton(id, 'edit');
   }
 
   function bindPrizeManagement() {
@@ -237,28 +283,37 @@
       if (!nameVN) { showToast('Vui lòng nhập tên giải.'); return; }
       if (!quantity || quantity < 1) { showToast('Số lượng người trúng phải lớn hơn 0.'); return; }
 
-      if (editingPrizeId) {
-        var existing = AppState.prizes.find(function (p) { return p.id === editingPrizeId; });
-        var drawn = AppState.getPrizeDrawnCount(editingPrizeId);
-        if (quantity < drawn) {
-          showToast('Giải này đã có ' + drawn + ' người trúng, không thể đặt số lượng nhỏ hơn ' + drawn + '.');
-          return;
+      try {
+        if (editingPrizeId) {
+          var existing = editedPrize();
+          if (!existing) { resetPrizeForm(); showToast('Giải này không còn trong danh sách nên chưa lưu được. Hãy chọn lại giải cần sửa.'); return; }
+          var drawn = AppState.getPrizeDrawnCount(editingPrizeId);
+          if (quantity < drawn) {
+            showToast('Giải này đã có ' + drawn + ' người trúng, không thể đặt số lượng nhỏ hơn ' + drawn + '.');
+            return;
+          }
+          await AppState.updatePrize(Object.assign({}, existing, { nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity }));
+          showToast('Đã cập nhật giải "' + nameVN + '".');
+        } else {
+          await AppState.addPrize({ nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity });
+          showToast('Đã thêm giải "' + nameVN + '".');
         }
-        existing.nameVN = nameVN;
-        existing.nameJP = nameJP;
-        existing.description = description;
-        existing.quantity = quantity;
-        await AppState.updatePrize(existing);
-        showToast('Đã cập nhật giải "' + nameVN + '".');
-      } else {
-        await AppState.addPrize({ nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity });
-        showToast('Đã thêm giải "' + nameVN + '".');
-      }
-      resetPrizeForm();
-      renderPrizeAdminList();
+      } catch (err) { showToast('Chưa lưu được giải: ' + err.message); return; } // what was typed stays in the form
+      leavePrizeForm();
     });
 
-    $('adminPrizeCancelEditBtn').addEventListener('click', resetPrizeForm);
+    $('adminPrizeCancelEditBtn').addEventListener('click', leavePrizeForm);
+    $('adminPrizeDeleteBtn').addEventListener('click', async function () {
+      var prize = editedPrize();
+      if (!prize) return;
+      if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) { showToast('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi xóa giải.'); return; }
+      var drawn = AppState.getPrizeDrawnCount(prize.id);
+      if (!window.confirm('Xóa giải "' + prize.nameVN + '"?' + (drawn ? '\nGiải này đã có ' + drawn + ' người trúng. Lịch sử trúng thưởng vẫn được giữ lại.' : ''))) return;
+      try { await AppState.deletePrize(prize.id); } catch (err) { showToast('Chưa xóa được giải: ' + err.message); return; }
+      resetPrizeForm();
+      renderPrizeAdminList();
+      showToast('Đã xóa giải "' + prize.nameVN + '".');
+    });
 
     $('adminPrizeList').addEventListener('click', async function (e) {
       var btn = e.target.closest('button[data-action]');
@@ -275,20 +330,9 @@
         $('adminPrizeNameJP').value = prize.nameJP || '';
         $('adminPrizeDescription').value = prize.description || '';
         $('adminPrizeQuantity').value = prize.quantity;
-        $('adminPrizeSubmitBtn').textContent = 'CẬP NHẬT GIẢI';
-        $('adminPrizeNameVN').focus();
-      } else if (action === 'delete') {
-        if (global.isDrawing && global.isDrawing()) {
-          showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới xóa giải.');
-          return;
-        }
-        var drawn = AppState.getPrizeDrawnCount(id);
-        var msg = 'Xóa giải "' + prize.nameVN + '"?';
-        if (drawn > 0) msg += '\nGiải này đã có ' + drawn + ' người trúng — lịch sử trúng thưởng vẫn được giữ lại.';
-        if (!window.confirm(msg)) return;
-        await AppState.deletePrize(id);
-        if (editingPrizeId === id) resetPrizeForm();
+        showPrizeFormMode();
         renderPrizeAdminList();
+        $('adminPrizeNameVN').focus();
       } else if (action === 'up' || action === 'down') {
         var ids = AppState.prizes.map(function (p) { return p.id; });
         var idx = ids.indexOf(id);
@@ -370,14 +414,14 @@
     }
 
     pendingPrizeImport = result.prizes;
-    var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file.';
+    var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file. Chưa lưu, hãy xem lại bên dưới.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-      (result.warnings.length ? '<details><summary>Xem chi tiết cảnh báo</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+      (result.warnings.length ? '<details><summary>Xem các dòng bị bỏ qua</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
 
     previewEl.classList.remove('hidden');
     previewEl.innerHTML =
-      '<div class="admin-table-head admin-prize-preview-row"><span>#</span><span>Tên giải</span><span>Chi tiết</span><span>SL</span></div>' +
+      '<h2>Xem trước file Excel</h2><div class="a-table-head admin-prize-preview-row"><span>STT</span><span>Tên giải</span><span>Chi tiết</span><span>Số suất</span></div>' +
       result.prizes.map(function (p) {
         return '<div class="admin-prize-preview-row">' +
           '<span>' + p.order + '</span>' +
@@ -385,20 +429,20 @@
           '<span>' + escapeHtml(p.description) + '</span>' +
           '<span>' + p.quantity + '</span></div>';
       }).join('') +
-      '<div class="form-actions">' +
-      '<button type="button" id="adminPrizeImportConfirmBtn" class="btn btn-primary">Xác nhận import</button>' +
+      '<div class="a-row">' +
+      '<button type="button" id="adminPrizeImportConfirmBtn" class="btn btn-primary">Nhập các giải này</button>' +
       '<button type="button" id="adminPrizeImportCancelBtn" class="btn btn-outline">Hủy</button>' +
       '</div>';
 
     $('adminPrizeImportConfirmBtn').addEventListener('click', async function () {
       if (!pendingPrizeImport) return;
       if (global.isDrawing && global.isDrawing()) {
-        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới import giải thưởng.');
+        showToast('Đang quay. Hãy đợi quay xong rồi nhập giải thưởng.');
         return;
       }
-      var mode = await Workflow.choose({title:'Nhập giải thưởng',message:pendingPrizeImport.length + ' giải hợp lệ. Thêm vào giữ giải hiện tại; Thay thế tạo danh sách mới và vẫn giữ lịch sử kết quả cũ.',choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]});
+      var mode = await Workflow.choose({title:'Nhập giải thưởng',message:pendingPrizeImport.length + ' giải hợp lệ.\nThêm vào: giữ các giải đang có.\nThay thế: dùng danh sách mới, lịch sử kết quả cũ vẫn được giữ.' + (editedPrize() ? '\nBạn đang sửa dở giải "' + editedPrize().nameVN + '". Nếu chọn Thay thế, phần sửa này sẽ bị bỏ.' : ''),choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]});
       if (!mode || !pendingPrizeImport) return;
-      if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi import.'); return; }
+      if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi nhập.'); return; }
       var count = mode === 'replace'
         ? await AppState.replacePrizes(pendingPrizeImport)
         : await AppState.appendPrizes(pendingPrizeImport);
@@ -407,7 +451,7 @@
       previewEl.innerHTML = '';
       summary.innerHTML = '';
       renderPrizeAdminList();
-      showToast('Đã import ' + count + ' giải thưởng.');
+      showToast('Đã nhập ' + count + ' giải thưởng.');
     });
     $('adminPrizeImportCancelBtn').addEventListener('click', function () {
       pendingPrizeImport = null;
@@ -440,38 +484,58 @@
   }
 
   // ---------------------------------------------------------------
-  // Audio uploads
+  // Background music upload, and the list of draw sounds to listen to
   // ---------------------------------------------------------------
   function updateAudioStatus() {
-    ['background', 'countdown', 'victory'].forEach(function (kind) {
-      var el = $('adminAudioStatus_' + kind);
-      if (el) el.textContent = AppState.audioMeta[kind] ? '✓ Đã tải lên' : 'Chưa có (dùng âm mặc định)';
-    });
+    $('adminAudioStatus_background').textContent = AppState.audioMeta.background ? 'Đã có nhạc nền' : 'Chưa có nhạc nền';
   }
 
   function bindAudioUploads() {
-    ['background', 'countdown', 'victory'].forEach(function (kind) {
-      $('adminAudioInput_' + kind).addEventListener('change', async function (e) {
-        var file = e.target.files[0];
-        if (!file) return;
-        if (!/^audio\/(mpeg|mp3|wav|wave|ogg|x-wav)$/.test(file.type) && !/\.(mp3|wav|ogg)$/i.test(file.name)) {
-          showToast('File âm thanh phải là .mp3, .wav hoặc .ogg');
-          e.target.value = '';
-          return;
-        }
-        if (file.size > 15 * 1024 * 1024) {
-          showToast('File âm thanh quá lớn (tối đa 15MB) — trình duyệt có thể không lưu được, hãy chọn file nhỏ hơn.');
-        }
-        try {
-          await AppState.saveAudio(kind, file);
-          updateAudioStatus();
-          showToast('Đã tải lên âm thanh.');
-        } catch (err) {
-          showToast('Không thể lưu file âm thanh: ' + err.message);
-        }
+    $('adminAudioInput_background').addEventListener('change', async function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      if (!/^audio\/(mpeg|mp3|wav|wave|ogg|x-wav)$/.test(file.type) && !/\.(mp3|wav|ogg)$/i.test(file.name)) {
+        showToast('File âm thanh phải là .mp3, .wav hoặc .ogg');
         e.target.value = '';
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showToast('File âm thanh lớn hơn 15 MB nên trình duyệt có thể không lưu được. Hãy chọn file nhỏ hơn.');
+      }
+      try {
+        await AppState.saveBackgroundMusic(file);
+        updateAudioStatus();
+        showToast('Đã lưu nhạc nền.');
+      } catch (err) {
+        showToast('Không thể lưu file âm thanh: ' + err.message);
+      }
+      e.target.value = '';
+    });
+  }
+
+  // Tap to listen, tap again to stop. Listening does not change which sound the next draw gets.
+  function bindSoundList() {
+    ['countdown', 'victory'].forEach(function (kind) {
+      DRAW_SOUNDS[kind].forEach(function (cue) {
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'sound-btn'; btn.innerHTML = icon('play') + icon('stop') + '<span>' + escapeHtml(cue.name) + '</span>';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.onclick = function () {
+          var again = btn.getAttribute('aria-pressed') === 'true';
+          AudioSystem.stopCues();
+          document.querySelectorAll('.sound-btn').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); b.turn = null; });
+          if (!again) hear(cue.id, btn);
+        };
+        $('soundList_' + kind).appendChild(btn);
       });
     });
+  }
+  function hear(id, btn, tries) {
+    var turn = btn.turn = {};
+    AudioSystem.setMuted(false); $('muteToggle').classList.remove('is-muted');
+    if (AudioSystem.playCue(id, function () { if (btn.turn === turn) btn.setAttribute('aria-pressed', 'false'); })) btn.setAttribute('aria-pressed', 'true');
+    else if ((tries || 0) < 15) setTimeout(function () { if (btn.turn === turn) hear(id, btn, (tries || 0) + 1); }, 200); // the first tap starts decoding
+    else showToast('Trình duyệt này không phát được âm thanh.');
   }
 
   // ---------------------------------------------------------------
@@ -502,7 +566,7 @@
     $('adminBgRed').value = s.overlayRed; $('adminBgRedValue').textContent = s.overlayRed + '%';
     $('adminBgGold').value = s.overlayGold; $('adminBgGoldValue').textContent = s.overlayGold + '%';
     $('adminBgVignette').value = s.vignette; $('adminBgVignetteValue').textContent = s.vignette + '%';
-    $('adminBgStatus').textContent = AppState.backgroundUrl ? '✓ Đang dùng background tùy chỉnh' : 'Đang dùng nền Tết mặc định (chưa upload)';
+    $('adminBgStatus').textContent = AppState.backgroundUrl ? 'Đang dùng ảnh riêng' : 'Đang dùng nền mặc định';
     BackgroundView.apply(getAdminBgPreviewTargets(), AppState.backgroundUrl, s);
   }
 
@@ -511,12 +575,12 @@
       var file = e.target.files[0];
       if (!file) return;
       if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-        showToast('Background phải là file PNG, JPG hoặc WEBP.');
+        showToast('Ảnh nền phải là file PNG, JPG hoặc WEBP.');
         e.target.value = '';
         return;
       }
       if (file.size > 8 * 1024 * 1024) {
-        showToast('File background quá lớn (tối đa 8MB).');
+        showToast('Ảnh nền quá lớn (tối đa 8 MB).');
         e.target.value = '';
         return;
       }
@@ -534,17 +598,17 @@
       }
       await AppState.saveBackgroundImage(processed);
       renderBackgroundAdmin();
-      showToast('Đã cập nhật background Live Draw.');
+      showToast('Đã đổi ảnh nền sân khấu.');
       e.target.value = '';
     });
 
     $('adminBgResetBtn').addEventListener('click', async function () {
       if (!AppState.backgroundUrl) { showToast('Đang dùng nền mặc định rồi.'); return; }
-      if (!window.confirm('Xóa background tùy chỉnh và quay về nền Tết mặc định?')) return;
+      if (!window.confirm('Xóa ảnh nền riêng và quay về nền mặc định?')) return;
       await AppState.clearBackgroundImage();
       await AppState.saveBackgroundSettings(Object.assign({}, BackgroundView.DEFAULTS));
       renderBackgroundAdmin();
-      showToast('Đã đặt lại về background mặc định.');
+      showToast('Đã quay về nền mặc định.');
     });
 
     $('adminBgFitMode').addEventListener('change', function (e) {
@@ -595,7 +659,7 @@
     var activeCount = AppState.winners.filter(function (w) { return w.status !== 'yielded'; }).length;
     $('adminResultsCount').textContent = activeCount + ' người đã trúng';
     if (!AppState.winners.length) {
-      listEl.innerHTML = '<div class="empty-hint">Chưa có kết quả quay thưởng.</div>';
+      listEl.innerHTML = '<div class="empty-hint">Chưa quay lượt nào. Kết quả sẽ hiện ở đây.</div>';
       return;
     }
     // Kept as a full audit trail — a yielded row is never deleted, just
@@ -608,9 +672,10 @@
       return '<div class="admin-result-row' + (yielded ? ' is-yielded-row' : '') + '">' +
         '<span>' + escapeHtml(w.prizeNameVN) + '</span>' +
         '<span>' + escapeHtml(w.employeeId) + '</span>' +
-        '<span>' + escapeHtml(w.employeeName) + (yielded ? ' <em class="yielded-tag">(đã nhường lại)</em>' : ' <button type="button" class="result-yield-btn" data-yield-id="' + escapeHtml(w.id) + '">Nhường giải</button>') + '</span>' +
+        '<b>' + escapeHtml(w.employeeName) + '</b>' +
         '<span>' + escapeHtml(w.department) + '</span>' +
         '<span>' + escapeHtml(time) + '</span>' +
+        '<span>' + (yielded ? '<span class="a-tag is-yielded">Đã nhường lại</span>' : '<button type="button" class="result-yield-btn" data-yield-id="' + escapeHtml(w.id) + '" aria-label="Nhường giải của ' + escapeHtml(w.employeeName) + '">Nhường giải</button>') + '</span>' +
         '</div>';
     }).join('');
   }
@@ -623,7 +688,7 @@
     if (choice !== 'yield') return;
     try {
       await AppState.yieldPrize(winner.id);
-      showToast('Đã nhường giải. Vào Live Draw, chọn lại giải này để quay tiếp.');
+      showToast('Đã nhường giải. Vào trình chiếu, chọn lại giải này để quay tiếp.');
     } catch (err) { showToast('Chưa thể nhường giải: ' + err.message); }
   }
 
@@ -642,7 +707,7 @@
 
     $('adminResetResultsBtn').addEventListener('click', async function () {
       if (global.isDrawing && global.isDrawing()) {
-        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới reset kết quả.');
+        showToast('Đang quay. Hãy đợi quay xong rồi xóa kết quả.');
         return;
       }
       if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ kết quả trúng thưởng?\nDanh sách nhân viên và giải thưởng sẽ được giữ nguyên.')) return;
@@ -652,12 +717,13 @@
 
     $('adminResetAllBtn').addEventListener('click', async function () {
       if (global.isDrawing && global.isDrawing()) {
-        showToast('Live Draw đang quay — vui lòng đợi quay xong rồi mới xóa toàn bộ dữ liệu.');
+        showToast('Đang quay. Hãy đợi quay xong rồi xóa toàn bộ dữ liệu.');
         return;
       }
       if (!window.confirm('CẢNH BÁO: Thao tác này sẽ xóa TOÀN BỘ dữ liệu (nhân viên, giải thưởng, kết quả, logo, âm thanh, cài đặt sự kiện).\nBạn có chắc chắn muốn tiếp tục?')) return;
       if (!window.confirm('Xác nhận lần cuối: xóa toàn bộ dữ liệu và không thể khôi phục?')) return;
       await AppState.resetEverything();
+      forgetDrafts(EVENT_FIELDS); forgetDrafts(DRIVE_FIELDS);
       fillSettingsForm();
       renderEmployeeAdminList('');
       renderPrizeAdminList();
@@ -670,7 +736,7 @@
   }
 
   // ---------------------------------------------------------------
-  // Media from Google Drive — Logo / Background / Audio x3 all share the
+  // Media from Google Drive — Logo / Background / Background music all share the
   // same "bấm nút -> Google Picker -> preview -> confirm" shape (see
   // DriveImport.pickMediaFileFromDrive in js/drive-import.js — same
   // OAuth + Picker mechanism as the Excel import buttons above, just a
@@ -764,8 +830,8 @@
       pickBtn: 'adminBgDriveBtn', errorEl: 'adminBgDriveError',
       previewWrap: 'adminBgDrivePreviewWrap', applyBtn: 'adminBgDriveApplyBtn', cancelBtn: 'adminBgDriveCancelBtn',
       warningEl: 'adminBgDriveWarning',
-      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn Background từ Google Drive', imagesView: true },
-      appliedMessage: 'Đã cập nhật background Live Draw từ Google Drive.',
+      pickerOpts: { mimeTypes: DRIVE_IMAGE_MIME_TYPES, title: 'Chọn ảnh nền từ Google Drive', imagesView: true },
+      appliedMessage: 'Đã đổi ảnh nền từ Google Drive.',
       onPreview: function (blob, warningEl) {
         return new Promise(function (resolve, reject) {
           var img = $('adminBgDrivePreviewImg');
@@ -797,7 +863,7 @@
   }
 
   function bindAudioDriveImports() {
-    ['background', 'countdown', 'victory'].forEach(function (kind) {
+    ['background'].forEach(function (kind) {
       bindDrivePickerMedia({
         pickBtn: 'adminAudioDriveBtn_' + kind,
         errorEl: 'adminAudioDriveError_' + kind,
@@ -805,7 +871,7 @@
         applyBtn: 'adminAudioDriveApplyBtn_' + kind,
         cancelBtn: 'adminAudioDriveCancelBtn_' + kind,
         pickerOpts: { mimeTypes: DRIVE_AUDIO_MIME_TYPES, title: 'Chọn âm thanh từ Google Drive' },
-        appliedMessage: 'Đã cập nhật âm thanh từ Google Drive.',
+        appliedMessage: 'Đã lưu nhạc nền từ Google Drive.',
         onPreview: function (blob) {
           return new Promise(function (resolve, reject) {
             // preload="none" + no .play() call here — the admin must
@@ -821,7 +887,7 @@
           });
         },
         onApply: async function (blob) {
-          await AppState.saveAudio(kind, blob);
+          await AppState.saveBackgroundMusic(blob);
           updateAudioStatus();
         }
       });
@@ -832,12 +898,15 @@
   // Boot
   // ---------------------------------------------------------------
   document.addEventListener('DOMContentLoaded', async function () {
+    // Opened from a folder, Google does not allow Drive: the buttons look unavailable and a click says why.
+    if (global.location.protocol === 'file:') document.querySelectorAll('.a-drive').forEach(function (btn) { btn.setAttribute('aria-disabled', 'true'); btn.title = 'Chỉ dùng được khi mở app qua link web'; });
     bindSettingsForm();
     bindDriveConfig();
     bindEmployeeManagement();
     bindPrizeManagement();
     bindPrizeExcelImport();
     bindAudioUploads();
+    bindSoundList();
     bindBackgroundAdmin();
     bindLogoDriveImport();
     bindBackgroundDriveImport();
@@ -845,7 +914,7 @@
     bindResultsExportReset();
 
     function refreshAdminPanel() {
-      if (!document.activeElement || !document.activeElement.closest('#adminSettingsForm, .drive-config')) fillSettingsForm();
+      fillSettingsForm();
       renderEmployeeAdminList($('adminEmployeeSearch').value);
       renderPrizeAdminList();
       renderResults();

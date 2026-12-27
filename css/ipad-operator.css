@@ -116,32 +116,5 @@ body.operator-mode .action-row { max-width: 760px; }
   z-index: 9600;
   width: min(92vw, 460px);
 }
-.ipad-mode-prompt-card {
-  background: linear-gradient(160deg, rgba(122,14,31,0.97), rgba(74,8,18,0.98));
-  border: 1px solid var(--gold);
-  border-radius: 16px;
-  padding: 18px 20px;
-  box-shadow: 0 14px 40px rgba(0,0,0,0.5);
-  color: var(--gold-pale);
-}
-.ipad-mode-prompt-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
-.ipad-mode-prompt-card strong { color: var(--gold-light); }
 .ipad-mode-prompt-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ipad-mode-prompt-actions .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
-
-/* ---------------------------------------------------------------------- */
-/* Admin Panel — "Chế độ hiển thị" radio choice                            */
-/* ---------------------------------------------------------------------- */
-.display-mode-choice { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.display-mode-option {
-  display: flex; align-items: flex-start; gap: 10px;
-  padding: 12px 14px;
-  border: 1.5px solid #e3d6ab; border-radius: 10px;
-  background: var(--cream);
-  cursor: pointer;
-}
-.display-mode-option:has(input:checked) { border-color: var(--red); background: #fff; }
-.display-mode-option input[type=radio] { margin-top: 3px; accent-color: var(--red); flex-shrink: 0; }
-.display-mode-option span { display: flex; flex-direction: column; gap: 2px; }
-.display-mode-option strong { font-size: 14px; color: var(--ink); }
-.display-mode-option small { font-size: 12px; color: var(--ink-soft); }

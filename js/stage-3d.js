@@ -17,11 +17,12 @@
   var FOV = 27, WHEEL_R = 2.24;
   // Three layouts of the same set: wide screen, iPad landscape, portrait.
   // low..top: the flowers up to the goat's horns, which must fit between the prize sign and the buttons; span: width that must show.
+  // sky: top edge of the hanging logo board with room to sway, which must stay on the screen (tall has the logo on the prize sign).
   // still, stillWin: the part of the world on the pictures in assets/stage [width, bottom, top].
   var VIEWS = {
-    wide: { h: 11.6, minW: 18.4, low: -1.05, top: 7.5, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
-    tablet: { h: 13.6, minW: 18.4, low: -1.05, top: 7.5, span: 18.6, still: [23, -3.4, 16], stillWin: [22, -3.4, 16], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [6.4, 9.9, 0, 1.12], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
-    tall: { h: 18.4, minW: 11.4, low: -1.05, top: 12.7, span: 11.2, still: [17.5, -5.6, 21], stillWin: [18, -5.6, 21], wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 32, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
+    wide: { h: 11.6, minW: 18.4, low: -1.05, top: 7.5, sky: 11, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
+    tablet: { h: 13.6, minW: 18.4, low: -1.05, top: 7.5, sky: 11.9, span: 18.6, still: [23, -3.4, 16], stillWin: [22, -3.4, 16], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [6.4, 9.9, 0, 1.12], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
+    tall: { h: 18.4, minW: 11.4, low: -1.05, top: 12.7, sky: 12.7, span: 11.2, still: [17.5, -5.6, 21], stillWin: [18, -5.6, 21], wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 32, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
   };
 
   // Where the goat stands: x offset and height on top of each figure.

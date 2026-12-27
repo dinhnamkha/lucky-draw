@@ -452,6 +452,7 @@
       var name = s.attrs.name || ('Sheet' + (i + 1));
       var rId = s.attrs['r:id'] || s.attrs.id;
       var target = relMap[rId] || ('worksheets/sheet' + (i + 1) + '.xml');
+      target = target.replace(/^\/xl\//, ''); // some programs write the full path (/xl/worksheets/...)
       if (!/^xl\//.test(target)) target = 'xl/' + target.replace(/^\.?\//, '');
       var shBytes = extractEntry(zip, target);
       if (!shBytes) return;

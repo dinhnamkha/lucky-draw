@@ -27,7 +27,7 @@
     // practice, same as any client-side Google Picker integration.
     settings: { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' },
     logoUrl: null,
-    audioMeta: { background: false, countdown: false, victory: false },
+    audioMeta: { background: false },
     currentPrizeId: null,
     backgroundUrl: null,
     backgroundSettings: Object.assign({}, BackgroundView.DEFAULTS),
@@ -39,15 +39,13 @@
     notify: function () { this.listeners.forEach(function (fn) { fn(); }); },
 
     async init() {
-      var [employees, prizes, winners, settingsRow, logoRow, bgRow, cdRow, vicRow, liveBgRow, liveBgSettingsRow] = await Promise.all([
+      var [employees, prizes, winners, settingsRow, logoRow, bgRow, liveBgRow, liveBgSettingsRow] = await Promise.all([
         Storage.getAll('employees'),
         Storage.getAll('prizes'),
         Storage.getAll('winners'),
         Storage.get('settings', 'event'),
         Storage.get('media', 'logo'),
         Storage.get('media', 'audioBackground'),
-        Storage.get('media', 'audioCountdown'),
-        Storage.get('media', 'audioVictory'),
         Storage.get('media', 'liveBackground'),
         Storage.get('settings', 'liveBackground')
       ]);
@@ -58,8 +56,6 @@
 
       if (logoRow && logoRow.blob) this.logoUrl = URL.createObjectURL(logoRow.blob);
       if (bgRow && bgRow.blob) { AudioSystem.setBackgroundMusic(bgRow.blob); this.audioMeta.background = true; }
-      if (cdRow && cdRow.blob) { try { await AudioSystem.setCountdownSound(cdRow.blob); this.audioMeta.countdown = true; } catch (e) { showToast('Không đọc được âm đếm ngược. Sẽ dùng âm mặc định.'); } }
-      if (vicRow && vicRow.blob) { try { await AudioSystem.setVictorySound(vicRow.blob); this.audioMeta.victory = true; } catch (e) { showToast('Không đọc được âm chiến thắng. Sẽ dùng âm mặc định.'); } }
       if (liveBgRow && liveBgRow.blob) this.backgroundUrl = URL.createObjectURL(liveBgRow.blob);
       if (liveBgSettingsRow) this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS, liveBgSettingsRow.value);
 
@@ -246,14 +242,11 @@
       this.logoUrl = URL.createObjectURL(blob);
       this.notify();
     },
-    async saveAudio(kind, blob) {
+    async saveBackgroundMusic(blob) {
       this.assertMutable();
-      var keyMap = { background: 'audioBackground', countdown: 'audioCountdown', victory: 'audioVictory' };
-      await Storage.put('media', { key: keyMap[kind], blob: blob });
-      this.audioMeta[kind] = true;
-      if (kind === 'background') AudioSystem.setBackgroundMusic(blob);
-      if (kind === 'countdown') await AudioSystem.setCountdownSound(blob);
-      if (kind === 'victory') await AudioSystem.setVictorySound(blob);
+      await Storage.put('media', { key: 'audioBackground', blob: blob });
+      this.audioMeta.background = true;
+      AudioSystem.setBackgroundMusic(blob);
       this.notify();
     },
 
@@ -304,10 +297,8 @@
       this.settings = { companyName: '', titleVN: 'TẾT SUM VẦY 2027', titleJP: 'お楽しみ抽選会', subtitleVN: 'LUCKY DRAW', subtitleJP: '', googleClientId: '', googleApiKey: '' };
       if (this.logoUrl) URL.revokeObjectURL(this.logoUrl);
       this.logoUrl = null;
-      this.audioMeta = { background: false, countdown: false, victory: false };
+      this.audioMeta = { background: false };
       AudioSystem.setBackgroundMusic(null);
-      await AudioSystem.setCountdownSound(null);
-      await AudioSystem.setVictorySound(null);
       if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
       this.backgroundUrl = null;
       this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS);
@@ -320,10 +311,27 @@
   // -----------------------------------------------------------------
   // View routing
   // -----------------------------------------------------------------
+  // 'live' runs the event. 'preview' shows the same stage to look at only: no draw, no saving, no sound.
+  var preview = null;
   function setView(mode) {
+    var wasLive = document.body.classList.contains('mode-live');
+    if (mode === 'preview') {
+      if (drawing || AppState.pendingDraw) { showToast('Có lượt quay chưa xong. Hãy vào trình chiếu để hoàn tất trước.'); return; }
+      if (document.querySelector('#drawStage .stage-reveal')) closeReveal(); // that winner is saved already
+      preview = { prizeId: AppState.currentPrizeId };
+      if (!preview.prizeId) AppState.currentPrizeId = (AppState.prizes.find(function (p) { return AppState.getPrizeRemaining(p) > 0; }) || AppState.prizes[0] || {}).id || null;
+      mode = 'live';
+    } else if (preview) {
+      if (AppState.currentPrizeId !== preview.prizeId) AppState.currentPrizeId = preview.prizeId; // browsing prizes here must not move the real order
+      preview = null; AppState.notify();
+    }
+    document.body.classList.toggle('is-preview', !!preview);
     document.body.classList.toggle('mode-live', mode === 'live');
     document.body.classList.toggle('mode-admin', mode === 'admin');
-    if (mode === 'live') {
+    if (preview) {
+      wheelLanded = false; renderLiveDraw(); StageScene.open();
+      showToast('Đang xem thử: không quay và không lưu gì.');
+    } else if (mode === 'live') {
       if (!drawing && !document.querySelector('#drawStage .stage-reveal')) wheelLanded = false;
       renderLiveDraw();
       StageScene.open();
@@ -332,8 +340,10 @@
       if (!audioOverlay.classList.contains('hidden')) document.getElementById('enableAudioBtn').focus();
     } else {
       StageScene.close();
+      AudioSystem.stopCues();
       AudioSystem.pauseBackgroundMusic();
       if (typeof global.refreshAdminPanel === 'function') global.refreshAdminPanel();
+      if (wasLive) global.openAdminSection('readinessSection');
     }
   }
   global.setView = setView;
@@ -643,7 +653,12 @@
     if (prizes) return { title: 'Chưa có giải thưởng', text: 'Nhập giải thưởng trước khi quay' };
     return null;
   }
-  function mainButtonClick() { if (missingSetup()) setView('admin'); else runDraw(); }
+  function mainButtonClick() {
+    if (preview) { setView('admin'); return; }
+    if (!missingSetup()) { runDraw(); return; }
+    var section = AppState.employees.length ? 'prizeSetup' : 'employeeSetup';
+    setView('admin'); global.openAdminSection(section);
+  }
 
   function renderPrizeArea() {
     renderPrizeDropdown();
@@ -670,7 +685,7 @@
       descEl.textContent = descEl.title = missing ? missing.text : '';
       nameJpEl.textContent = '';
       setDrawButtonsDisabled(true);
-      document.getElementById('drawButtonMain').disabled = !missing; // leads to the admin page
+      document.getElementById('drawButtonMain').disabled = !missing && !preview; // leads to the admin page
       updateDrawLabels();
       StageScene.fitPrize();
       return;
@@ -680,7 +695,7 @@
     nameEl.textContent = prize.nameVN; nameEl.title = prize.nameVN;
     descEl.textContent = prize.description || ''; descEl.title = prize.description || '';
     nameJpEl.textContent = prize.nameJP || '';
-    setDrawButtonsDisabled(drawing || (!AppState.pendingDraw && (remaining <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length)));
+    setDrawButtonsDisabled(!preview && (drawing || (!AppState.pendingDraw && (remaining <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length))));
     updateDrawLabels();
     StageScene.fitPrize();
   }
@@ -816,7 +831,7 @@
     document.getElementById('drawButton').classList.remove('is-readout', 'is-long-id');
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
-    if (main) main.textContent = missingSetup() ? 'Vào Quản trị' : label;
+    if (main) main.textContent = preview ? 'Thoát xem thử' : missingSetup() ? 'Vào Quản trị' : label;
     document.getElementById('prizeLeft').textContent = AppState.pendingDraw && !drawing ? 'Chưa lưu xong' : !prize || missingSetup() ? ''
       : AppState.getPrizeRemaining(prize) <= 0 ? 'Hết suất'
       : Lottery.getEligibleEmployees(AppState.employees).length ? 'Còn ' + AppState.getPrizeRemaining(prize) + ' suất' : 'Hết người quay';
@@ -876,6 +891,7 @@
   var LANDING_HOLD_MS = 1300; // lets the audience see where the wheel stopped; the winner is already persisted
   async function runDraw() {
     if (drawing || Workflow.busy) return;
+    if (preview) { showToast('Đang xem thử nên không quay. Bấm Thoát xem thử, rồi Bắt đầu trình chiếu để quay thật.'); return; }
     var prize = AppState.pendingDraw ? AppState.pendingDraw.prize : AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
     if (!prize) { showToast((missingSetup() || { text: 'Vui lòng chọn một giải trước khi quay' }).text + '.'); return; }
     if (!AppState.pendingDraw) {
@@ -883,6 +899,7 @@
       if (!check.ok) { showToast(check.reason); return; }
     }
     drawing = true; drawPhase = 'spinning';
+    AudioSystem.ensureContext(); AudioSystem.stopCues(); // still inside the tap, which iPad needs to let sound through
     var stage = document.getElementById('drawStage'), timers = [], savedRecord = null;
     stage.innerHTML = ''; document.body.classList.add('is-drawing');
     document.getElementById('shuffleBtn').disabled = true; document.getElementById('prizeDropdownBtn').disabled = true;
@@ -903,14 +920,13 @@
         // Persist the chosen identity BEFORE animation. Recovery never picks another person.
         AppState.pendingDraw = pending;
         await Storage.put('settings', {key:'pendingDraw',value:pending});
-        AudioSystem.ensureContext();
         if (!Workflow.reducedMotion()) { StageScene.spin(); await wait(900); }
         var target = LuckyWheel.computeTargetRotationForIndex(eligible.indexOf(employee), Workflow.reducedMotion() ? 0 : 7 + Math.floor(Math.random()*3));
         wheelLanded = true;
         if (Workflow.reducedMotion()) LuckyWheel.applyRotation(target);
         else {
           document.body.classList.add('is-fast-spin');
-          [3,2,1].forEach(function (n, i) { timers.push(setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">'+n+'</div>'; AudioSystem.playCountdownTick(); },8500-1350+i*450)); });
+          [3,2,1].forEach(function (n, i) { timers.push(setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">'+n+'</div>'; if (n === 3) AudioSystem.playCountdown(); },8500-1350+i*450)); });
           timers.push(setTimeout(function () { document.body.classList.remove('is-fast-spin'); },6900));
           var lastTick = 0, lastPing = 0, gap = 200;
           await LuckyWheel.animateTo(target,8500,LuckyWheel.Easing.wheelSpin,function (deg,crossed,speed) {
@@ -935,7 +951,7 @@
       drawing = false; document.body.classList.remove('is-drawing','is-fast-spin');
       AppState.notify(); renderLiveDraw(); presentWinner(record,pending.prize,pending.employee);
       try {
-        AudioSystem.playVictoryFanfare();
+        AudioSystem.playVictory();
         StageScene.win();
       } catch (effectError) { /* A saved result is independent from decorative effects. */ }
     } catch (error) {
@@ -1066,8 +1082,10 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || e.repeat) return;
-    var interactive = document.activeElement && document.activeElement.closest('button,a,input,textarea,select,summary,[contenteditable=true],[role=menu],[role=listbox]');
-    if (interactive) return;
+    var focused = document.activeElement;
+    if (focused && focused.closest('input,textarea,select,[contenteditable=true],[role=menu],[role=listbox]')) return;
+    // A button that was just clicked keeps the focus: SPACE and ENTER belong to it, M and F still work.
+    if (focused && focused.closest('button,a,summary') && e.code !== 'KeyM' && e.code !== 'KeyF') return;
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     var modal = document.getElementById('employeeListModal');
