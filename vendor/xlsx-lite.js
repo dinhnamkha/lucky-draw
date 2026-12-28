@@ -391,7 +391,18 @@
     });
   }
 
-  function parseWorksheetRows(xml, sharedStrings) {
+  // How each cell style shows a whole number: { prefix, digits } for formats such as 0000 or "NV"0000, otherwise null.
+  function parseCodeFormats(xml) {
+    var codes = {}, block = extractElements(xml || '', 'cellXfs')[0];
+    extractElements(xml || '', 'numFmt').forEach(function (f) { codes[f.attrs.numFmtId] = f.attrs.formatCode || ''; });
+    return (block ? extractElements(block.inner, 'xf') : []).map(function (xf) {
+      var m = /^((?:"[^"]*"|\\.)*)(0+)(?:;|$)/.exec(codes[xf.attrs.numFmtId] || '');
+      return m ? { prefix: m[1].replace(/"([^"]*)"|\\(.)/g, function (_, quoted, single) { return quoted === undefined ? single : quoted; }), digits: m[2].length } : null;
+    });
+  }
+
+  // codeFormats: pass it to get numbers as Excel shows them (7 formatted 0000 is 0007); leave it out for the plain value.
+  function parseWorksheetRows(xml, sharedStrings, codeFormats) {
     var rows = extractElements(xml, 'row');
     var rowData = [];
     var maxCol = 0;
@@ -415,6 +426,9 @@
         } else {
           var v2 = extractElements(cell.inner, 'v')[0];
           value = v2 ? xmlUnescape(v2.inner) : '';
+          if ((!type || type === 'n') && /[.eE]/.test(value) && Number.isInteger(Number(value))) value = String(Number(value)); // some programs write 7 as 7.0
+          var shown = codeFormats && (!type || type === 'n') && /^\d+$/.test(value) && codeFormats[cell.attrs.s];
+          if (shown) value = shown.prefix + value.padStart(shown.digits, '0');
         }
         if (colIdx > maxCol) maxCol = colIdx;
         rowArr[colIdx] = value;
@@ -446,8 +460,12 @@
     var sstBytes = extractEntry(zip, 'xl/sharedStrings.xml');
     if (sstBytes) sharedStrings = parseSharedStrings(decoder.decode(sstBytes));
 
+    var stylesBytes = extractEntry(zip, 'xl/styles.xml');
+    var codeFormats = parseCodeFormats(stylesBytes && decoder.decode(stylesBytes));
+
     var sheetNames = [];
     var sheets = {};
+    var shown = {}; // same rows, whole numbers written the way Excel shows them
     extractElements(workbookXml, 'sheet').forEach(function (s, i) {
       var name = s.attrs.name || ('Sheet' + (i + 1));
       var rId = s.attrs['r:id'] || s.attrs.id;
@@ -457,9 +475,11 @@
       var shBytes = extractEntry(zip, target);
       if (!shBytes) return;
       sheetNames.push(name);
-      sheets[name] = parseWorksheetRows(decoder.decode(shBytes), sharedStrings);
+      var sheetXml = decoder.decode(shBytes);
+      sheets[name] = parseWorksheetRows(sheetXml, sharedStrings);
+      shown[name] = parseWorksheetRows(sheetXml, sharedStrings, codeFormats);
     });
-    return { sheetNames: sheetNames, sheets: sheets };
+    return { sheetNames: sheetNames, sheets: sheets, shown: shown };
   }
 
   function buildSheetXml(rows2D) {

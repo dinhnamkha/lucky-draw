@@ -287,7 +287,7 @@
     var a = camera.aspect, f = StageScene.framing(state === 'win'), tx = 0, ty = f.y, h = f.h, ox = 0, oy = 0.15, time = 0.42;
     if (state === 'spin' || state === 'land') {
       // Wheel and goat together: from 2.7 below the hub to 5.1 above it.
-      h = Math.max(8.6, 2 * WHEEL_R / 0.84 / a) / spinSize;
+      h = Math.max(8.6 / spinSize, 2 * WHEEL_R / StageScene.SPIN_WIDTH / a / Math.min(1, spinSize));
       if (state === 'land') h *= 0.92;
       tx = view.wheel[0]; ty = view.wheel[1] + 1.2;
       ox = state === 'land' ? 0 : Math.sin(clock * 0.55) * 1.5; oy = state === 'land' ? 0 : Math.sin(clock * 0.4) * 0.7;
@@ -415,9 +415,10 @@
     var rope = Math.max(0.0001, moveSpring(b.rope, dt)); b.ropes.visible = rope > 0.02; b.ropes.scale.set(1, rope, 1); b.ropes.position.y = (1 - rope) * 1.2;
     var sway = quiet ? 0 : rope * Math.sin(t * 1.15) * 0.055 - b.px.v * 0.02; b.rotation.z = sway; b.swing.rotation.y = quiet ? -0.12 : Math.sin(t * 0.8) * 0.16 * (0.35 + rope * 0.65) - (1 - rope) * 0.18;
 
+    var lift = Math.min(view.balloonK, Math.max(0.6, (StageScene.balloonTop(view.balloonX - 1.65) - 1.1) / 4.95)); // string length: the balloons stay below long lines of text
     set.balloons.forEach(function (a) {
       var r = moveSpring(a.rise, dt); a.visible = r > 0.02; if (!a.visible) return;
-      var bob = quiet ? 0 : Math.sin(t * 1.3 + a.phase), y = a.off[1] * view.balloonK * r + bob * 0.12;
+      var bob = quiet ? 0 : Math.sin(t * 1.3 + a.phase), y = a.off[1] * lift * r + bob * 0.12;
       a.position.set(a.side * view.balloonX + a.off[0] + (quiet ? 0 : Math.sin(t * 0.7 + a.phase) * 0.1), 0, a.off[2]);
       a.balloon.position.y = y; a.balloon.rotation.z = bob * 0.06; a.balloon.scale.setScalar(Math.min(1, Math.max(0.01, r * 1.6)));
       var len = Math.max(0.01, y - a.off[3] * 1.3); a.line.scale.y = len; a.line.position.y = len / 2;

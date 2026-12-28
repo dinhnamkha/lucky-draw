@@ -3,7 +3,7 @@
   'use strict';
   var names = ['employees', 'prizes', 'winners', 'settings', 'media'];
   function fail() { throw new Error('Bản sao lưu không hợp lệ hoặc không đúng phiên bản CONDOR.'); }
-  function text(value) { return typeof value === 'string' && value.length <= 10000; }
+  function text(value) { return typeof value === 'string' && value.length <= 40000; } // one Excel cell holds up to 32767
   // Deliberately no grouped/repeated regex: that overflows the stack on media above ~3MB.
   function isBase64(value) {
     var end = value.endsWith('==') ? value.length - 2 : value.endsWith('=') ? value.length - 1 : value.length;
@@ -39,10 +39,11 @@
       });
     });
     // History always wins over imported employee flags, including yielded winners.
-    var byEmployee = new Map();
-    data.stores.winners.forEach(function (w) { if (byEmployee.has(w.employeeId)) fail(); byEmployee.set(w.employeeId, w); });
+    var withResult = new Set();
+    data.stores.winners.forEach(function (w) { if (withResult.has(w.employeeId)) fail(); withResult.add(w.employeeId); });
+    var resultOf = Lottery.resultFinder(data.stores.winners);
     data.stores.employees.forEach(function (employee) {
-      var w = byEmployee.get(employee.id);
+      var w = resultOf(employee);
       if (w) { employee.isWinner = true; employee.winnerStatus = w.status; employee.winnerPrizeId = w.prizeId; }
       else if (employee.isWinner) fail();
     });

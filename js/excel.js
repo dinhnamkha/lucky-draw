@@ -35,8 +35,9 @@
   }
 
   /**
+   * warnings: rows left out. notes: rows kept, but worth a look.
    * @param {File} file
-   * @returns {Promise<{employees: Array, errors: string[], warnings: string[], totalRows: number}>}
+   * @returns {Promise<{employees: Array, errors: string[], warnings: string[], notes: string[], totalRows: number}>}
    */
   async function importEmployeesFromFile(file) {
     var errors = [];
@@ -104,12 +105,12 @@
       return { employees: [], errors: errors, warnings: [], totalRows: 0 };
     }
 
-    var employees = [];
-    var seenIds = {};
-    var dataRows = rows.slice(headerRowIdx + 1);
+    var employees = [], notes = [];
+    var seenIds = new Set(), byPerson = new Map(), byCode = new Map();
+    var dataRows = rows.slice(headerRowIdx + 1), shownRows = workbook.shown[workbook.sheetNames[0]];
 
     dataRows.forEach(function (row, i) {
-      var id = (row[colMap.id] || '').toString().trim();
+      var id = (shownRows[headerRowIdx + 1 + i][colMap.id] || '').toString().trim();
       var name = (row[colMap.name] || '').toString().trim();
       var department = (row[colMap.department] || '').toString().trim();
       var rowNum = headerRowIdx + 2 + i;
@@ -120,11 +121,20 @@
         warnings.push('Dòng ' + rowNum + ': thiếu MNV hoặc Họ và tên, đã bỏ qua.');
         return;
       }
-      if (seenIds[id]) {
+      if (seenIds.has(id)) {
         warnings.push('Dòng ' + rowNum + ': MNV "' + id + '" bị trùng, đã bỏ qua.');
         return;
       }
-      seenIds[id] = true;
+      var person = Lottery.personKey(id, name), code = Lottery.codeKey(id);
+      if (byPerson.has(person)) {
+        warnings.push('Dòng ' + rowNum + ': ' + name + ' có mã "' + id + '", trùng với mã "' + byPerson.get(person) + '" ở trên, đã bỏ qua.');
+        return;
+      }
+      var alike = byCode.get(code);
+      if (alike) notes.push('Dòng ' + rowNum + ': mã "' + id + '" gần giống mã "' + alike.id + '" của ' + alike.name + '.');
+      seenIds.add(id);
+      byPerson.set(person, id);
+      if (!alike) byCode.set(code, { id: id, name: name });
       employees.push({
         id: id,
         name: name,
@@ -138,7 +148,7 @@
       errors.push('Không có nhân viên hợp lệ nào được import.');
     }
 
-    return { employees: employees, errors: errors, warnings: warnings, totalRows: dataRows.length };
+    return { employees: employees, errors: errors, warnings: warnings, notes: notes, totalRows: dataRows.length };
   }
 
   // ---------------------------------------------------------------
@@ -250,9 +260,9 @@
         warnings.push('Dòng ' + rowNum + ': thiếu Tên giải, đã bỏ qua.');
         return;
       }
-      var quantity = parseInt(quantityRaw, 10);
-      if (!quantity || quantity < 1) {
-        warnings.push('Dòng ' + rowNum + ': Số lượng không hợp lệ, đã bỏ qua.');
+      var quantity = Lottery.parseQuantity(quantityRaw);
+      if (!quantity) {
+        warnings.push('Dòng ' + rowNum + ': "' + name + '" bị bỏ qua vì số lượng "' + quantityRaw + '" không phải số nguyên từ 1 đến ' + Lottery.MAX_QUANTITY + '.');
         return;
       }
       prizes.push({

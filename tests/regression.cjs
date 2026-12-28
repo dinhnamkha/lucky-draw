@@ -9,7 +9,7 @@ const delay = () => new Promise(resolve => setTimeout(resolve, 25));
 let checks = 0;
 function pass(message) { checks++; console.log('PASS', message); }
 
-async function boot() {
+async function boot(locks) {
   const dom = new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'), {url:'https://condor-test.invalid/',runScripts:'outside-only',pretendToBeVisual:true});
   const w = dom.window;
   await new Promise(resolve => w.addEventListener('load', resolve, {once:true}));
@@ -27,6 +27,7 @@ async function boot() {
   w.HTMLElement.prototype.getClientRects = function () { return this.closest('.hidden') ? [] : [{width:100,height:30}]; };
   w.matchMedia = () => ({matches:false,addEventListener(){}});
   w.confirm = () => true; w.scrollTo = () => {};
+  if (locks) Object.defineProperty(w.navigator,'locks',{value:locks});
   for (const script of w.document.querySelectorAll('script[src]')) w.eval(fs.readFileSync(path.join(root,script.getAttribute('src')),'utf8'));
   await w.AppState.ready;
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -68,7 +69,9 @@ async function main() {
     const originalWinner = state.winners[0];
     await w.Storage.commitWinner({...originalWinner});
     assert.equal((await w.Storage.getAll('winners')).length,1); pass('Same draw ID is idempotent');
-    await assert.rejects(w.Storage.commitWinner({...originalWinner,id:'duplicate',prizeId:'p2'}));
+    await w.Storage.put('settings',{key:'pendingDraw',value:{id:'duplicate'}});
+    await assert.rejects(w.Storage.commitWinner({...originalWinner,id:'duplicate',prizeId:'p2'}),/đã có kết quả/);
+    await w.Storage.delete('settings','pendingDraw');
     assert.equal((await w.Storage.getAll('winners')).length,1); pass('Atomic winner commit rejects duplicate employee across prizes');
     await assert.rejects(w.Storage.atomic(['employees'], t => { t.objectStore('employees').clear(); throw new Error('rollback'); }));
     assert.equal((await w.Storage.getAll('employees')).length,3); pass('Transaction abort rolls back all mutations');
@@ -265,6 +268,118 @@ async function main() {
 
     type('adminEmployeeSearch','002'); assert.equal($('adminEmployeeCount').textContent,'Tìm thấy 1/3'); assert.match($('adminClearEmployeesBtn').textContent,/Xóa cả 3 nhân viên/);
     await state.clearEmployees(); w.setView('live'); $('drawButtonMain').click(); assert.equal(open(),'employeeSetup'); pass('Searching never narrows "delete all"; the stage without staff leads to the staff section');
+
+    {
+    // Faults found in the acceptance test of 28/12/2026.
+    const press = async (id,ms=1) => { $(id).click(); for (let i=0;i<ms;i++) await delay(); };
+    const toast = () => $('toast').textContent;
+    const answer = async (value,work) => { const old=w.Workflow.choose; let asked; w.Workflow.choose=async o=>{asked=o;return value;}; try { await work(); for (let i=0;i<4;i++) await delay(); } finally { w.Workflow.choose=old; } return asked; };
+    const pick = async (id,file) => { Object.defineProperty($(id),'files',{configurable:true,value:[file]}); $(id).dispatchEvent(new w.Event('change')); for (let i=0;i<4;i++) await delay(); };
+    const book = (rows,name='a.xlsx') => { const bytes=w.XLSXLite.write(rows,'Thu'); return {name,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}; };
+    const styled = (cells,format) => { // same file, codes typed as numbers with a cell format
+      const zip=w.XLSXLite._internal, enc=new TextEncoder();
+      const entries=[['xl/workbook.xml','<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>'],['xl/_rels/workbook.xml.rels','<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'],
+        ['xl/styles.xml','<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="'+format+'"/></numFmts><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>'],
+        ['xl/worksheets/sheet1.xml','<worksheet><sheetData><row r="1">'+['MNV','Họ và tên','Bộ phận'].map((t,i)=>'<c r="'+'ABC'[i]+'1" t="inlineStr"><is><t>'+t+'</t></is></c>').join('')+'</row>'+cells.map((c,i)=>'<row r="'+(i+2)+'"><c r="A'+(i+2)+'" s="1"><v>'+c[0]+'</v></c><c r="B'+(i+2)+'" t="inlineStr"><is><t>'+c[1]+'</t></is></c></row>').join('')+'</sheetData></worksheet>']];
+      const bytes=zip.writeZip(entries.map(([name,xml])=>({name,data:enc.encode(xml)}))); return {name:'b.xlsx',arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+    };
+    const ids = async file => (await w.ExcelImport.importEmployeesFromFile(file)).employees.map(e=>e.id).join();
+    w.setView('admin'); w.confirm = () => true;
+    await state.resetEverything();
+
+    assert.equal(await ids(styled([[7,'An'],[12345,'Bình']],'0000')),'0007,12345'); assert.equal(await ids(styled([[7,'An']],'&quot;NV&quot;000')),'NV007'); assert.equal(await ids(styled([[7,'An']],'#,##0')),'7');
+    const special = await w.ExcelImport.importEmployeesFromFile(book([['MNV','Họ và tên','Bộ phận'],['constructor','A','X'],['toString','B','X'],['__proto__','C','X'],['0007','D','X'],['7','d','X'],['07','E','X']]));
+    assert.equal(special.employees.map(e=>e.id).join(),'constructor,toString,__proto__,0007,07'); assert.equal(special.warnings.length,1); assert.equal(special.notes.length,1);
+    pass('Codes are read as Excel shows them; odd codes are kept, one person written twice is not');
+
+    const turn = async () => { w.setView('live'); await w.runDraw(); const last=state.winners.at(-1); return last; };
+    await state.replaceEmployees([{id:'0007',name:'Người Thử',department:'A',isWinner:false}]); await state.addPrize({id:'q',nameVN:'Quà',description:'Quà thử',quantity:3}); state.setCurrentPrize('q');
+    await turn(); assert.equal(state.winners.length,1); $('revealCloseBtn').click(); w.setView('admin');
+    await state.replaceEmployees([{id:'7',name:'người  thử',department:'A',isWinner:false},{id:'8',name:'Người Khác',department:'A',isWinner:false}]);
+    assert.equal(state.employees.map(e=>e.id+e.isWinner).join(),'7true,8false'); assert.equal(await state.appendEmployees([{id:'007',name:'Người Thử',department:'A',isWinner:false},{id:'07',name:'Tên Khác',department:'A',isWinner:false}]),1);
+    assert.equal(state.employees.map(e=>e.id).join(),'7,8,07'); pass('A past winner stays one when the same code comes back without its zeros');
+
+    for (const [text,value] of [['1',1],[' 12 ',12],['5.0',5],['1e2',100],['9999',9999],['1.9',null],['2x',null],['1.000',null],['0',null],['-2',null],['',null],['10000',null],['9007199254740993',null],['0x10',null]]) assert.equal(w.Lottery.parseQuantity(text),value,text);
+    const quantities = await w.ExcelImport.importPrizesFromFile(book([['Tên giải','Số lượng'],['A','1.9'],['B','2x'],['C','3']])); assert.equal(quantities.prizes.map(p=>p.nameVN+p.quantity).join(),'C3'); assert.match(quantities.warnings.join(),/"A" bị bỏ qua vì số lượng "1.9"/);
+    w.location.hash='#prizeSetup'; await delay(); const before = state.prizes.length; type('adminPrizeNameVN','Lớn'); $('adminPrizeQuantity').value='10000'; $('adminPrizeForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await delay(); assert.equal(state.prizes.length,before); assert.match(toast(),/1 đến 9999/);
+    await pick('adminPrizeImportInput',book([['Tên giải','Số lượng'],['A','1.9']])); assert.match($('adminPrizeImportSummary').textContent,/"A" bị bỏ qua/);
+    pass('Quantities are whole numbers from 1 to 9999, in the form and in Excel, never cut or rounded');
+
+    // Deleted prize: no promise of a new draw.
+    await state.replacePrizes([{id:'z',nameVN:'Giải khác',description:'',quantity:1}]);
+    const asked = await answer('yield',()=>w.document.querySelector('[data-yield-id]').click());
+    assert.match(asked.message,/không quay bù được/); assert.match(toast(),/không có suất để quay bù/); assert.equal(state.winners[0].status,'yielded'); pass('Giving up a deleted prize says it cannot be drawn again');
+
+    // Result card after "Nhường giải", and what its main button promises.
+    await state.resetAllResults(); await state.replaceEmployees(['1','2','3','4'].map(id=>({id,name:'Người '+id,department:'A',isWinner:false}))); await state.replacePrizes([{id:'m',nameVN:'M',description:'',quantity:2},{id:'n',nameVN:'N',description:'',quantity:1}]);
+    state.setCurrentPrize('m'); await turn(); assert.equal($('continueDrawBtn').textContent,'Quay tiếp'); assert.match($('drawStage').textContent,/đã trao 1\/2 suất/);
+    await answer('yield',()=>$('yieldPrizeBtn').click()); assert.match($('drawStage').textContent,/Đã nhường giải, đã trao 0\/2 suất/); assert.equal($('continueDrawBtn').textContent,'Quay lại cho giải này');
+    $('revealCloseBtn').click(); await turn(); $('revealCloseBtn').click(); await turn(); assert.equal($('continueDrawBtn').textContent,'Chuyển giải tiếp theo'); $('continueDrawBtn').click(); assert.equal(state.currentPrizeId,'n');
+    await turn(); assert.equal($('continueDrawBtn').textContent,'Kết thúc'); $('continueDrawBtn').click(); assert.equal(w.isDrawing(),false); assert.match(toast(),/hoàn tất/);
+    await state.addPrize({id:'o',nameVN:'O',description:'',quantity:9}); assert.equal(w.Lottery.getEligibleEmployees(state.employees).length,0); pass('The result card counts a given-up prize and its button only offers what is possible');
+
+    // Order on screen follows what is saved, also when the disk refuses without an error event.
+    const atomic = w.Storage.atomic, order = () => state.prizes.map(p=>p.id).join(); w.Storage.atomic = async () => { throw new Error('đầy bộ nhớ'); };
+    w.setView('admin'); w.document.querySelector('#adminPrizeList [data-action=down]').click(); await delay(); assert.equal(order(),'m,n,o'); assert.match(toast(),/Chưa đổi được thứ tự: đầy bộ nhớ/);
+    await press('adminClearEmployeesBtn'); assert.match(toast(),/Chưa xóa được/); assert.equal(state.employees.length,4); w.Storage.atomic = atomic;
+    w.document.querySelector('#adminPrizeList [data-action=down]').click(); await delay(); assert.equal(order(),'n,m,o'); assert.equal((await w.Storage.getAll('prizes')).sort((a,b)=>a.order-b.order).map(p=>p.id).join(),'n,m,o'); pass('A failed save changes nothing on screen and is reported');
+
+    // An open draw blocks deleting before anything is confirmed.
+    state.pendingDraw={id:'open',employee:{...state.employees[0]},prize:{...state.prizes[0]}}; let confirms=0; w.confirm=()=>{confirms++;return true;};
+    for (const id of ['adminClearEmployeesBtn','adminResetResultsBtn','adminResetAllBtn']) { await press(id); assert.match(toast(),/lượt quay chưa lưu xong/); } assert.equal(confirms,0); state.pendingDraw=null; w.confirm=()=>true; pass('Delete buttons explain an open draw instead of asking first');
+
+    // Two tabs. The set-aside one neither saves nor keeps an old picture.
+    await state.resetAllResults(); state.setCurrentPrize('m'); w.setView('live'); const spin=w.runDraw; const put=w.Storage.put;
+    w.Storage.put = async function (name,row) { await put.call(w.Storage,name,row); if (row.key==='pendingDraw') w.Workflow.inactive=true; };
+    await spin(); w.Storage.put=put; assert.equal((await w.Storage.getAll('winners')).length,0); assert.ok(await w.Storage.get('settings','pendingDraw')); assert.throws(()=>state.assertMutable(),/tab khác/);
+    const stale=(await w.Storage.get('settings','pendingDraw')).value; await w.Storage.delete('settings','pendingDraw'); // the other tab saved it, then deleted all results
+    w.Workflow.inactive=false; await w.runDraw(); assert.equal((await w.Storage.getAll('winners')).length,0,'a finished turn must not come back'); assert.ok($('discardDrawBtn'));
+    await w.Storage.put('settings',{key:'pendingDraw',value:{...stale,id:'other'}}); await w.Storage.clearPendingDraw(stale.id); assert.equal((await w.Storage.get('settings','pendingDraw')).value.id,'other'); await w.Storage.delete('settings','pendingDraw');
+    await state.resume(); assert.equal($('drawStage').innerHTML,''); assert.equal(state.pendingDraw,null); assert.equal($('drawButtonMain').disabled,false); assert.equal(w.document.body.classList.contains('mode-live'),true);
+    await w.runDraw(); await state.yieldPrize(state.winners[0].id); $('revealCloseBtn').click(); state.pendingDraw={...stale,id:state.winners[0].id}; state.pendingStored=true; await w.runDraw(); assert.equal($('drawStage').innerHTML,''); assert.match(toast(),/đã nhường giải ở tab khác/); state.pendingDraw=null;
+    await state.saveSettings({titleVN:'TÊN CŨ'}); await state.saveBackgroundImage(new w.Blob(['x'],{type:'image/png'})); await w.Storage.clearAll(); w.setView('admin'); await state.resume();
+    assert.equal(state.settings.titleVN,'TẾT SUM VẦY 2027'); assert.equal(state.backgroundUrl,null); assert.equal(state.employees.length,0); assert.equal($('adminTitleVN').value,'TẾT SUM VẦY 2027'); pass('A tab that was set aside saves nothing and comes back with fresh data');
+
+    // First save of a turn fails: the retry announces the same person.
+    await state.replaceEmployees(['1','2','3'].map(id=>({id,name:'Người '+id,department:'A',isWinner:false}))); await state.replacePrizes([{id:'m',nameVN:'M',description:'',quantity:2}]); state.setCurrentPrize('m'); w.setView('live');
+    w.Storage.put=async()=>{throw new Error('đầy bộ nhớ');}; await w.runDraw(); const same=state.pendingDraw.employee.id; w.Storage.put=put; await w.runDraw(); assert.equal(state.winners.length,1); assert.equal(state.winners[0].employeeId,same); $('revealCloseBtn').click(); w.setView('admin'); pass('A turn whose very first save failed is retried with the same person');
+
+    // Music and remembered levels.
+    const canPlay=w.AudioSystem.canPlay; const song=(name,size,type='audio/mpeg')=>Object.assign(new w.Blob([new Uint8Array(size)],{type}),{name});
+    await pick('adminAudioInput_background',song('to.wav',15*1024*1024+1)); assert.equal(state.audioMeta.background,false); assert.match(toast(),/tối đa 15 MB/);
+    w.AudioSystem.canPlay=async()=>false; await pick('adminAudioInput_background',song('hong.mp3',9)); assert.equal(state.audioMeta.background,false); assert.match(toast(),/không phát được/);
+    w.AudioSystem.canPlay=async()=>true; await pick('adminAudioInput_background',song('tot.mp3',9)); assert.equal(state.audioMeta.background,true); w.AudioSystem.canPlay=canPlay; pass('Music that is too big or cannot be played is refused, the current one stays');
+    w.AudioSystem.setVolume(.25); w.AudioSystem.setMuted(true); $('wheelOpacitySlider').value='60'; $('wheelOpacitySlider').dispatchEvent(new w.Event('input')); $('wheelZoomSlider').value='75'; $('wheelZoomSlider').dispatchEvent(new w.Event('input'));
+    assert.deepEqual(JSON.parse(w.localStorage.getItem('condor-sound')),{muted:true,volume:.25}); assert.equal(w.localStorage.getItem('condor-wheelOpacitySlider'),'60'); assert.equal(w.localStorage.getItem('condor-wheelZoomSlider'),'75'); pass('Volume, mute and both wheel settings are remembered on the device');
+
+    // One person, one result, however the code is written.
+    const person = (id,name) => ({id,name,department:'A',isWinner:false}), sheet = rows => book([['MNV','Họ và tên','Bộ phận'],...rows.map(r=>[...r,'X'])]);
+    assert.equal(await ids(sheet([['7','An'],['07','Bình'],['007','Bình']])),'7,07'); assert.equal(await ids(sheet([['NV-007','Nguyễn Đức An'],['nv 7','NGUYEN DUC  AN'],['NV0070','Nguyễn Đức An']])),'NV-007,NV0070'); assert.equal(await ids(styled([['7.0','An'],['1.5E1','Bình']],'0000')),'0007,0015');
+    await state.resetEverything(); await state.replaceEmployees([person('0007','An')]); await state.addPrize({id:'s',nameVN:'S',description:'',quantity:3}); state.setCurrentPrize('s'); await turn(); $('revealCloseBtn').click(); w.setView('admin');
+    const again = await answer('replace',()=>pick('adminImportInput',sheet([['0007','Bình'],['7','An'],['8','Chi']]))); assert.match(again.message,/Mã "0007" đã có kết quả với tên An, nên Bình sẽ không được quay/);
+    assert.equal(w.Lottery.getEligibleEmployees(state.employees).map(e=>e.name).join(),'Chi'); await state.init(); assert.equal(w.Lottery.getEligibleEmployees(state.employees).map(e=>e.name).join(),'Chi');
+    await assert.rejects(async()=>{ const an={...person('7','An')}; await w.Storage.put('employees',an); await w.Storage.put('settings',{key:'pendingDraw',value:{id:'x9'}}); await w.Storage.commitWinner({id:'x9',prizeId:'s',employeeId:'7'}); },/đã có kết quả/); await w.Storage.delete('settings','pendingDraw'); await state.init();
+    assert.equal(await state.appendEmployees([person('0007','Chi'),person('08','CHI'),person('9','Dũng')]),1); await state.yieldPrize(state.winners[0].id); assert.equal(state.employees.map(e=>e.id+(e.winnerStatus||'')).sort().join(),'0007yielded,7yielded,8,9');
+    pass('One person gets one result, also with three spellings of a code, swapped codes or 7.0 in Excel');
+    await state.replaceEmployees([person('7','An'),person('8','C'.repeat(12000))]); const kept = w.EventBackup.decode(JSON.parse(JSON.stringify(await w.EventBackup.encode(await w.Storage.snapshot())))); assert.equal(kept.employees.find(e=>e.id==='7').isWinner,true); assert.equal(kept.employees.length,2); pass('A backup with a past winner under a new code, or a very long name, can be restored');
+
+    // Coming back to a tab: no old form, no old settings.
+    w.location.hash='#prizeSetup'; await delay(); w.document.querySelector('#adminPrizeList [data-action=edit]').click(); assert.equal($('adminPrizeNameVN').value,'S'); type('adminTitleVN','Nháp cũ');
+    await w.Storage.put('prizes',{...state.prizes[0],nameVN:'S mới',quantity:5}); w.localStorage.setItem('condor-sound','{"muted":false,"volume":0.9}'); w.localStorage.setItem('condor-wheelZoomSlider','90'); await state.resume();
+    assert.equal($('adminPrizeNameVN').value,''); assert.match($('adminPrizeFormTitle').textContent,/Thêm giải mới/); assert.match($('adminPrizeList').textContent,/S mới/); assert.equal($('adminTitleVN').value,'TẾT SUM VẦY 2027');
+    assert.equal(w.AudioSystem.isMuted(),false); assert.equal(w.AudioSystem.getVolume(),.9); assert.equal($('volumeSlider').value,'90'); assert.equal($('wheelZoomSlider').value,'90'); assert.equal($('muteToggle').classList.contains('is-muted'),false); pass('A tab that comes back drops its old form and takes the latest settings');
+
+    // This test page never gets an animation frame, like a browser whose graphics driver restarts.
+    let hidden=true; Object.defineProperty(w.document,'hidden',{configurable:true,get:()=>hidden}); let arrived=false; const travel=w.LuckyWheel.animateTo(1234,50,t=>t).then(()=>{arrived=true;}); await new Promise(r=>setTimeout(r,1700)); assert.equal(arrived,false,'a hidden tab waits');
+    hidden=false; await travel; assert.equal(w.LuckyWheel.getCurrentRotation(),1234); assert.equal(w.LuckyWheel.isSpinning(),false); pass('The wheel arrives on time when the browser stops drawing');
+
+    // The browser's answer about other tabs comes first.
+    const second = await boot({request:(name,options,work)=>options.ifAvailable ? Promise.resolve(work(null)) : new Promise(()=>{})}); try {
+      assert.throws(()=>second.window.AppState.assertMutable(),/tab khác/); assert.equal(second.window.document.getElementById('secondTabOverlay'),null); await new Promise(r=>setTimeout(r,1300)); assert.ok(second.window.document.getElementById('secondTabOverlay'));
+    } finally { second.window.close(); }
+    for (const locks of [{request:(name,options,work)=>Promise.resolve(work({name}))},{request:()=>Promise.reject(Object.assign(new Error('no'),{name:'SecurityError'}))}]) { const one = await boot(locks); try { one.window.AppState.assertMutable(); await one.window.AppState.addPrize({nameVN:'T',description:'',quantity:1}); assert.equal(one.window.AppState.prizes.length,1); } finally { one.window.close(); } }
+    pass('A second tab changes nothing from its first moment; a browser without locks still works');
+    }
     console.log('\n'+checks+' integration checks passed. Visual/browser/device QA remains separate.');
   } finally { dom.window.close(); }
 }

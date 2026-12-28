@@ -28,6 +28,7 @@
     backgroundSettings: Object.assign({}, BackgroundView.DEFAULTS),
     listeners: [],
     pendingDraw: null,
+    pendingStored: false, // the open draw is safely in the database
     lastSavedAt: null,
 
     onChange: function (fn) { this.listeners.push(fn); },
@@ -43,32 +44,53 @@
         Storage.get('media', 'liveBackground'),
         Storage.get('settings', 'liveBackground')
       ]);
-      this.employees = employees || [];
-      this.prizes = (prizes || []).sort(function (a, b) { return a.order - b.order; });
       this.winners = winners || [];
+      this.employees = this.reconcileEmployees(employees || []);
+      this.prizes = (prizes || []).sort(function (a, b) { return a.order - b.order; });
+      // Runs again when a tab takes over from another one, so nothing of the old copy may stay behind.
+      this.settings = Object.assign({}, DEFAULT_SETTINGS);
       // Data and backups from older versions may still carry fields this version no longer has.
       if (settingsRow) Object.keys(DEFAULT_SETTINGS).forEach(function (key) { if (typeof settingsRow.value[key] === 'string') this.settings[key] = settingsRow.value[key]; }, this);
 
-      if (bgRow && bgRow.blob) { AudioSystem.setBackgroundMusic(bgRow.blob); this.audioMeta.background = true; }
-      if (liveBgRow && liveBgRow.blob) this.backgroundUrl = URL.createObjectURL(liveBgRow.blob);
-      if (liveBgSettingsRow) this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS, liveBgSettingsRow.value);
+      this.audioMeta.background = !!(bgRow && bgRow.blob);
+      AudioSystem.setBackgroundMusic(this.audioMeta.background ? bgRow.blob : null);
+      if (this.backgroundUrl) URL.revokeObjectURL(this.backgroundUrl);
+      this.backgroundUrl = liveBgRow && liveBgRow.blob ? URL.createObjectURL(liveBgRow.blob) : null;
+      this.backgroundSettings = Object.assign({}, BackgroundView.DEFAULTS, liveBgSettingsRow && liveBgSettingsRow.value);
 
       var pendingRow = await Storage.get('settings', 'pendingDraw');
       this.pendingDraw = pendingRow ? pendingRow.value : null;
+      this.pendingStored = !!pendingRow;
       if (this.pendingDraw) this.currentPrizeId = this.pendingDraw.prize.id;
+      else if (!this.prizes.some(function (p) { return p.id === this.currentPrizeId; }, this)) this.currentPrizeId = null;
       this.lastSavedAt = new Date();
       this.notify();
     },
 
+    // Whoever has a result stays out of the draw, also when the list now writes the code another way.
     reconcileEmployees(list) {
-      var history = new Map(this.winners.map(function (w) { return [w.employeeId, w]; }));
+      var resultOf = Lottery.resultFinder(this.winners);
       return list.map(function (e) {
-        var winner = history.get(e.id);
-        return Object.assign({}, e, {isWinner:!!winner, winnerPrizeId:winner ? winner.prizeId : null, winnerStatus:winner ? winner.status : null});
+        var winner = resultOf(e);
+        return winner ? Object.assign({}, e, {isWinner:true, winnerPrizeId:winner.prizeId, winnerStatus:winner.status}) : e;
       });
     },
+    // The people of an imported list who are not in the current one yet.
+    newEmployees(list) {
+      var ids = new Set(), people = new Set();
+      this.employees.forEach(function (e) { ids.add(e.id); people.add(Lottery.personKey(e.id, e.name)); });
+      return list.filter(function (e) { return !ids.has(e.id) && !people.has(Lottery.personKey(e.id, e.name)); });
+    },
     assertMutable() {
-      if (drawing || this.pendingDraw || Workflow.busy) throw new Error('Vui lòng hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi thay đổi dữ liệu.');
+      var reason = this.lockedReason();
+      if (reason) throw new Error(reason);
+    },
+    // Why nothing may be changed right now, in words for the admin; empty when changes are fine.
+    lockedReason() {
+      return Workflow.inactive ? 'Chương trình đang mở ở tab khác.'
+        : drawing ? 'Đang quay. Hãy đợi quay xong rồi làm lại.'
+        : this.pendingDraw ? 'Có lượt quay chưa lưu xong. Bấm Bắt đầu trình chiếu rồi chọn Khôi phục, sau đó làm lại.'
+        : Workflow.busy ? 'Đang xử lý dữ liệu. Hãy đợi một chút rồi làm lại.' : '';
     },
     // ---- employees ----
     async replaceEmployees(list) {
@@ -80,10 +102,7 @@
     },
     async appendEmployees(list) {
       this.assertMutable();
-      list = this.reconcileEmployees(list);
-      var existingIds = Object.create(null);
-      this.employees.forEach(function (e) { existingIds[e.id] = true; });
-      var added = list.filter(function (e) { return !existingIds[e.id]; });
+      var added = this.reconcileEmployees(this.newEmployees(list));
       await Storage.putMany('employees', added);
       this.employees = this.employees.concat(added);
       this.notify();
@@ -141,13 +160,10 @@
     },
     async reorderPrizes(orderedIds) {
       this.assertMutable();
-      var self = this;
-      orderedIds.forEach(function (id, i) {
-        var p = self.prizes.find(function (pp) { return pp.id === id; });
-        if (p) p.order = i + 1;
-      });
-      this.prizes.sort(function (a, b) { return a.order - b.order; });
-      await Storage.putMany('prizes', this.prizes);
+      var prizes = this.prizes.map(function (p) { return Object.assign({}, p, { order: orderedIds.indexOf(p.id) + 1 }); });
+      prizes.sort(function (a, b) { return a.order - b.order; });
+      await Storage.putMany('prizes', prizes); // what is shown changes only once it is saved
+      this.prizes = prizes;
       this.notify();
     },
     // Yielded winners are excluded here on purpose — the whole point of
@@ -174,10 +190,9 @@
         employeeId: employee.id, employeeName: employee.name, department: employee.department,
         drawTime: new Date().toISOString(), status: 'won'
       });
-      Object.assign(employee, {isWinner:true, winnerPrizeId:prize.id, winnerStatus:'won'});
-      var currentEmployee = this.employees.find(function (e) { return e.id === employee.id; });
-      if (currentEmployee) Object.assign(currentEmployee, {isWinner:true, winnerPrizeId:prize.id, winnerStatus:'won'});
+      Object.assign(employee, {isWinner:true, winnerPrizeId:prize.id, winnerStatus:winner.status});
       if (!this.winners.some(function (w) { return w.id === winner.id; })) this.winners.push(winner);
+      this.employees = this.reconcileEmployees(this.employees);
       this.pendingDraw = null;
       this.lastSavedAt = new Date();
       // Caller renders after the landing/reveal so the wheel does not rebuild under the pointer.
@@ -187,13 +202,13 @@
     // Re-read what decides eligibility, so a stale view can never start a draw.
     async refreshDrawData() {
       var rows = await Promise.all([Storage.getAll('employees'), Storage.getAll('prizes'), Storage.getAll('winners')]);
-      this.employees = rows[0];
-      this.prizes = rows[1].sort(function (a, b) { return a.order - b.order; });
       this.winners = rows[2];
+      this.employees = this.reconcileEmployees(rows[0]);
+      this.prizes = rows[1].sort(function (a, b) { return a.order - b.order; });
     },
     // Only for a draw that can never be saved (see Storage.commitWinner conflicts).
     async discardPendingDraw() {
-      await Storage.delete('settings', 'pendingDraw');
+      await Storage.clearPendingDraw(this.pendingDraw.id);
       this.pendingDraw = null;
       await this.refreshDrawData();
       this.notify();
@@ -210,16 +225,19 @@
       var winner = this.winners.find(function (w) { return w.id === winnerId; });
       if (!winner || winner.status === 'yielded') return null;
       var updated = Object.assign({}, winner, {status:'yielded', yieldedAt:new Date().toISOString()});
-      var employee = this.employees.find(function (e) { return e.id === winner.employeeId; });
+      var isThisPerson = Lottery.resultFinder([winner]), people = this.employees.filter(isThisPerson);
       await Storage.atomic(['winners','employees'], function (t) {
         t.objectStore('winners').put(updated);
-        if (employee) t.objectStore('employees').put(Object.assign({}, employee, {winnerStatus:'yielded'}));
+        people.forEach(function (e) { t.objectStore('employees').put(Object.assign({}, e, {winnerStatus:'yielded'})); });
       });
       Object.assign(winner, updated);
-      if (employee) employee.winnerStatus = 'yielded';
+      people.forEach(function (e) { e.winnerStatus = 'yielded'; });
       this.notify();
       return winner;
     },
+
+    // A prize that was deleted or replaced since has no slot left to draw again.
+    canRedraw(winner) { return this.prizes.some(function (p) { return p.id === winner.prizeId; }); },
 
     // ---- settings / media ----
     async saveSettings(patch) {
@@ -332,6 +350,18 @@
     }
   }
   global.setView = setView;
+
+  // This tab was set aside while another one ran the event: load everything again and drop what still shows the old state.
+  AppState.resume = async function () {
+    document.querySelectorAll('[data-workflow-dialog=true]').forEach(function (el) { el.dispatchEvent(new Event('cancel-dialog')); });
+    if (document.querySelector('#drawStage .stage-reveal')) closeReveal();
+    wheelLanded = false;
+    global.resetAdminForms(); restorePreferences(); // what was typed or chosen here may be older than what the other tab saved
+    await AppState.init();
+    var held = !!AppState.pendingDraw;
+    document.getElementById('shuffleBtn').disabled = document.getElementById('prizeDropdownBtn').disabled = held;
+    setView(document.body.classList.contains('mode-live') && !preview ? 'live' : 'admin');
+  };
 
   // -----------------------------------------------------------------
   // Live Draw rendering
@@ -839,6 +869,16 @@
     // Focus is intentionally not moved to the draw button: closing and drawing stay two separate actions.
   }
 
+  // What the main button on the result does next, so its words never promise a draw that cannot happen.
+  function nextStep(prize) {
+    var index = AppState.prizes.findIndex(function (p) { return p.id === prize.id; });
+    var next = AppState.prizes.slice(index + 1).concat(AppState.prizes.slice(0, Math.max(0, index))).find(function (p) { return AppState.getPrizeRemaining(p) > 0; });
+    var open = index !== -1 && AppState.getPrizeRemaining(AppState.prizes[index]) > 0;
+    if (!open && !next) return { label: 'Kết thúc', go: function () { showToast('Đã hoàn tất tất cả giải thưởng.'); } };
+    if (!Lottery.getEligibleEmployees(AppState.employees).length) return { label: 'Đóng', go: function () { showToast('Không còn nhân viên nào chưa trúng thưởng để quay.'); } };
+    return open ? { label: 'Quay tiếp', go: function () { if (AppState.currentPrizeId !== prize.id) applyCurrentPrizeSelection(prize.id); runDraw(); } } : { label: 'Chuyển giải tiếp theo', go: function () { applyCurrentPrizeSelection(next.id); } };
+  }
+
   var REVEAL_KEY_LOCK_MS = 2500; // stray SPACE/ENTER/ESC cannot dismiss a name the audience has not read yet
   function presentWinner(winner, prize, employee) {
     var stage = document.getElementById('drawStage');
@@ -849,25 +889,18 @@
       '<div class="reveal-name">' + escapeHtml(winner.employeeName) + '</div>' +
       '<p class="reveal-code">Mã ' + escapeHtml(winner.employeeId) + '</p><p class="reveal-meta">' + escapeHtml(winner.department) + '</p></div>' +
       '<p class="reveal-status">Đã lưu kết quả, đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
-      '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + (AppState.getPrizeRemaining(prize) <= 0 ? 'Chuyển giải tiếp theo' : 'Quay tiếp') + '</button>' +
+      '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + nextStep(prize).label + '</button>' +
       '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn">Nhường giải cho người khác</button></div></div>';
     StageScene.fitWinner();
     Workflow.openModal(stage.querySelector('.stage-reveal'));
     document.getElementById('revealCloseBtn').onclick = closeReveal;
-    document.getElementById('continueDrawBtn').onclick = function () {
-      closeReveal();
-      if (AppState.getPrizeRemaining(prize) <= 0) {
-        var index = AppState.prizes.findIndex(function (p) { return p.id === prize.id; });
-        var next = AppState.prizes.slice(index + 1).concat(AppState.prizes.slice(0,index)).find(function (p) { return AppState.getPrizeRemaining(p) > 0; });
-        if (next) applyCurrentPrizeSelection(next.id); else showToast('Đã hoàn tất tất cả giải thưởng.');
-      } else runDraw();
-    };
+    document.getElementById('continueDrawBtn').onclick = function () { closeReveal(); nextStep(prize).go(); };
     document.getElementById('yieldPrizeBtn').onclick = function (event) { handleYieldPrize(winner, prize, employee, event.currentTarget); };
   }
 
   var LANDING_HOLD_MS = 1300; // lets the audience see where the wheel stopped; the winner is already persisted
   async function runDraw() {
-    if (drawing || Workflow.busy) return;
+    if (drawing || Workflow.busy || Workflow.inactive) return;
     if (preview) { showToast('Đang xem thử nên không quay. Bấm Thoát xem thử, rồi Bắt đầu trình chiếu để quay thật.'); return; }
     var prize = AppState.pendingDraw ? AppState.pendingDraw.prize : AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
     if (!prize) { showToast((missingSetup() || { text: 'Vui lòng chọn một giải trước khi quay' }).text + '.'); return; }
@@ -895,8 +928,8 @@
         var employee = eligible[Lottery.secureRandomInt(eligible.length)];
         pending = {id:uid(), employee:Object.assign({},employee), prize:Object.assign({},prize)};
         // Persist the chosen identity BEFORE animation. Recovery never picks another person.
-        AppState.pendingDraw = pending;
-        await Storage.put('settings', {key:'pendingDraw',value:pending});
+        AppState.pendingDraw = pending; AppState.pendingStored = false;
+        await Storage.put('settings', {key:'pendingDraw',value:pending}); AppState.pendingStored = true;
         if (!Workflow.reducedMotion()) { StageScene.spin(); await wait(900); }
         var target = LuckyWheel.computeTargetRotationForIndex(eligible.indexOf(employee), Workflow.reducedMotion() ? 0 : 7 + Math.floor(Math.random()*3));
         wheelLanded = true;
@@ -919,10 +952,14 @@
           showPointerReadout();
           await wait(LANDING_HOLD_MS);
         }
+      } else if (!AppState.pendingStored) { // the disk refused it at the start of this turn: same person, second try
+        await Storage.put('settings', {key:'pendingDraw',value:pending}); AppState.pendingStored = true;
       }
+      if (Workflow.inactive) { stage.innerHTML = ''; return; } // another tab took over: it restores and announces this turn
       drawPhase = 'saving'; updateDrawLabels(); stage.innerHTML = '<div class="stage-ready">Đang lưu…</div>';
       // Safe to repeat: winner ID is stable and commitWinner is idempotent.
       var record = await AppState.recordWinner(pending.employee,pending.prize,pending.id);
+      if (record.status === 'yielded') { stage.innerHTML = ''; showToast('Người này đã nhường giải ở tab khác. Có thể quay tiếp.'); return; }
       savedRecord = record;
       revealedWinnerId = record.id;
       drawing = false; document.body.classList.remove('is-drawing','is-fast-spin');
@@ -972,16 +1009,23 @@
    * so the redraw goes through the exact same 9-phase sequence (and the
    * same secureRandomInt-before-rotation ordering) as every other draw.
    */
+  function yieldNote(winner) {
+    return winner.employeeName + ' (' + winner.employeeId + ') nhường ' + winner.prizeNameVN + '.\nNgười này sẽ bị loại khỏi tất cả lượt quay tiếp theo. Lịch sử vẫn được giữ.\n' +
+      (AppState.canRedraw(winner) ? 'Suất giải được mở lại để quay cho người khác.' : 'Giải này đã bị xóa khỏi danh sách nên không quay bù được. Nếu cần quay bù, hãy bấm Hủy rồi thêm lại giải ở mục Giải thưởng.');
+  }
+  global.yieldNote = yieldNote;
   async function handleYieldPrize(winnerRecord, prize, employee, btnEl) {
     if (drawing || btnEl.disabled || winnerRecord.status === 'yielded') return;
-    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:employee.name + ' sẽ bị loại khỏi tất cả lượt quay tiếp theo. Lịch sử vẫn được giữ. Suất giải được mở lại.',choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
+    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:yieldNote(winnerRecord),choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
     if (choice !== 'yield' || drawing || winnerRecord.status === 'yielded') return;
     btnEl.disabled=true;
     try {
-      await AppState.yieldPrize(winnerRecord.id);
+      if (!(await AppState.yieldPrize(winnerRecord.id))) throw new Error('kết quả này không còn trong danh sách.');
       btnEl.textContent='Đã nhường giải';
+      var redraw=AppState.canRedraw(winnerRecord), held=AppState.getPrizeDrawnCount(prize.id);
+      document.querySelector('.stage-reveal .reveal-status').textContent='Đã nhường giải'+(redraw?', đã trao '+held+'/'+AppState.prizes.find(function (p) { return p.id === prize.id; }).quantity+' suất':'');
       var next=document.getElementById('continueDrawBtn');
-      if (next) { next.textContent='Quay lại cho giải này'; next.onclick=function () { closeReveal(); applyCurrentPrizeSelection(prize.id); runDraw(); }; }
+      if (next) next.textContent=nextStep(prize).label==='Quay tiếp' ? 'Quay lại cho giải này' : nextStep(prize).label; // its click asks nextStep again
       showToast('Đã nhường giải. Người nhường vẫn được loại khỏi các lượt tiếp theo.');
     } catch (err) { btnEl.disabled=false; showToast('Chưa thể nhường giải: '+err.message); }
   }
@@ -1092,6 +1136,23 @@
     }
   });
 
+  // Sound and wheel settings are remembered on this device, like the two switches below them (js/workflow-ui.js).
+  var SLIDERS = {
+    wheelOpacitySlider: function (pct) { LuckyWheel.setWheelOpacity(pct / 100); },
+    wheelZoomSlider: function (pct) { StageScene.setSpinSize(pct / 100); document.getElementById('wheelZoomValue').textContent = pct + '%'; }
+  };
+  function restorePreferences() {
+    AudioSystem.restore();
+    document.getElementById('muteToggle').classList.toggle('is-muted', AudioSystem.isMuted());
+    document.getElementById('volumeSlider').value = Math.round(AudioSystem.getVolume() * 100);
+    Object.keys(SLIDERS).forEach(function (id) {
+      var slider = document.getElementById(id), kept = null;
+      try { kept = localStorage.getItem('condor-' + id); } catch (e) { /* private window: default */ }
+      if (kept !== null && kept !== '' && isFinite(kept)) slider.value = kept; // the browser keeps it inside min and max
+      SLIDERS[id](Number(slider.value));
+    });
+  }
+
   // -----------------------------------------------------------------
   // Boot
   // -----------------------------------------------------------------
@@ -1101,8 +1162,12 @@
     LuckyWheel.init(document.getElementById('wheelContainer'));
 
     function unlockAudio(silent) {
-      if (silent) { AudioSystem.setMuted(true); document.getElementById('muteToggle').classList.add('is-muted'); }
-      else { AudioSystem.ensureContext(); AudioSystem.playBackgroundMusic(); }
+      AudioSystem.setMuted(silent); document.getElementById('muteToggle').classList.toggle('is-muted', silent);
+      if (!silent) {
+        AudioSystem.ensureContext(); AudioSystem.playBackgroundMusic();
+        var level = Math.round(AudioSystem.getVolume() * 100);
+        if (level < 30) showToast('Âm lượng đang để ' + level + '%. Chỉnh trong Cài đặt trình chiếu.');
+      }
       document.getElementById('unlockAudioOverlay').classList.add('hidden');
       document.activeElement.blur(); // SPACE, M and F all work when no control holds focus
     }
@@ -1138,14 +1203,9 @@
     document.getElementById('volumeSlider').addEventListener('input', function (e) {
       AudioSystem.setVolume(Number(e.target.value) / 100);
     });
-    document.getElementById('wheelOpacitySlider').addEventListener('input', function (e) {
-      LuckyWheel.setWheelOpacity(Number(e.target.value) / 100);
-    });
-    document.getElementById('wheelZoomSlider').addEventListener('input', function (e) {
-      var pct = Number(e.target.value);
-      StageScene.setSpinSize(pct / 100);
-      var valueEl = document.getElementById('wheelZoomValue');
-      if (valueEl) valueEl.textContent = pct + '%';
+    restorePreferences();
+    Object.keys(SLIDERS).forEach(function (id) {
+      document.getElementById(id).addEventListener('input', function () { SLIDERS[id](Number(this.value)); try { localStorage.setItem('condor-' + id, this.value); } catch (e) { /* this session only */ } });
     });
     document.getElementById('shuffleBtn').addEventListener('click', shuffleWheelOrder);
     document.getElementById('backToAdminBtn').addEventListener('click', function () { setView('admin'); });

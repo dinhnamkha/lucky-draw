@@ -15,6 +15,16 @@
   var musicEl = null; // <audio> element used for uploaded background music (loops, streams from Blob)
   var muted = false;
   var volume = 0.7;
+  var PREF_KEY = 'condor-sound';
+  // On opening, and again when this tab takes over from another one that may have changed them.
+  function restore() {
+    try { var pref = JSON.parse(localStorage.getItem(PREF_KEY)); if (pref) { muted = pref.muted === true; if (pref.volume >= 0 && pref.volume <= 1) volume = Number(pref.volume); } } catch (e) { /* defaults */ }
+    try { var kept = JSON.parse(localStorage.getItem(DECK_KEY)); if (kept) { decks = { countdown: [].concat(kept.decks.countdown), victory: [].concat(kept.decks.victory) }; last = kept.last || {}; } } catch (e) { /* start with new decks */ }
+    applyVolume();
+    if (musicEl) musicEl.muted = muted;
+  }
+  function remember() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ muted: muted, volume: volume })); } catch (e) { /* this session only */ } }
+  var musicBroken = false; // the browser refused the uploaded music
   var musicDuck = 1, duckTimer = null; // uploaded music steps back while a cue plays
   var buffers = {}, playing = []; // decoded cues by id; cues sounding now
   var backgroundBlobUrl = null;
@@ -86,7 +96,6 @@
   // Each list is dealt like a shuffled deck: all five are heard before one comes back, and never the
   // same one twice in a row. The decks are remembered, so a reload mid-event does not start over.
   var DECK_KEY = 'lucky-draw-sound-decks', decks = { countdown: [], victory: [] }, last = {};
-  try { var kept = JSON.parse(localStorage.getItem(DECK_KEY)); if (kept) { decks = { countdown: [].concat(kept.decks.countdown), victory: [].concat(kept.decks.victory) }; last = kept.last || {}; } } catch (e) { /* start with new decks */ }
   function dealCue(kind, usable) {
     var all = DRAW_SOUNDS[kind].map(function (cue) { return cue.id; }).filter(usable || function () { return true; });
     var deck = decks[kind].filter(function (id) { return all.indexOf(id) >= 0; });
@@ -144,18 +153,30 @@
     if (!musicEl) {
       musicEl = document.createElement('audio');
       musicEl.loop = true;
+      musicEl.onerror = function () { if (backgroundBlobUrl && !musicBroken) { musicBroken = true; if (global.AppState) AppState.notify(); } };
       document.body.appendChild(musicEl);
     }
     if (backgroundBlobUrl) URL.revokeObjectURL(backgroundBlobUrl);
+    musicBroken = false;
     if (!blob) {
+      backgroundBlobUrl = null;
       musicEl.pause();
       musicEl.removeAttribute('src');
-      backgroundBlobUrl = null;
       return;
     }
     backgroundBlobUrl = URL.createObjectURL(blob);
     musicEl.src = backgroundBlobUrl;
     musicEl.volume = volume * musicDuck; musicEl.muted = muted;
+  }
+
+  // False only when the browser says it cannot play the file. Some say nothing before the first tap: those get the benefit of the doubt.
+  function canPlay(file) {
+    return new Promise(function (resolve) {
+      var probe = document.createElement('audio'), url = URL.createObjectURL(file), timer = setTimeout(function () { done(true); }, 5000);
+      function done(ok) { clearTimeout(timer); probe.onloadedmetadata = probe.onerror = null; probe.removeAttribute('src'); URL.revokeObjectURL(url); resolve(ok); }
+      probe.onloadedmetadata = function () { done(true); }; probe.onerror = function () { done(false); };
+      probe.preload = 'metadata'; probe.src = url;
+    });
   }
 
   function playBackgroundMusic() {
@@ -170,20 +191,21 @@
   }
 
   function setMuted(v) {
-    muted = v;
+    muted = v; remember();
     applyVolume();
     if (musicEl) musicEl.muted = v;
   }
   function toggleMuted() { setMuted(!muted); return muted; }
   function isMuted() { return muted; }
   function setVolume(v) {
-    volume = Math.max(0, Math.min(1, v));
+    volume = Math.max(0, Math.min(1, v)); remember();
     applyVolume();
     if (musicEl) musicEl.volume = volume * musicDuck; // HTMLAudioElement is separate from the synthesized SFX gain graph
   }
   function getVolume() { return volume; }
 
   global.AudioSystem = {
+    restore: restore,
     ensureContext: ensureContext,
     playCountdown: playCountdown,
     playVictory: playVictory,
@@ -192,6 +214,8 @@
     dealCue: dealCue,
     playWheelTick: playWheelTick,
     setBackgroundMusic: setBackgroundMusic,
+    canPlay: canPlay,
+    isMusicBroken: function () { return musicBroken; },
     playBackgroundMusic: playBackgroundMusic,
     pauseBackgroundMusic: pauseBackgroundMusic,
     setMuted: setMuted,

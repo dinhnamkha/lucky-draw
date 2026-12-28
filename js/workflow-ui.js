@@ -25,7 +25,7 @@
   }
   function mediaLine() {
     var bg=AppState.backgroundUrl, music=AppState.audioMeta.background;
-    return 'Nền '+(bg?'riêng':'mặc định')+', '+(music?'có nhạc nền.':'chưa có nhạc nền (không bắt buộc).');
+    return 'Nền '+(bg?'riêng':'mặc định')+', '+(!music?'chưa có nhạc nền (không bắt buộc).':AudioSystem.isMusicBroken()?'nhạc nền không phát được.':'có nhạc nền.');
   }
 
   /* ---------- Overview ---------- */
@@ -95,7 +95,8 @@
     if (answer==='live') setView('live');
   }
   function ensureIdle() {
-    if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) throw new Error('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu hiện tại trước.');
+    var reason=AppState.lockedReason();
+    if (reason) throw new Error(reason);
   }
   function controlsHidden(hidden,fromShortcut) {
     document.body.classList.toggle('controls-hidden',hidden);
@@ -104,12 +105,24 @@
     if (fromShortcut) document.activeElement.blur();
     else $(hidden?'showControlsBtn':'muteToggle').focus();
   }
+  function restoreSwitches() {
+    ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
+      var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion', saved=null;
+      try { saved=localStorage.getItem('condor-'+className); } catch (e) { /* default */ }
+      $(id).checked=saved===null ? id==='hideRosterToggle' : saved==='true';
+      document.body.classList.toggle(className,$(id).checked);
+    });
+  }
   // Only one tab may operate the event: two tabs hold separate in-memory copies.
   // The browser releases the lock by itself when a tab closes or crashes.
+  // Until the browser has answered, this tab changes nothing.
+  Workflow.inactive=!!global.navigator.locks;
+  AppState.ready=AppState.ready.then(guardSingleTab);
   function guardSingleTab() {
     if (!global.navigator.locks) return;
-    var LOCK='condor-lucky-draw-active-tab', overlay=null, lost=false;
+    var LOCK='condor-lucky-draw-active-tab', overlay=null, lost=false, turn=0, timer;
     function block() {
+      Workflow.inactive=true; // nothing may be drawn or saved here until this tab is the one in use
       if (overlay) return;
       overlay=document.createElement('div'); overlay.className='workflow-dialog'; overlay.id='secondTabOverlay';
       overlay.innerHTML='<div class="workflow-dialog-card"><h2>Chương trình đang mở ở tab khác</h2><p>Chỉ được dùng một tab để tránh sai lệch kết quả. Hãy quay lại tab đang chạy, hoặc chuyển sang dùng tab này.</p><div class="form-actions"><button type="button" class="btn btn-primary" id="useThisTabBtn">Dùng tab này</button></div></div>';
@@ -117,27 +130,37 @@
       $('useThisTabBtn').onclick=function () { request({steal:true}); };
     }
     async function hold() {
+      var mine=++turn;
       if (overlay || lost) {
         // The other tab may have changed the data: load it again before use.
         while (global.isDrawing()) await new Promise(function (r) { setTimeout(r,200); });
-        await AppState.init();
+        restoreSwitches();
+        await AppState.resume();
+        if (mine!==turn) return; // taken over again meanwhile: stay set aside
         if (overlay) { Workflow.closeModal(overlay); overlay.remove(); overlay=null; }
         lost=false;
       }
+      Workflow.inactive=false;
       return new Promise(function () { /* keep the lock while this tab is open */ });
     }
-    function request(options) {
-      navigator.locks.request(LOCK,options,function () { clearTimeout(timer); return hold(); }).catch(function (error) {
-        if (error && error.name==='AbortError') { lost=true; block(); request({}); }
+    function request(options,answered) {
+      var asked=false;
+      navigator.locks.request(LOCK,options,function (lock) {
+        asked=true;
+        if (lock) { clearTimeout(timer); var held=hold(); if (answered) answered(); return held; }
+        lost=true; timer=setTimeout(block,1200); // in use; a reloading tab needs a moment to release its lock
+        request({}); answered();
+      }).catch(function (error) {
+        if (error && error.name==='AbortError') { turn++; lost=true; block(); AudioSystem.stopCues(); AudioSystem.pauseBackgroundMusic(); request({}); }
+        else if (asked) block(); // could not load the data again
+        else { Workflow.inactive=false; if (answered) answered(); } // this browser offers no locks here: work without the guard
       });
     }
-    var timer=setTimeout(block,1200); // a reloading tab needs a moment to release its lock
-    request({});
+    return new Promise(function (answered) { request({ifAvailable:true},answered); });
   }
   document.addEventListener('DOMContentLoaded', async function () {
-    try { await AppState.ready; } catch (error) { $('readinessTitle').textContent='Chưa mở được dữ liệu'; $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
+    try { await AppState.ready; } catch (error) { Workflow.inactive=false; $('readinessTitle').textContent='Chưa mở được dữ liệu'; $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
     refresh(); AppState.onChange(refresh);
-    guardSingleTab();
     showSection(); global.addEventListener('hashchange',showSection);
     $('goLiveBtn').addEventListener('click',function (e) { e.stopImmediatePropagation(); enterLive(); },true);
     $('previewLiveBtn').onclick=function () { setView('preview'); };
@@ -151,12 +174,10 @@
       try { await AppState.saveBackgroundSettings(preset); showToast('Đã đổi mức làm nền.'); } catch (error) { showToast(error.message); }
     };
     function preference(key,value) { try { localStorage.setItem(key,String(value)); } catch (e) { /* session still works */ } }
+    restoreSwitches();
     ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
-      var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion', key='condor-'+className;
-      $(id).checked = id === 'hideRosterToggle';
-      try { var savedPreference=localStorage.getItem(key); if (savedPreference !== null) $(id).checked=savedPreference==='true'; } catch (e) { /* default */ }
-      document.body.classList.toggle(className,$(id).checked);
-      $(id).onchange=function () { document.body.classList.toggle(className,this.checked); preference(key,this.checked); if (global.Effects) Effects.clearAll(); };
+      var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion';
+      $(id).onchange=function () { document.body.classList.toggle(className,this.checked); preference('condor-'+className,this.checked); if (global.Effects) Effects.clearAll(); };
     });
     $('hideControlsBtn').onclick=function () { controlsHidden(true); };
     $('showControlsBtn').onclick=function () { controlsHidden(false); };
@@ -193,7 +214,7 @@
       } catch (error) { $('backupStatus').textContent='Không khôi phục: '+error.message; }
       finally { Workflow.busy=false; $('restoreBtn').disabled=false; }
     };
-    window.addEventListener('beforeunload',function (e) { if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) { e.preventDefault(); e.returnValue=''; } });
+    window.addEventListener('beforeunload',function (e) { if (!Workflow.inactive && (global.isDrawing() || AppState.pendingDraw || Workflow.busy)) { e.preventDefault(); e.returnValue=''; } });
     window.addEventListener('unhandledrejection',function (e) { showToast('Không thể hoàn tất: '+(e.reason && e.reason.message || 'Vui lòng thử lại.')); });
   });
 })(window);

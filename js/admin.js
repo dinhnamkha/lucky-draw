@@ -18,6 +18,18 @@
 
   var editingPrizeId = null;
 
+  // Says why nothing can be changed right now, before asking the admin to confirm anything.
+  function locked() {
+    var reason = AppState.lockedReason();
+    if (reason) showToast(reason);
+    return !!reason;
+  }
+  // A save that fails must be seen: opened as a file, the page gets no other sign of it.
+  async function attempt(failed, work) {
+    try { await work(); return true; }
+    catch (err) { showToast(failed + ': ' + err.message); return false; }
+  }
+
   // ---------------------------------------------------------------
   // Event settings
   // ---------------------------------------------------------------
@@ -34,6 +46,8 @@
     });
   }
   function forgetDrafts(fields) { Object.keys(fields).forEach(function (id) { delete filled[id]; }); fillFields(fields); showDraftHint(); }
+  // Drops what was typed and not saved; the next refresh fills the forms from the stored event.
+  global.resetAdminForms = function () { forgetDrafts(EVENT_FIELDS); resetPrizeForm(); };
   function showDraftHint() { $('adminSettingsDraft').classList.toggle('hidden', !Object.keys(EVENT_FIELDS).some(isDraft)); }
 
   function fillSettingsForm() {
@@ -45,11 +59,13 @@
     $('adminSettingsForm').addEventListener('input', showDraftHint);
     $('adminSettingsForm').addEventListener('submit', async function (e) {
       e.preventDefault();
-      await AppState.saveSettings({
-        titleVN: $('adminTitleVN').value.trim(),
-        titleJP: $('adminTitleJP').value.trim(),
-        subtitleVN: $('adminSubtitleVN').value.trim()
-      });
+      if (!(await attempt('Chưa lưu được thông tin', function () {
+        return AppState.saveSettings({
+          titleVN: $('adminTitleVN').value.trim(),
+          titleJP: $('adminTitleJP').value.trim(),
+          subtitleVN: $('adminSubtitleVN').value.trim()
+        });
+      }))) return;
       forgetDrafts(EVENT_FIELDS);
       showToast('Đã lưu thông tin sự kiện.');
     });
@@ -89,44 +105,48 @@
     }).join('');
   }
 
+  function skippedRows(rows, open) {
+    return rows.length ? '<details' + (open ? ' open' : '') + '><summary>Xem ' + rows.length + ' dòng bị bỏ qua</summary>' + rows.map(escapeHtml).join('<br>') + '</details>' : '';
+  }
+
   async function handleEmployeeExcelFile(file) {
     if (!file) return;
-    if (global.isDrawing && global.isDrawing()) {
-      showToast('Đang quay. Hãy đợi quay xong rồi nhập danh sách nhân viên.');
-      return;
-    }
+    if (locked()) return;
     var summary = $('adminImportSummary');
     summary.textContent = 'Đang đọc file...';
     var result = await ExcelImport.importEmployeesFromFile(file);
 
     if (result.errors.length) {
-      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
+      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>' + skippedRows(result.warnings || [], true);
       return;
     }
 
-    var duplicates = result.employees.filter(function (e) { return AppState.employees.some(function (existing) { return existing.id === e.id; }); }).length;
+    var notes = result.notes || [];
+    var duplicates = result.employees.length - AppState.newEmployees(result.employees).length;
+    var resultOf = Lottery.resultFinder(AppState.winners);
+    result.employees.forEach(function (e) {
+      var w = resultOf(e);
+      if (w && Lottery.personKey(w.employeeId, w.employeeName) !== Lottery.personKey(e.id, e.name)) notes.unshift('Mã "' + e.id + '" đã có kết quả với tên ' + w.employeeName + ', nên ' + e.name + ' sẽ không được quay.');
+    });
     var mode = await Workflow.choose({
       title:'Xem trước danh sách nhân viên',
-      message:result.employees.length + ' dòng hợp lệ, ' + duplicates + ' mã đã có, ' + result.warnings.length + ' dòng bỏ qua. Bảng dưới hiện tối đa 15 dòng.\n' +
-        (AppState.winners.length ? 'Đã có kết quả quay: người đã trúng hoặc đã nhường vẫn được giữ theo mã nhân viên, kể cả khi thay danh sách.' : 'Chọn cách nhập. Bấm Hủy thì không thay đổi gì.'),
+      message:result.employees.length + ' dòng hợp lệ, ' + duplicates + ' người đã có trong danh sách, ' + result.warnings.length + ' dòng bỏ qua. Bảng dưới hiện tối đa 15 dòng.\n' +
+        (AppState.winners.length ? 'Đã có kết quả quay: người đã trúng hoặc đã nhường không được quay lại, kể cả khi thay danh sách.' : 'Chọn cách nhập. Bấm Hủy thì không thay đổi gì.') +
+        (notes.length ? '\nNên kiểm tra lại: ' + notes.slice(0, 3).join(' ') + (notes.length > 3 ? ' Và ' + (notes.length - 3) + ' dòng khác.' : '') : ''),
       rows:result.employees.map(function (e) { return [e.id,e.name,e.department]; }),
       choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]
     });
     if (!mode) { summary.textContent='Đã hủy nhập. Dữ liệu hiện tại được giữ nguyên.'; return; }
-    if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi nhập.'); return; }
-
     var addedCount;
-    if (mode === 'replace') {
-      await AppState.replaceEmployees(result.employees);
-      addedCount = result.employees.length;
-    } else {
-      addedCount = await AppState.appendEmployees(result.employees);
-    }
+    if (!(await attempt('Chưa nhập được', async function () {
+      if (mode === 'replace') { await AppState.replaceEmployees(result.employees); addedCount = result.employees.length; }
+      else addedCount = await AppState.appendEmployees(result.employees);
+    }))) { summary.textContent = 'Chưa nhập được. Dữ liệu hiện tại được giữ nguyên.'; return; }
 
     var msg = 'Đã nhập ' + addedCount + ' nhân viên.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-      (result.warnings.length ? '<details><summary>Xem các dòng bị bỏ qua</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+      skippedRows(result.warnings);
     showToast(msg);
     renderEmployeeAdminList('');
     $('adminEmployeeSearch').value = '';
@@ -145,12 +165,9 @@
 
     $('adminClearEmployeesBtn').addEventListener('click', async function () {
       if (!AppState.employees.length) return;
-      if (global.isDrawing && global.isDrawing()) {
-        showToast('Đang quay. Hãy đợi quay xong rồi xóa danh sách nhân viên.');
-        return;
-      }
+      if (locked()) return;
       if (!window.confirm('Xóa cả ' + AppState.employees.length + ' nhân viên?\nLịch sử kết quả vẫn được giữ. Hãy sao lưu trước nếu có thể cần lại.')) return;
-      await AppState.clearEmployees();
+      if (!(await attempt('Chưa xóa được', function () { return AppState.clearEmployees(); }))) return;
       renderEmployeeAdminList('');
       showToast('Đã xóa danh sách nhân viên.');
     });
@@ -220,13 +237,13 @@
   function bindPrizeManagement() {
     $('adminPrizeForm').addEventListener('submit', async function (e) {
       e.preventDefault();
-      if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) { showToast('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi sửa giải.'); return; }
+      if (locked()) return;
       var nameVN = $('adminPrizeNameVN').value.trim();
       var nameJP = $('adminPrizeNameJP').value.trim();
       var description = $('adminPrizeDescription').value.trim();
-      var quantity = parseInt($('adminPrizeQuantity').value, 10);
+      var quantity = Lottery.parseQuantity($('adminPrizeQuantity').value);
       if (!nameVN) { showToast('Vui lòng nhập tên giải.'); return; }
-      if (!quantity || quantity < 1) { showToast('Số lượng người trúng phải lớn hơn 0.'); return; }
+      if (!quantity) { showToast('Số suất phải là số nguyên từ 1 đến ' + Lottery.MAX_QUANTITY + '.'); $('adminPrizeQuantity').focus(); return; }
 
       try {
         if (editingPrizeId) {
@@ -251,7 +268,7 @@
     $('adminPrizeDeleteBtn').addEventListener('click', async function () {
       var prize = editedPrize();
       if (!prize) return;
-      if (global.isDrawing() || AppState.pendingDraw || Workflow.busy) { showToast('Hãy hoàn tất lượt quay hoặc tác vụ dữ liệu trước khi xóa giải.'); return; }
+      if (locked()) return;
       var drawn = AppState.getPrizeDrawnCount(prize.id);
       if (!window.confirm('Xóa giải "' + prize.nameVN + '"?' + (drawn ? '\nGiải này đã có ' + drawn + ' người trúng. Lịch sử trúng thưởng vẫn được giữ lại.' : ''))) return;
       try { await AppState.deletePrize(prize.id); } catch (err) { showToast('Chưa xóa được giải: ' + err.message); return; }
@@ -284,7 +301,7 @@
         var swapWith = action === 'up' ? idx - 1 : idx + 1;
         if (swapWith < 0 || swapWith >= ids.length) return;
         var tmp = ids[idx]; ids[idx] = ids[swapWith]; ids[swapWith] = tmp;
-        await AppState.reorderPrizes(ids);
+        await attempt('Chưa đổi được thứ tự', function () { return AppState.reorderPrizes(ids); });
         renderPrizeAdminList();
       }
     });
@@ -332,7 +349,7 @@
       var toIdx = ids.indexOf(targetId);
       if (fromIdx === -1 || toIdx === -1) return;
       ids.splice(toIdx, 0, ids.splice(fromIdx, 1)[0]);
-      await AppState.reorderPrizes(ids);
+      await attempt('Chưa đổi được thứ tự', function () { return AppState.reorderPrizes(ids); });
       renderPrizeAdminList();
     });
   }
@@ -352,7 +369,7 @@
     var result = await ExcelImport.importPrizesFromFile(file);
 
     if (result.errors.length) {
-      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>';
+      summary.innerHTML = '<span class="text-error">' + result.errors.map(escapeHtml).join('<br>') + '</span>' + skippedRows(result.warnings || [], true);
       return;
     }
 
@@ -360,7 +377,7 @@
     var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file. Chưa lưu, hãy xem lại bên dưới.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
-      (result.warnings.length ? '<details><summary>Xem các dòng bị bỏ qua</summary>' + result.warnings.map(escapeHtml).join('<br>') + '</details>' : '');
+      skippedRows(result.warnings, true);
 
     previewEl.classList.remove('hidden');
     previewEl.innerHTML =
@@ -379,16 +396,13 @@
 
     $('adminPrizeImportConfirmBtn').addEventListener('click', async function () {
       if (!pendingPrizeImport) return;
-      if (global.isDrawing && global.isDrawing()) {
-        showToast('Đang quay. Hãy đợi quay xong rồi nhập giải thưởng.');
-        return;
-      }
-      var mode = await Workflow.choose({title:'Nhập giải thưởng',message:pendingPrizeImport.length + ' giải hợp lệ.\nThêm vào: giữ các giải đang có.\nThay thế: dùng danh sách mới, lịch sử kết quả cũ vẫn được giữ.' + (editedPrize() ? '\nBạn đang sửa dở giải "' + editedPrize().nameVN + '". Nếu chọn Thay thế, phần sửa này sẽ bị bỏ.' : ''),choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]});
+      if (locked()) return;
+      var mode = await Workflow.choose({title:'Nhập giải thưởng',message:pendingPrizeImport.length + ' giải hợp lệ.\nThêm vào: giữ các giải đang có.\nThay thế: dùng danh sách mới, lịch sử kết quả cũ vẫn được giữ.' + (AppState.winners.length ? '\nĐã có kết quả quay: các giải trong file được tính là giải mới, chưa trao suất nào.' : '') + (editedPrize() ? '\nBạn đang sửa dở giải "' + editedPrize().nameVN + '". Nếu chọn Thay thế, phần sửa này sẽ bị bỏ.' : ''),choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]});
       if (!mode || !pendingPrizeImport) return;
-      if (global.isDrawing() || AppState.pendingDraw) { showToast('Hãy hoàn tất lượt quay trước khi nhập.'); return; }
-      var count = mode === 'replace'
-        ? await AppState.replacePrizes(pendingPrizeImport)
-        : await AppState.appendPrizes(pendingPrizeImport);
+      var count;
+      if (!(await attempt('Chưa nhập được giải', async function () {
+        count = mode === 'replace' ? await AppState.replacePrizes(pendingPrizeImport) : await AppState.appendPrizes(pendingPrizeImport);
+      }))) return;
       pendingPrizeImport = null;
       previewEl.classList.add('hidden');
       previewEl.innerHTML = '';
@@ -420,20 +434,28 @@
   // Background music upload, and the list of draw sounds to listen to
   // ---------------------------------------------------------------
   function updateAudioStatus() {
-    $('adminAudioStatus_background').textContent = AppState.audioMeta.background ? 'Đã có nhạc nền' : 'Chưa có nhạc nền';
+    $('adminAudioStatus_background').textContent = !AppState.audioMeta.background ? 'Chưa có nhạc nền' : AudioSystem.isMusicBroken() ? 'Nhạc nền không phát được, hãy tải file khác' : 'Đã có nhạc nền';
   }
 
   function bindAudioUploads() {
     $('adminAudioInput_background').addEventListener('change', async function (e) {
       var file = e.target.files[0];
       if (!file) return;
+      if (locked()) { e.target.value = ''; return; }
       if (!/^audio\/(mpeg|mp3|wav|wave|ogg|x-wav)$/.test(file.type) && !/\.(mp3|wav|ogg)$/i.test(file.name)) {
         showToast('File âm thanh phải là .mp3, .wav hoặc .ogg');
         e.target.value = '';
         return;
       }
       if (file.size > 15 * 1024 * 1024) {
-        showToast('File âm thanh lớn hơn 15 MB nên trình duyệt có thể không lưu được. Hãy chọn file nhỏ hơn.');
+        showToast('File âm thanh quá lớn (tối đa 15 MB). Nhạc hiện tại được giữ nguyên.');
+        e.target.value = '';
+        return;
+      }
+      if (!(await AudioSystem.canPlay(file))) {
+        showToast('Trình duyệt này không phát được file "' + file.name + '". Nhạc hiện tại được giữ nguyên.');
+        e.target.value = '';
+        return;
       }
       try {
         await AppState.saveBackgroundMusic(file);
@@ -501,6 +523,7 @@
     $('adminBgInput').addEventListener('change', async function (e) {
       var file = e.target.files[0];
       if (!file) return;
+      if (locked()) { e.target.value = ''; return; }
       if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
         showToast('Ảnh nền phải là file PNG, JPG hoặc WEBP.');
         e.target.value = '';
@@ -523,19 +546,20 @@
         e.target.value = '';
         return;
       }
-      await AppState.saveBackgroundImage(processed);
+      if (await attempt('Chưa lưu được ảnh nền', function () { return AppState.saveBackgroundImage(processed); })) showToast('Đã đổi ảnh nền sân khấu.');
       renderBackgroundAdmin();
-      showToast('Đã đổi ảnh nền sân khấu.');
       e.target.value = '';
     });
 
     $('adminBgResetBtn').addEventListener('click', async function () {
       if (!AppState.backgroundUrl) { showToast('Đang dùng nền mặc định rồi.'); return; }
+      if (locked()) return;
       if (!window.confirm('Xóa ảnh nền riêng và quay về nền mặc định?')) return;
-      await AppState.clearBackgroundImage();
-      await AppState.saveBackgroundSettings(Object.assign({}, BackgroundView.DEFAULTS));
+      if (await attempt('Chưa đổi được nền', async function () {
+        await AppState.clearBackgroundImage();
+        await AppState.saveBackgroundSettings(Object.assign({}, BackgroundView.DEFAULTS));
+      })) showToast('Đã quay về nền mặc định.');
       renderBackgroundAdmin();
-      showToast('Đã quay về nền mặc định.');
     });
   }
 
@@ -571,12 +595,12 @@
   // Same rule as the button on the reveal card, still reachable after it was closed.
   async function yieldFromResults(btn) {
     var winner = AppState.winners.find(function (w) { return w.id === btn.dataset.yieldId; });
-    if (!winner || winner.status === 'yielded') return;
-    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:winner.employeeName + ' (' + winner.employeeId + ') nhường ' + winner.prizeNameVN + '.\nNgười này sẽ bị loại khỏi tất cả lượt quay tiếp theo. Lịch sử vẫn được giữ. Suất giải được mở lại để quay cho người khác.',choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
+    if (!winner || winner.status === 'yielded' || locked()) return;
+    var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:yieldNote(winner),choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
     if (choice !== 'yield') return;
     try {
       await AppState.yieldPrize(winner.id);
-      showToast('Đã nhường giải. Vào trình chiếu, chọn lại giải này để quay tiếp.');
+      showToast(AppState.canRedraw(winner) ? 'Đã nhường giải. Vào trình chiếu, chọn lại giải này để quay tiếp.' : 'Đã ghi nhận nhường giải. Giải này đã bị xóa nên không có suất để quay bù.');
     } catch (err) { showToast('Chưa thể nhường giải: ' + err.message); }
   }
 
@@ -594,23 +618,16 @@
     });
 
     $('adminResetResultsBtn').addEventListener('click', async function () {
-      if (global.isDrawing && global.isDrawing()) {
-        showToast('Đang quay. Hãy đợi quay xong rồi xóa kết quả.');
-        return;
-      }
+      if (locked()) return;
       if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ kết quả trúng thưởng?\nDanh sách nhân viên và giải thưởng sẽ được giữ nguyên.')) return;
-      await AppState.resetAllResults();
-      showToast('Đã xóa toàn bộ kết quả.');
+      if (await attempt('Chưa xóa được', function () { return AppState.resetAllResults(); })) showToast('Đã xóa toàn bộ kết quả.');
     });
 
     $('adminResetAllBtn').addEventListener('click', async function () {
-      if (global.isDrawing && global.isDrawing()) {
-        showToast('Đang quay. Hãy đợi quay xong rồi xóa toàn bộ dữ liệu.');
-        return;
-      }
+      if (locked()) return;
       if (!window.confirm('CẢNH BÁO: Thao tác này sẽ xóa TOÀN BỘ dữ liệu (nhân viên, giải thưởng, kết quả, ảnh nền, nhạc nền, thông tin sự kiện).\nBạn có chắc chắn muốn tiếp tục?')) return;
       if (!window.confirm('Xác nhận lần cuối: xóa toàn bộ dữ liệu và không thể khôi phục?')) return;
-      await AppState.resetEverything();
+      if (!(await attempt('Chưa xóa được', function () { return AppState.resetEverything(); }))) return;
       forgetDrafts(EVENT_FIELDS);
       fillSettingsForm();
       renderEmployeeAdminList('');

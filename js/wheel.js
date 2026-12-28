@@ -241,6 +241,13 @@
       var n = Math.max(1, currentEmployees.length);
       var segAngle = 360 / n;
       var lastSegIndex = Math.floor(startDeg / segAngle);
+      // The browser may stop drawing for a while (graphics driver restart): arrive on time all the same.
+      // A hidden tab waits until it is shown again.
+      var watch = setInterval(function () {
+        if (document.hidden || performance.now() - startTime < durationMs + 1000) return;
+        cancelAnimationFrame(rafHandle);
+        frame(startTime + durationMs);
+      }, 500);
 
       function frame(now) {
         var t = Math.min(1, (now - startTime) / durationMs);
@@ -262,6 +269,7 @@
         if (t < 1) {
           rafHandle = requestAnimationFrame(frame);
         } else {
+          clearInterval(watch);
           spinning = false;
           rafHandle = null;
           resolve();

@@ -7,6 +7,7 @@
 (function (global) {
   'use strict';
   var SPIN_SIZE = 0.52; // wheel face during a spin, as a share of the screen height: the goat stands above it
+  var SPIN_WIDTH = 0.79; // and at most this share of the width: the red rim around the face needs the rest (js/stage-3d.js uses it too)
   var tried = false, zoomed = false, resetTimer = null, sizeFactor = 1, walkTimer = null, step = 0;
   function $(id) { return document.getElementById(id); }
   function in3d() { return !!(global.Stage3D && Stage3D.ready); }
@@ -18,9 +19,27 @@
     var head = document.querySelector('.s27-head'), bar = document.querySelector('.s27-bar');
     if (head.offsetHeight) room = { top: head.offsetTop + head.offsetHeight + 14, bottom: bar.offsetTop, win: bar.offsetTop };
     var note = document.querySelector('.reveal-status'), actions = document.querySelector('.stage-reveal:not(.is-error) .reveal-actions');
-    if (room && note && actions) { var text = document.querySelector('.reveal-text'); room.win = Math.min(note.offsetTop, actions.offsetTop) - 8; room.text = text.offsetTop + text.offsetHeight; }
+    if (room && note && actions) { var text = document.querySelector('.reveal-text'); room.win = Math.min(note.offsetTop, actions.offsetTop) - 8; room.text = text.offsetTop + text.offsetHeight; room.lines = textLines(text); }
     frames = {};
     if (!in3d()) layPictures();
+  }
+  // Half the width and the lower edge of each block on the winner card, as they are once their entrance has ended.
+  function textLines(text) {
+    var range = document.createRange();
+    return Array.from(text.children).map(function (el) {
+      range.selectNodeContents(el);
+      var scale = el.getBoundingClientRect().width / el.offsetWidth || 1;
+      return { half: range.getBoundingClientRect().width / scale / 2, bottom: text.offsetTop + el.offsetTop + el.offsetHeight };
+    });
+  }
+  // World height the balloons may reach on the winner card; inner: where they start, left and right of the middle.
+  function balloonTop(inner) {
+    var f = framing(true), low = 0;
+    if (f.balloons === undefined) {
+      (room && room.lines || []).forEach(function (line) { if (line.half > inner * f.unit) low = Math.max(low, line.bottom); });
+      f.balloons = low ? Stage3D.views[layoutName()].low + (room.win - low - 10) / f.unit : Infinity;
+    }
+    return f.balloons;
   }
   // h: world units over the screen height, y: world height at the middle of the screen. js/stage-3d.js asks every frame.
   function framing(win) {
@@ -67,7 +86,7 @@
     var wheel = $('wheelContainer').getBoundingClientRect(), box = scene.getBoundingClientRect();
     if (!wheel.width) { scene.style.transition = scene.style.transform = ''; return; }
     var x = wheel.left + wheel.width / 2, y = wheel.top + wheel.height / 2;
-    var scale = Math.max(1, Math.min(SPIN_SIZE * global.innerHeight, 0.84 * global.innerWidth) * sizeFactor / wheel.width);
+    var scale = Math.max(1, Math.min(SPIN_SIZE * global.innerHeight * sizeFactor, SPIN_WIDTH * global.innerWidth * Math.min(1, sizeFactor)) / wheel.width);
     scene.style.transformOrigin = (x - box.left) + 'px ' + (y - box.top) + 'px';
     void scene.offsetWidth; // the zoom must start from the resting position
     if (!instant) scene.style.transition = '';
@@ -110,11 +129,16 @@
     }
   }
   function fitPrize() { shrinkToFit($('stagePrize')); measure(); }
-  function fitWinner() { shrinkToFit(document.querySelector('.reveal-text')); measure(); }
+  function fitWinner() {
+    // The prize line is cut after a few lines: write it a little smaller before that happens.
+    var line = document.querySelector('.reveal-prize-line');
+    if (line) for (var size = 1; size >= 0.7; size -= 0.06) { line.style.setProperty('--line', size.toFixed(2)); if (line.scrollHeight <= line.clientHeight + 1) break; }
+    shrinkToFit(document.querySelector('.reveal-text')); measure();
+  }
 
   global.addEventListener('resize', function () { fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, fitPrize: fitPrize, fitWinner: fitWinner,
+    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, fitPrize: fitPrize, fitWinner: fitWinner,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);

@@ -36,6 +36,7 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 - Chuẩn bị file Excel `.xlsx` với 3 cột: **MNV | Họ và tên | Bộ phận**.
 - Mục **Nhân viên**, bấm **Nhập từ Excel** rồi chọn file trên máy.
 - Nếu đã có danh sách cũ, hệ thống hiển thị xem trước, số dòng hợp lệ/trùng/bỏ qua và ba lựa chọn **Thay thế / Thêm vào / Hủy**. Hủy không thay đổi dữ liệu. Trạng thái đã trúng/đã nhường được giữ theo MNV khi import lại.
+- Mã nhập bằng số nhưng Excel hiện có số 0 ở đầu (định dạng `0000`) được đọc đúng như Excel hiện. Nếu nhập lại danh sách mà mã chỉ khác số 0 ở đầu, chữ hoa/thường, dấu cách hoặc dấu gạch và **trùng cả họ tên**, chương trình hiểu là cùng một người, nên người đã trúng không quay lại vòng quay. Nếu mã của người đã trúng nay mang tên người khác, bảng xem trước sẽ báo và mã đó không được quay nữa. Mã gần giống nhau của hai người khác tên vẫn được nhập và có lời nhắc kiểm tra.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
 
 ### 2. Tạo giải thưởng
@@ -45,6 +46,7 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 
 ### 3. Import giải thưởng bằng Excel (tùy chọn, thay vì nhập tay)
 - Vẫn ở mục **Giải thưởng**: bấm **Tải mẫu Excel** để tải file mẫu đúng định dạng (cột STT | Tên giải | Chi tiết giải | Số lượng).
+- Số lượng phải là số nguyên từ 1 đến 9999. Dòng ghi `1.9`, `2x` hoặc để trống bị bỏ qua và được nêu rõ lý do, không tự làm tròn.
 - Điền danh sách giải vào file mẫu, lưu lại dạng `.xlsx`, rồi bấm **Nhập từ Excel** và chọn file đó.
 - Kiểm tra bảng xem trước, bấm **Nhập các giải này**, rồi chọn **Thay thế / Thêm vào / Hủy**.
 - Chỉ hỗ trợ file `.xlsx` (không hỗ trợ `.xls` định dạng cũ — nếu có file `.xls`, mở bằng Excel rồi lưu lại dạng `.xlsx`).
@@ -139,7 +141,8 @@ tet-2027-lucky-draw/
 - **Không thể chọn thủ công** người thắng trong Live Draw Mode — chỉ có nút quay ngẫu nhiên.
 - **Animation vòng quay**: một vòng quay liên tục (không chia nhiều đoạn) dùng easing vật lý tự thiết kế (tăng tốc → tốc độ cao → giảm tốc → dừng), điều khiển bằng CSS `transform` + `requestAnimationFrame`, tối ưu GPU (`will-change`, `backface-visibility`). Góc dừng được tính toán chính xác trước khi quay để đảm bảo luôn dừng đúng người thắng.
 - Ảnh background upload được tự động nén/resize (tối đa 2560px cạnh dài) trước khi lưu vào IndexedDB để tránh chậm máy.
-- Nếu file âm thanh upload quá lớn, trình duyệt có thể từ chối lưu — nên ưu tiên file dưới 15MB.
+- File nhạc nền tối đa 15 MB và phải là file trình duyệt phát được; nếu không, chương trình báo lý do và giữ nhạc cũ.
+- Âm lượng, tắt tiếng, độ đậm màu và cỡ vòng quay được nhớ trên máy. Bấm **Bật âm thanh** khi vào trình chiếu sẽ bỏ tắt tiếng.
 
 
 ## Cập nhật quy trình vận hành (15/11/2026)
@@ -147,6 +150,8 @@ tet-2027-lucky-draw/
 - **Tổng quan** ở trang Quản trị: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao. Có nút **Thử loa** và **Xem trước** (chỉ xem, không quay, không lưu).
 - **Cài đặt trình chiếu** gom zoom/độ trong suốt, ẩn danh sách nhân viên và giảm chuyển động. Có thể ẩn công cụ bằng nút hoặc phím **H**, hiện lại bằng nút ở góc màn hình hoặc H.
 - Popup hiện tên giải đã cấu hình và món quà, chặn click xuyên. **Quay tiếp** bắt đầu lượt tiếp theo của cùng giải; **Chuyển giải tiếp theo** chỉ chọn giải mới, chưa quay. Hủy xác nhận nhường giải vẫn có thể bấm nhường lại sau đó.
+- Nút chính trên popup đổi thành **Kết thúc** khi đã trao hết giải và **Đóng** khi không còn ai đủ điều kiện. Sau khi nhường giải, dòng số suất cập nhật ngay.
+- Chỉ một thẻ được điều khiển chương trình. Thẻ bị thay quyền không ghi kết quả nữa; khi được dùng lại, thẻ đó tải lại dữ liệu mới nhất.
 - Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
 - Export có cột **Chi tiết giải** và tên file theo sự kiện/ngày giờ. Các kết quả mới giữ mô tả giải lúc trúng; dữ liệu cũ chỉ có thể lấy mô tả hiện tại nếu giải vẫn còn.
 

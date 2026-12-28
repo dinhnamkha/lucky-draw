@@ -85,6 +85,9 @@
         var employees = transaction.objectStore('employees'), winners = transaction.objectStore('winners');
         winners.get(winner.id).onsuccess = function (event) {
           if (event.target.result) { outcome.winner = event.target.result; return; }
+          // Only the draw that is still open may be saved: another tab may have finished it, and its result may be deleted since.
+          transaction.objectStore('settings').get('pendingDraw').onsuccess = function (event) {
+          if (!event.target.result || event.target.result.value.id !== winner.id) { conflict(transaction, 'Lượt quay này đã được xử lý ở tab khác.'); return; }
           employees.get(winner.employeeId).onsuccess = function (event) {
             var employee = event.target.result;
             if (!employee || employee.isWinner) { conflict(transaction, employee ? 'Người này đã có kết quả trước đó.' : 'Nhân viên này không còn trong danh sách.'); return; }
@@ -94,7 +97,7 @@
                 var records = event.target.result;
                 if (!prize) { conflict(transaction, 'Giải này không còn trong danh sách.'); return; }
                 if (records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length >= prize.quantity) { conflict(transaction, 'Giải này đã trao đủ số suất.'); return; }
-                if (records.some(function (w) { return w.employeeId === employee.id; })) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
+                if (Lottery.resultFinder(records)(employee)) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
                 winner.winnerOrder = records.filter(function (w) { return w.prizeId === prize.id; }).length + 1;
                 employee.isWinner = true; employee.winnerPrizeId = prize.id; employee.winnerStatus = 'won';
                 employees.put(employee); winners.put(winner);
@@ -102,6 +105,7 @@
                 outcome.winner = winner;
               };
             };
+          };
           };
         };
       }); } catch (error) { throw outcome.conflict || error; }
@@ -119,15 +123,17 @@
       return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).put(value); });
     },
     async putMany(storeName, values) {
-      var store = await tx(storeName, 'readwrite');
-      values.forEach(function (v) { store.put(v); });
-      return new Promise(function (resolve, reject) {
-        store.transaction.oncomplete = function () { resolve(); };
-        store.transaction.onerror = function () { reject(store.transaction.error); };
-      });
+      return this.atomic([storeName], function (transaction) { values.forEach(function (v) { transaction.objectStore(storeName).put(v); }); });
     },
     async delete(storeName, key) {
       return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).delete(key); });
+    },
+    // Forgets the open draw, but never one that another tab has started since.
+    async clearPendingDraw(id) {
+      return this.atomic(['settings'], function (transaction) {
+        var settings = transaction.objectStore('settings');
+        settings.get('pendingDraw').onsuccess = function (event) { if (event.target.result && event.target.result.value.id === id) settings.delete('pendingDraw'); };
+      });
     },
     async clear(storeName) {
       return this.atomic([storeName], function (transaction) { transaction.objectStore(storeName).clear(); });

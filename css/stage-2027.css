@@ -163,8 +163,8 @@ body.has-3d #effectsCanvas { display: none; }
 #liveDrawView .stage-reveal::before, #liveDrawView .stage-reveal::after { display: none; }
 .reveal-text { position: absolute; --fit: 1; inset: calc(3.2 * var(--u)) 0 auto; max-height: calc(22 * var(--u)); padding: 0 max(4vw, 56px); }
 .reveal-text p { margin: 0; }
-#liveDrawView .reveal-prize-line { font: 800 calc(2.9 * var(--u))/1.25 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: inherit; text-shadow: none; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-#liveDrawView .reveal-prize-line.is-long { font-size: calc(1.95 * var(--u)); }
+#liveDrawView .reveal-prize-line { --line: 1; font: 800 calc(2.9 * var(--u) * var(--line))/1.25 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: inherit; text-shadow: none; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#liveDrawView .reveal-prize-line.is-long { font-size: calc(1.95 * var(--u) * var(--line)); }
 #liveDrawView .reveal-prize-detail { font: inherit; color: inherit; }
 #liveDrawView .reveal-name { --name: 9.6; font: 900 calc(var(--name) * var(--u) * var(--fit))/1.1 "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; color: #b80c2b; text-shadow: none; text-wrap: balance; overflow-wrap: anywhere; }
 .reveal-code { margin-top: calc(.3 * var(--u)) !important; font-size: calc(4 * var(--u)); line-height: 1.15; font-weight: 900; }
@@ -228,7 +228,8 @@ body.has-custom-bg.has-3d #liveDrawView :is(.reveal-status, .yield-prize-btn, .r
   .s27-prize-desc { font-size: 2.7em; }
   .s27-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .s27-draw { justify-self: center; min-height: 50px; padding: calc(.35 * var(--u)) calc(1.3 * var(--u)) calc(.55 * var(--u)); font-size: calc(1.6 * var(--u)); }
-  .reveal-text { top: calc(5 * var(--u)); max-height: calc(29 * var(--u)); padding: 0 4vw; }
+  .reveal-text { top: calc(1.6 * var(--u) + 52px); max-height: calc(33 * var(--u)); padding: 0 4vw; }
+  #liveDrawView .reveal-prize-line { -webkit-line-clamp: 5; }
   #liveDrawView .reveal-name { --name: 7.4; }
   #liveDrawView .reveal-status { bottom: calc(9 * var(--u) + 12px); left: var(--edge); right: auto; }
 }

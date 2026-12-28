@@ -23,6 +23,21 @@
     }
   }
 
+  // Who is the same person. A code may come back written another way (0007, 7, nv-07): compare it without
+  // leading zeros, spaces, signs and case. Only an equal name as well makes it the same person.
+  function codeKey(id) {
+    return String(id).normalize('NFKC').toUpperCase().replace(/\s+/g, '').replace(/(^|\D)0+(?=\d)/g, '$1').replace(/[^\p{L}\p{N}]+/gu, '');
+  }
+  function personKey(id, name) {
+    return codeKey(id) + '\n' + String(name).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+  // Gives a function that finds the result a person already has (won or given up), or null. One person, one result.
+  function resultFinder(winners) {
+    var byId = new Map(), byPerson = new Map();
+    winners.forEach(function (w) { byId.set(w.employeeId, w); byPerson.set(personKey(w.employeeId, w.employeeName), w); });
+    return function (e) { return byId.get(e.id) || byPerson.get(personKey(e.id, e.name)) || null; };
+  }
+
   function getEligibleEmployees(employees) {
     return employees.filter(function (e) { return !e.isWinner; });
   }
@@ -39,6 +54,14 @@
     return eligible[idx];
   }
 
+  // Whole number from 1 to MAX_QUANTITY, otherwise null. "1.9", "2x" and "1.000" are refused, never cut or rounded.
+  var MAX_QUANTITY = 9999;
+  function parseQuantity(text) {
+    text = String(text == null ? '' : text).trim();
+    var n = /^\d+(\.0)?$|^\d+(\.\d+)?e\+?\d+$/i.test(text) ? Number(text) : NaN;
+    return Number.isInteger(n) && n >= 1 && n <= MAX_QUANTITY ? n : null;
+  }
+
   function canDrawPrize(prize, remainingWinnersForPrize, eligibleCount) {
     if (remainingWinnersForPrize <= 0) return { ok: false, reason: 'Giải này đã quay đủ số người.' };
     if (eligibleCount <= 0) return { ok: false, reason: 'Không còn nhân viên nào chưa trúng thưởng để quay.' };
@@ -49,6 +72,11 @@
     secureRandomInt: secureRandomInt,
     getEligibleEmployees: getEligibleEmployees,
     drawOneWinner: drawOneWinner,
-    canDrawPrize: canDrawPrize
+    canDrawPrize: canDrawPrize,
+    codeKey: codeKey,
+    personKey: personKey,
+    resultFinder: resultFinder,
+    parseQuantity: parseQuantity,
+    MAX_QUANTITY: MAX_QUANTITY
   };
 })(window);
