@@ -79,14 +79,8 @@
     var countEl = $('adminEmployeeCount');
     var employees = AppState.employees;
     var filtered = employees;
-    var norm = (filterText || '').trim().toLowerCase();
-    if (norm) {
-      filtered = employees.filter(function (e) {
-        return e.id.toLowerCase().indexOf(norm) !== -1 ||
-          e.name.toLowerCase().indexOf(norm) !== -1 ||
-          e.department.toLowerCase().indexOf(norm) !== -1;
-      });
-    }
+    var norm = (filterText || '').trim();
+    if (norm) filtered = Lottery.searchEmployees(employees, norm);
     countEl.textContent = norm ? 'Tìm thấy ' + filtered.length + '/' + employees.length : employees.length + ' nhân viên';
     var clearBtn = $('adminClearEmployeesBtn');
     clearBtn.disabled = !employees.length;
@@ -109,6 +103,31 @@
     return rows.length ? '<details' + (open ? ' open' : '') + '><summary>Xem ' + rows.length + ' dòng bị bỏ qua</summary>' + rows.map(escapeHtml).join('<br>') + '</details>' : '';
   }
 
+  // Compares a file with the list and the results already here, so the admin sees every name in question before choosing.
+  //   history: people who are, or may be, someone with a result. leftOut: "Thêm vào" keeps the present name of their code.
+  //   alike: "Thêm vào" may put one person in the list twice. dropped: people "Thay thế" takes out.
+  function compareWithList(list) {
+    var current = AppState.employees, resultOf = Lottery.resultFinder(AppState.winners), found = { history: [], leftOut: [], alike: [], dropped: 0 };
+    var byId = new Map(), byLoose = new Map(), wonLoose = new Map(), fileIds = new Set(), filePeople = new Set();
+    current.forEach(function (e) { byId.set(e.id, e); byLoose.set(Lottery.looseCode(e.id), e); });
+    AppState.winners.forEach(function (w) { wonLoose.set(Lottery.looseCode(w.employeeId), w); });
+    var added = new Set(AppState.newEmployees(list));
+    list.forEach(function (e) {
+      fileIds.add(e.id); filePeople.add(Lottery.personKey(e.id, e.name));
+      var won = resultOf(e), here = byId.get(e.id);
+      if (won) {
+        if (Lottery.personKey(won.employeeId, won.employeeName) !== Lottery.personKey(e.id, e.name)) found.history.push('Mã "' + e.id + '" đã có kết quả với tên ' + won.employeeName + ', nên ' + e.name + ' sẽ không được quay.');
+      } else if ((won = wonLoose.get(Lottery.looseCode(e.id)))) {
+        found.history.push('Mã "' + e.id + '" của ' + e.name + ' gần giống mã "' + won.employeeId + '" của ' + won.employeeName + ' đã có kết quả. Nếu là một người, hãy ghi đúng mã "' + won.employeeId + '" trong file rồi nhập lại, nếu không người này được quay lần nữa.');
+      }
+      if (here && here.name.normalize('NFC') !== e.name.normalize('NFC')) found.leftOut.push('Mã "' + e.id + '": đang có ' + here.name + ', file ghi ' + e.name + '.');
+      else if (added.has(e) && (here = byLoose.get(Lottery.looseCode(e.id)))) found.alike.push('Mã "' + e.id + '" của ' + e.name + ' gần giống mã "' + here.id + '" của ' + here.name + '.');
+    });
+    found.added = added.size;
+    found.dropped = current.filter(function (e) { return !fileIds.has(e.id) && !filePeople.has(Lottery.personKey(e.id, e.name)); }).length;
+    return found;
+  }
+
   async function handleEmployeeExcelFile(file) {
     if (!file) return;
     if (locked()) return;
@@ -121,20 +140,19 @@
       return;
     }
 
-    var notes = result.notes || [];
-    var duplicates = result.employees.length - AppState.newEmployees(result.employees).length;
-    var resultOf = Lottery.resultFinder(AppState.winners);
-    result.employees.forEach(function (e) {
-      var w = resultOf(e);
-      if (w && Lottery.personKey(w.employeeId, w.employeeName) !== Lottery.personKey(e.id, e.name)) notes.unshift('Mã "' + e.id + '" đã có kết quả với tên ' + w.employeeName + ', nên ' + e.name + ' sẽ không được quay.');
-    });
+    var total = result.employees.length, found = compareWithList(result.employees), here = AppState.employees.length;
     var mode = await Workflow.choose({
       title:'Xem trước danh sách nhân viên',
-      message:result.employees.length + ' dòng hợp lệ, ' + duplicates + ' người đã có trong danh sách, ' + result.warnings.length + ' dòng bỏ qua. Bảng dưới hiện tối đa 15 dòng.\n' +
-        (AppState.winners.length ? 'Đã có kết quả quay: người đã trúng hoặc đã nhường không được quay lại, kể cả khi thay danh sách.' : 'Chọn cách nhập. Bấm Hủy thì không thay đổi gì.') +
-        (notes.length ? '\nNên kiểm tra lại: ' + notes.slice(0, 3).join(' ') + (notes.length > 3 ? ' Và ' + (notes.length - 3) + ' dòng khác.' : '') : ''),
+      message:(result.sheet ? result.sheet + '\n' : '') + total + ' dòng hợp lệ, ' + (total - found.added) + ' người đã có trong danh sách, ' + result.warnings.length + ' dòng bỏ qua. Bảng dưới hiện tối đa 15 dòng.\n' +
+        (here ? 'Thêm vào: thêm ' + found.added + ' người, danh sách có ' + (here + found.added) + ' người.\nThay thế: ' + (found.dropped ? 'bỏ ' + found.dropped + ' người đang có mà file không có, ' : '') + 'danh sách còn ' + total + ' người.\n' : '') +
+        (AppState.winners.length ? 'Đã có kết quả quay: người đã trúng hoặc đã nhường không được quay lại, kể cả khi thay danh sách.' : 'Bấm Hủy thì không thay đổi gì.'),
+      notes:[
+        { title: 'Nên kiểm tra lại', lines: found.history.concat(result.notes || []) },
+        { title: 'Nếu chọn Thêm vào, tên trong file của những mã này không được lấy', lines: found.leftOut },
+        { title: 'Nếu chọn Thêm vào, một người có thể nằm hai lần trong danh sách', lines: found.alike }
+      ],
       rows:result.employees.map(function (e) { return [e.id,e.name,e.department]; }),
-      choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append'},{label:'Thay thế',value:'replace',primary:true}]
+      choices:[{label:'Hủy',value:null},{label:'Thêm vào',value:'append',primary:found.dropped > 0 && found.added > 0 && !found.alike.length},{label:'Thay thế',value:'replace',primary:!found.dropped}]
     });
     if (!mode) { summary.textContent='Đã hủy nhập. Dữ liệu hiện tại được giữ nguyên.'; return; }
     var addedCount;
@@ -145,7 +163,10 @@
 
     var msg = 'Đã nhập ' + addedCount + ' nhân viên.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
+    var leftOut = mode === 'append' ? found.leftOut : [];
+    if (leftOut.length) msg += ' Không lấy ' + leftOut.length + ' tên vì mã đã có người dùng.';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
+      (leftOut.length ? '<details open><summary>Xem ' + leftOut.length + ' tên không được lấy</summary>' + leftOut.map(escapeHtml).join('<br>') + '</details>' : '') +
       skippedRows(result.warnings);
     showToast(msg);
     renderEmployeeAdminList('');
@@ -168,6 +189,8 @@
       if (locked()) return;
       if (!window.confirm('Xóa cả ' + AppState.employees.length + ' nhân viên?\nLịch sử kết quả vẫn được giữ. Hãy sao lưu trước nếu có thể cần lại.')) return;
       if (!(await attempt('Chưa xóa được', function () { return AppState.clearEmployees(); }))) return;
+      $('adminImportSummary').textContent = ''; // it told about the list that is gone
+      $('adminEmployeeSearch').value = '';
       renderEmployeeAdminList('');
       showToast('Đã xóa danh sách nhân viên.');
     });
@@ -221,6 +244,12 @@
     $('adminPrizeDanger').classList.toggle('hidden', !prize);
     if (prize) $('adminPrizeDeleteBtn').querySelector('span').textContent = 'Xóa ' + prize.nameVN;
   }
+  // Something was typed that is not saved yet.
+  function prizeFormChanged() {
+    var saved = editedPrize() || { nameVN: '', description: '', quantity: 1 };
+    return $('adminPrizeNameVN').value.trim() !== saved.nameVN || $('adminPrizeNameJP').value.trim() !== (saved.nameJP || '') ||
+      $('adminPrizeDescription').value.trim() !== (saved.description || '') || $('adminPrizeQuantity').value !== String(saved.quantity);
+  }
   function resetPrizeForm() {
     editingPrizeId = null;
     $('adminPrizeForm').reset();
@@ -235,6 +264,8 @@
   }
 
   function bindPrizeManagement() {
+    // Scrolling the page over this field must not change the number in it.
+    $('adminPrizeQuantity').addEventListener('wheel', function () { this.blur(); }, { passive: true });
     $('adminPrizeForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       if (locked()) return;
@@ -271,9 +302,12 @@
       if (locked()) return;
       var drawn = AppState.getPrizeDrawnCount(prize.id);
       if (!window.confirm('Xóa giải "' + prize.nameVN + '"?' + (drawn ? '\nGiải này đã có ' + drawn + ' người trúng. Lịch sử trúng thưởng vẫn được giữ lại.' : ''))) return;
+      var place = AppState.prizes.indexOf(prize);
       try { await AppState.deletePrize(prize.id); } catch (err) { showToast('Chưa xóa được giải: ' + err.message); return; }
       resetPrizeForm();
       renderPrizeAdminList();
+      var next = AppState.prizes[Math.min(place, AppState.prizes.length - 1)];
+      if (next) focusPrizeButton(next.id, 'edit'); else $('adminPrizeNameVN').focus();
       showToast('Đã xóa giải "' + prize.nameVN + '".');
     });
 
@@ -287,6 +321,13 @@
       if (!prize) return;
 
       if (action === 'edit') {
+        if (id === editingPrizeId) { $('adminPrizeNameVN').focus(); return; }
+        if (prizeFormChanged()) {
+          var typed = editedPrize();
+          var answer = await Workflow.choose({title:'Phần đang gõ chưa được lưu',message:(typed ? 'Bạn đang sửa dở giải "' + typed.nameVN + '".' : 'Bạn đang thêm dở một giải mới.') + ' Nếu sửa giải "' + prize.nameVN + '" bây giờ, phần đang gõ sẽ bị bỏ.',choices:[{label:'Tiếp tục gõ',value:null,primary:true},{label:'Bỏ và sửa giải kia',value:'drop'}]});
+          prize = AppState.prizes.find(function (p) { return p.id === id; });
+          if (answer !== 'drop' || !prize) return;
+        }
         editingPrizeId = id;
         $('adminPrizeNameVN').value = prize.nameVN;
         $('adminPrizeNameJP').value = prize.nameJP || '';
@@ -374,7 +415,7 @@
     }
 
     pendingPrizeImport = result.prizes;
-    var msg = 'Đọc được ' + result.prizes.length + ' giải thưởng từ file. Chưa lưu, hãy xem lại bên dưới.';
+    var msg = result.sheet + ' Có ' + result.prizes.length + ' giải thưởng từ file. Chưa lưu, hãy xem lại bên dưới.';
     if (result.warnings.length) msg += ' (' + result.warnings.length + ' dòng bị bỏ qua)';
     summary.innerHTML = '<span class="text-success">' + escapeHtml(msg) + '</span>' +
       skippedRows(result.warnings, true);
@@ -598,8 +639,11 @@
     if (!winner || winner.status === 'yielded' || locked()) return;
     var choice = await Workflow.choose({title:'Xác nhận nhường giải',message:yieldNote(winner),choices:[{label:'Hủy',value:null},{label:'Xác nhận nhường',value:'yield',primary:true}]});
     if (choice !== 'yield') return;
+    var place = Array.from(document.querySelectorAll('#adminResultsList [data-yield-id]')).findIndex(function (b) { return b.dataset.yieldId === winner.id; });
     try {
       await AppState.yieldPrize(winner.id);
+      var left = document.querySelectorAll('#adminResultsList [data-yield-id]'); // the list was drawn again: the keyboard goes on from here
+      (left[Math.min(place, left.length - 1)] || $('adminExportBtn')).focus();
       showToast(AppState.canRedraw(winner) ? 'Đã nhường giải. Vào trình chiếu, chọn lại giải này để quay tiếp.' : 'Đã ghi nhận nhường giải. Giải này đã bị xóa nên không có suất để quay bù.');
     } catch (err) { showToast('Chưa thể nhường giải: ' + err.message); }
   }

@@ -25,8 +25,21 @@
 
   // Who is the same person. A code may come back written another way (0007, 7, nv-07): compare it without
   // leading zeros, spaces, signs and case. Only an equal name as well makes it the same person.
+  // A sign between two numbers stays: 1-11 and 11-1 are different codes.
   function codeKey(id) {
-    return String(id).normalize('NFKC').toUpperCase().replace(/\s+/g, '').replace(/(^|\D)0+(?=\d)/g, '$1').replace(/[^\p{L}\p{N}]+/gu, '');
+    return String(id).normalize('NFKC').toUpperCase().replace(/\s+/g, '').replace(/(^|\D)0+(?=\d)/g, '$1').replace(/[^\p{L}\p{N}]+/gu, function (sign, at, all) {
+      return /\d/.test(all[at - 1] || '') && /\d/.test(all[at + sign.length] || '') ? '-' : '';
+    });
+  }
+  // Codes that look alike: worth asking the admin about, never enough to decide.
+  function looseCode(id) { return codeKey(id).replace(/-/g, ''); }
+  // Text for searching: Huyền is found however the file writes its accents, and by typing huyen.
+  function searchText(text) {
+    return String(text).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+  }
+  function searchEmployees(list, term) {
+    var wanted = searchText(term || '');
+    return !wanted ? list : list.filter(function (e) { return [e.id, e.name, e.department].some(function (text) { return searchText(text).indexOf(wanted) !== -1; }); });
   }
   function personKey(id, name) {
     return codeKey(id) + '\n' + String(name).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -74,6 +87,8 @@
     drawOneWinner: drawOneWinner,
     canDrawPrize: canDrawPrize,
     codeKey: codeKey,
+    looseCode: looseCode,
+    searchEmployees: searchEmployees,
     personKey: personKey,
     resultFinder: resultFinder,
     parseQuantity: parseQuantity,

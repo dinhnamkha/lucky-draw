@@ -458,8 +458,8 @@
   function frame(now) {
     raf = requestAnimationFrame(frame);
     var raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0, raw)); last = now; clock += dt;
+    watchSpeed(raw); if (!active) return; // first: a new resolution wipes the canvas, so it must be drawn right after
     animate(dt); placeButton(); renderer.render(scene, camera);
-    watchSpeed(raw);
   }
   // Slow machine: first fewer pixels, then no shadows, finally still pictures.
   function watchSpeed(raw) {

@@ -56,6 +56,8 @@
       if (root.dataset.workflowDialog === 'true' || root.id === 'employeeListModal' || root.id === 'resultsListModal') root.dispatchEvent(new Event('cancel-dialog'));
       else if (root.querySelector('#revealCloseBtn')) root.querySelector('#revealCloseBtn').click();
     }
+    // Sound, full screen and hiding the tools also work while a winner is shown.
+    if (root.matches('.stage-reveal') && ['KeyM','KeyF','KeyH'].indexOf(e.code) !== -1) return;
     e.stopPropagation();
   }, true);
   function choose(options) {
@@ -67,6 +69,13 @@
       var actions = document.createElement('div'); actions.className = 'form-actions';
       root.setAttribute('aria-labelledby', title.id);
       card.append(title, description);
+      (options.notes || []).forEach(function (note) { // { title, lines }: every line is shown, in a box that scrolls
+        if (!note.lines.length) return;
+        var box = document.createElement('div'), heading = document.createElement('b'); box.className = 'import-notes'; box.tabIndex = 0;
+        heading.textContent = note.title; box.appendChild(heading);
+        note.lines.forEach(function (text) { var line = document.createElement('p'); line.textContent = text; box.appendChild(line); });
+        card.appendChild(box);
+      });
       if (options.rows) {
         var preview = document.createElement('div'); preview.className = 'import-preview-table';
         options.rows.slice(0, 15).forEach(function (row) { var line = document.createElement('p'); line.textContent = row.join(' · '); preview.appendChild(line); });
@@ -81,8 +90,7 @@
       card.appendChild(actions); root.appendChild(card); document.body.appendChild(root); openModal(root);
     });
   }
-  function reducedMotion() {
-    return document.body.classList.contains('reduce-motion') || !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }
+  // The switch in the presentation settings decides. The device's own setting is where that switch starts (js/workflow-ui.js).
+  function reducedMotion() { return document.body.classList.contains('reduce-motion'); }
   global.Workflow = { openModal: openModal, closeModal: closeModal, choose: choose, reducedMotion: reducedMotion };
 })(window);

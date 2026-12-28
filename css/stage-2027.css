@@ -21,7 +21,7 @@
 }
 
 /* ---------- The set ---------- */
-#liveDrawView { background: #3fcdb8; color: var(--deep); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 700; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#liveDrawView { background: #2bd1b7; color: var(--deep); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 700; overflow: hidden; user-select: none; -webkit-user-select: none; }
 #liveDrawView h1, #liveDrawView h2 { font-family: inherit; letter-spacing: 0; }
 body.has-custom-bg #liveDrawView { background: #0b2b28; }
 .s27-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
@@ -37,7 +37,7 @@ body.has-3d .s27-canvas { display: block; }
 .s27-hub { position: absolute; inset: 29%; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 34% 26%, #fff0a8 0, #ffcb2e 24%, #ffb300 62%, #e58a00 100%); box-shadow: 0 1.6cqw 3cqw rgba(90, 20, 0, .38), inset 0 -1.4cqw 2.4cqw rgba(190, 80, 0, .4); color: #7a0f22; }
 .s27-hub svg { width: 62%; }
 .s27-hub .draw-button-vn { position: absolute; opacity: 0; font: 900 14.6cqw/1 "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.s27-hub.is-readout .draw-button-vn { opacity: 1; }
+.s27-hub.is-readout .draw-button-vn { opacity: 1; font-size: min(14.6cqw, 58cqw / var(--chars, 4)); }
 .s27-hub.is-readout.is-long-id .draw-button-vn { font-size: 7cqw; overflow-wrap: anywhere; text-align: center; max-width: 90%; }
 .s27-hub.is-readout svg { visibility: hidden; }
 .s27-goat { position: absolute; left: var(--p7); top: var(--py); width: var(--gw); translate: -56.9% -96.5%; transition: left 1s ease-in-out, top 1s ease-in-out; transform-origin: 50% 100%; animation: s27-breathe 2.6s ease-in-out infinite; }
@@ -52,6 +52,9 @@ body.is-drawing .s27-goat { animation: s27-jump .62s cubic-bezier(.3, 0, .4, 1) 
 body.is-drawing:not(.has-3d) .s27-pointer { display: block; }
 .s27-pointer.is-stamped { translate: -50% 9%; }
 .s27-pointer .wheel-pointer-shape { width: 100%; height: 100%; background: url(../assets/stage/punch.webp) center / 100% 100%; }
+/* Screen wider than the still pictures: their sides melt into the colour beside them. */
+body.has-side-room:not(.has-3d, .has-custom-bg) .s27-scene { background: linear-gradient(90deg, #2bd1b7, transparent 9%, transparent 91%, #2bd1b7), var(--pic) center / 100% 100%; }
+body.has-side-room .s27-winner-picture::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--left); width: var(--wide); background: linear-gradient(90deg, #f9c23f, transparent 9%, transparent 91%, #f9c23f); }
 /* 3D draws all of this itself; the page only keeps the button, placed over the 3D hub. */
 body.has-3d .s27-scene { inset: 0 !important; width: auto !important; aspect-ratio: auto; transform: none !important; background: none; pointer-events: none; }
 body.has-3d :is(.s27-goat, .s27-shine, .s27-winner-picture) { display: none; }

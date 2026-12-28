@@ -356,7 +356,7 @@ async function main() {
     const person = (id,name) => ({id,name,department:'A',isWinner:false}), sheet = rows => book([['MNV','Họ và tên','Bộ phận'],...rows.map(r=>[...r,'X'])]);
     assert.equal(await ids(sheet([['7','An'],['07','Bình'],['007','Bình']])),'7,07'); assert.equal(await ids(sheet([['NV-007','Nguyễn Đức An'],['nv 7','NGUYEN DUC  AN'],['NV0070','Nguyễn Đức An']])),'NV-007,NV0070'); assert.equal(await ids(styled([['7.0','An'],['1.5E1','Bình']],'0000')),'0007,0015');
     await state.resetEverything(); await state.replaceEmployees([person('0007','An')]); await state.addPrize({id:'s',nameVN:'S',description:'',quantity:3}); state.setCurrentPrize('s'); await turn(); $('revealCloseBtn').click(); w.setView('admin');
-    const again = await answer('replace',()=>pick('adminImportInput',sheet([['0007','Bình'],['7','An'],['8','Chi']]))); assert.match(again.message,/Mã "0007" đã có kết quả với tên An, nên Bình sẽ không được quay/);
+    const again = await answer('replace',()=>pick('adminImportInput',sheet([['0007','Bình'],['7','An'],['8','Chi']]))); assert.match(again.notes[0].lines.join(),/Mã "0007" đã có kết quả với tên An, nên Bình sẽ không được quay/);
     assert.equal(w.Lottery.getEligibleEmployees(state.employees).map(e=>e.name).join(),'Chi'); await state.init(); assert.equal(w.Lottery.getEligibleEmployees(state.employees).map(e=>e.name).join(),'Chi');
     await assert.rejects(async()=>{ const an={...person('7','An')}; await w.Storage.put('employees',an); await w.Storage.put('settings',{key:'pendingDraw',value:{id:'x9'}}); await w.Storage.commitWinner({id:'x9',prizeId:'s',employeeId:'7'}); },/đã có kết quả/); await w.Storage.delete('settings','pendingDraw'); await state.init();
     assert.equal(await state.appendEmployees([person('0007','Chi'),person('08','CHI'),person('9','Dũng')]),1); await state.yieldPrize(state.winners[0].id); assert.equal(state.employees.map(e=>e.id+(e.winnerStatus||'')).sort().join(),'0007yielded,7yielded,8,9');
@@ -369,6 +369,65 @@ async function main() {
     assert.equal($('adminPrizeNameVN').value,''); assert.match($('adminPrizeFormTitle').textContent,/Thêm giải mới/); assert.match($('adminPrizeList').textContent,/S mới/); assert.equal($('adminTitleVN').value,'TẾT SUM VẦY 2027');
     assert.equal(w.AudioSystem.isMuted(),false); assert.equal(w.AudioSystem.getVolume(),.9); assert.equal($('volumeSlider').value,'90'); assert.equal($('wheelZoomSlider').value,'90'); assert.equal($('muteToggle').classList.contains('is-muted'),false); pass('A tab that comes back drops its old form and takes the latest settings');
 
+    {
+    // Excel files as other programs and people make them.
+    const X = w.XLSXLite, raw = (cells,strings,sheets) => { // cells: rows of ready-made <c> bodies
+      const enc = t => new TextEncoder().encode(t), names = sheets || [['Danh sách','']];
+      const xml = '<worksheet><sheetData>'+cells.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((c,j)=>c.replace('<c','<c r="'+'ABCDE'[j]+(i+1)+'"')).join('')+'</row>').join('')+'</sheetData></worksheet>';
+      const files = {'xl/workbook.xml':'<workbook><sheets>'+names.map(([n,state],i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'"'+(state?' state="'+state+'"':'')+' r:id="r'+(i+1)+'"/>').join('')+'</sheets></workbook>','xl/_rels/workbook.xml.rels':'<Relationships>'+names.map((n,i)=>'<Relationship Id="r'+(i+1)+'" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>'};
+      names.forEach((n,i)=>{ files['xl/worksheets/sheet'+(i+1)+'.xml'] = n[1] ? '<worksheet><sheetData/></worksheet>' : xml; }); if (strings) files['xl/sharedStrings.xml']='<sst>'+strings.map(t=>'<si>'+t+'</si>').join('')+'</sst>';
+      const zip = X._internal.writeZip(Object.entries(files).map(([name,text])=>({name,data:enc(text)}))), bytes = Uint8Array.from(zip); return {name:'x.xlsx',bytes,arrayBuffer:async()=>bytes.buffer};
+    };
+    const cell = t => '<c t="inlineStr"><is><t>'+t+'</t></is></c>', bad = '<c t="e"><v>#N/A</v></c>', head = ['MNV','Họ và tên','Bộ phận'].map(cell), people = async f => w.ExcelImport.importEmployeesFromFile(f);
+    let read = await people(raw([head,[bad,cell('An'),cell('A')],[cell('2'),bad,cell('A')],[cell('3'),cell('Chi'),bad]])); assert.equal(read.employees.map(e=>e.id+e.name+e.department).join(),'3ChiChưa phân loại'); assert.equal(read.warnings.length,2); assert.match(read.warnings[0],/#N\/A/); assert.equal(read.notes.length,1);
+    const full = async (titles,row) => { const r = await people(raw([titles.map(cell),row.map(cell)])); return (r.employees[0]||{}).name || r.errors[0]; };
+    assert.equal(await full(['MNV','Họ đệm','Tên','Bộ phận'],['1','Nguyễn Văn','Hùng','A']),'Nguyễn Văn Hùng'); assert.equal(await full(['MNV','Họ và tên','Tên','Bộ phận'],['1','Nguyễn Văn Hùng','Hùng','A']),'Nguyễn Văn Hùng'); assert.equal(await full(['MNV','Tên','Bộ phận'],['1','Hùng','A']),'Hùng'); assert.match(await full(['MNV','Họ','Bộ phận'],['1','Lê','A']),/Họ và tên/);
+    const shared = i => '<c t="s"><v>'+i+'</v></c>'; read = await people(raw([head,[cell('1'),shared(0),shared(1)]],['<t>山田太郎</t><rPh sb="0" eb="2"><t>ヤマダ</t></rPh>','<t>Tổ_x000D_ 1</t>'])); assert.equal(read.employees[0].name,'山田太郎'); assert.doesNotMatch(read.employees[0].department,/_x000D_|\r/);
+    assert.match((await people(raw([head,[cell('1'),shared(5),cell('A')]],['<t>a</t>']))).errors[0],/thiếu/);
+    read = await people(raw([head,[cell('1'),cell('An'),cell('A')]],null,[['Nháp','hidden'],['Chính','']])); assert.equal(read.employees.length,1); assert.match(read.sheet,/"Chính".*không được đọc/);
+    const broken = raw([head,[cell('1'),cell('An'),cell('A')]]), text = Buffer.from(broken.bytes), at = text.indexOf('An</t>'); assert.ok(at > 0); broken.bytes[at] ^= 1; assert.match((await people(broken)).errors[0],/không còn nguyên vẹn/);
+    const out = X._internal.writeZip ? X.read(Uint8Array.from(X.write([['a\u0002b\uffff','<&"']],'T')).buffer) : null; assert.equal(out.sheets.T[0].join('|'),'a b |<&"');
+    pass('Excel: failed cells, split names, reading aids, hidden sheets, damaged files and control characters');
+
+    // Who is who.
+    const L = w.Lottery; assert.notEqual(L.codeKey('1-11'),L.codeKey('11-1')); assert.equal(L.looseCode('1-11'),L.looseCode('11-1')); assert.equal(L.codeKey('NV-007'),L.codeKey('nv 7'));
+    const some = [{id:'1',name:'Lê Thị Huyền'.normalize('NFD'),department:'Kế toán'},{id:'2',name:'Đỗ An',department:'Kho'}], hits = t => L.searchEmployees(some,t).map(e=>e.id).join(); assert.equal(hits('Huyền'),'1'); assert.equal(hits('huyen'),'1'); assert.equal(hits('do an'),'2'); assert.equal(hits('ke toan'),'1'); assert.equal(hits(''),'1,2');
+    await state.resetEverything(); await state.replaceEmployees([person('0007','Hugn'),person('0002','Laan'),person('5','Hoaa')]); await state.addPrize({id:'q',nameVN:'Q',description:'',quantity:3}); await state.addPrize({id:'q2',nameVN:'Q2',description:'',quantity:3}); state.setCurrentPrize('q');
+    w.LuckyWheel.setEmployees([]); w.setView('live'); w.LuckyWheel.setEmployees([person('0007','Hugn')]); w.LuckyWheel.setEmployees([person('0007','Hùng')]); assert.equal(w.LuckyWheel.getEmployees()[0].name,'Hùng'); assert.match($('wheelContainer').textContent,/Hùng/); w.setView('admin');
+    await w.Storage.put('settings',{key:'pendingDraw',value:{id:'w7',employee:{...state.employees[0]},prize:{...state.prizes[0]}}}); await state.init(); await turn(); $('revealCloseBtn').click(); w.setView('admin');
+    const ask = await answer('append',()=>pick('adminImportInput',sheet([['7','Hùng'],['2','Lan'],['5','Hoa'],['9','Khách']])));
+    assert.match(ask.message,/Thêm vào: thêm 3 người, danh sách có 6 người/); assert.match(ask.message,/bỏ 2 người đang có mà file không có, danh sách còn 4 người/); assert.equal(ask.choices.find(c=>c.value==='replace').primary,false);
+    assert.match(ask.notes[0].lines[0],/"7" của Hùng gần giống mã "0007" của Hugn đã có kết quả/); assert.match(ask.notes[1].lines.join(),/"5": đang có Hoaa, file ghi Hoa/); assert.match(ask.notes[2].lines.join(),/"2" của Lan gần giống mã "0002"/); assert.match($('adminImportSummary').textContent,/Không lấy 1 tên.*Hoaa/);
+    $('adminClearEmployeesBtn').click(); await delay(); await delay(); assert.equal($('adminImportSummary').textContent,''); assert.equal(state.employees.length,0);
+    pass('Codes with a dash, search without accents, renamed wheel labels and an import that names everyone in question');
+
+    // Admin page: nothing typed is lost, the keyboard keeps its place, stage keys stay on the stage.
+    const press = (code,more) => { const e = new w.KeyboardEvent('keydown',{code,key:code.startsWith('Key')?code.slice(3).toLowerCase():code,bubbles:true,cancelable:true,...more}); (w.document.activeElement||w.document.body).dispatchEvent(e); return e; };
+    const editButtons = () => [...w.document.querySelectorAll('#adminPrizeList [data-action=edit]')]; w.location.hash='#prizeSetup'; await delay(); editButtons()[0].click(); await delay(); type('adminPrizeDescription','Đang gõ');
+    let kept2 = await answer(null,()=>editButtons()[1].click()); assert.match(kept2.message,/sửa dở giải "Q"/); assert.equal($('adminPrizeDescription').value,'Đang gõ'); await answer('drop',()=>editButtons()[1].click()); assert.equal($('adminPrizeNameVN').value,'Q2');
+    $('adminPrizeDeleteBtn').click(); for (let i=0;i<8;i++) await delay(); assert.equal(w.document.activeElement.dataset.action,'edit'); assert.equal(w.document.activeElement.closest('.admin-prize-row').dataset.id,'q');
+    $('adminPrizeQuantity').focus(); $('adminPrizeQuantity').dispatchEvent(new w.Event('wheel')); assert.notEqual(w.document.activeElement.id,'adminPrizeQuantity');
+    w.location.hash='#resultsSetup'; await delay(); await answer('yield',()=>w.document.querySelector('[data-yield-id]').click()); assert.equal(w.document.activeElement.id,'adminExportBtn');
+    w.document.activeElement.blur(); w.AudioSystem.setMuted(false); let screens = 0; w.document.documentElement.requestFullscreen = () => { screens++; return Promise.resolve(); }; press('KeyM'); press('KeyF'); assert.equal(w.AudioSystem.isMuted(),false); assert.equal(screens,0);
+    w.setView('live'); w.document.activeElement.blur(); press('KeyF',{ctrlKey:true}); assert.equal(screens,0); press('KeyF'); assert.equal(screens,1); press('KeyM'); assert.equal(w.AudioSystem.isMuted(),true); press('KeyM');
+    w.setView('admin'); await state.deletePrize('q'); w.setView('live'); assert.match($('prizeDropdownList').textContent,/Chưa có giải thưởng/); w.setView('admin');
+    w.AudioSystem.setVolume(0); $('testAudioBtn').click(); assert.match($('toast').textContent,/đang là 0%/); $('testAudioBtn').click(); w.AudioSystem.setVolume(.7);
+    await pick('restoreInput',{name:'a.json',size:3,text:async()=>'{x}'}); assert.match($('backupStatus').textContent,/không phải file sao lưu, hoặc đã bị hỏng/);
+    pass('Admin keeps typed text, focus and sound; empty prize list and damaged backup are explained');
+
+    // Stage: winner card keys, double click, settings panel, Windows without animations, preview under a waiting draw.
+    await state.replaceEmployees([person('a1','An'),person('a2','Bình'),person('a3','Chi')]); await state.addPrize({id:'z',nameVN:'Z',description:'',quantity:3}); await state.addPrize({id:'z2',nameVN:'Z2',description:'',quantity:1}); state.setCurrentPrize('z'); w.setView('live'); w.document.activeElement.blur();
+    const panel = w.document.querySelector('.presentation-settings'); panel.open = true; press('Escape'); assert.equal(panel.open,false); panel.open = true; w.document.body.click(); assert.equal(panel.open,false); panel.open = true;
+    const before = state.winners.length; press('NumpadEnter'); for (let i=0;i<10 && state.winners.length===before;i++) await delay(); await delay(); assert.equal(state.winners.length,before+1); assert.equal(panel.open,false);
+    press('KeyM'); assert.equal(w.AudioSystem.isMuted(),true); press('KeyM'); press('KeyH'); assert.equal(w.document.body.classList.contains('controls-hidden'),true); assert.ok(w.document.activeElement.closest('.stage-reveal')); press('KeyH');
+    const tap = (el,x) => { const down = new w.MouseEvent('pointerdown',{bubbles:true,clientX:x,clientY:9}); el.dispatchEvent(down); el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX:x,clientY:9})); };
+    tap($('revealCloseBtn'),100); tap($('backToAdminBtn'),104); assert.equal(w.document.body.classList.contains('mode-live'),true); tap($('backToAdminBtn'),300); assert.equal(w.document.body.classList.contains('mode-admin'),true);
+    assert.match($('readinessMessage').textContent,/Giảm chuyển động/); const go = await answer('motion',()=>$('goLiveBtn').click()); assert.ok(go.choices.some(c=>c.value==='motion')); assert.equal(w.Workflow.reducedMotion(),false); $('reducedMotionToggle').click(); w.setView('admin');
+    state.setCurrentPrize(null); w.setView('preview'); await w.Storage.put('settings',{key:'pendingDraw',value:{id:'w9',employee:{...state.employees.find(e=>!e.isWinner)},prize:{...state.prizes[0]}}}); await state.resume(); w.setView('live');
+    assert.equal(state.currentPrizeId,'z'); assert.equal($('drawButtonMain').disabled,false); assert.match($('drawButtonMain').textContent,/Khôi phục/); assert.equal($('prizeDropdownBtn').disabled,true); await w.runDraw(); assert.equal(state.winners.at(-1).id,'w9'); assert.equal($('prizeDropdownBtn').disabled,false); $('revealCloseBtn').click(); w.setView('admin');
+    pass('Winner card keys, double click, settings panel, motion switch and a waiting draw under a preview');
+
+    }
     // This test page never gets an animation frame, like a browser whose graphics driver restarts.
     let hidden=true; Object.defineProperty(w.document,'hidden',{configurable:true,get:()=>hidden}); let arrived=false; const travel=w.LuckyWheel.animateTo(1234,50,t=>t).then(()=>{arrived=true;}); await new Promise(r=>setTimeout(r,1700)); assert.equal(arrived,false,'a hidden tab waits');
     hidden=false; await travel; assert.equal(w.LuckyWheel.getCurrentRotation(),1234); assert.equal(w.LuckyWheel.isSpinning(),false); pass('The wheel arrives on time when the browser stops drawing');

@@ -22,7 +22,11 @@
 
   var HEADER_ALIASES = {
     id: ['mnv', 'manhanvien', 'ma nhan vien', 'employee id', 'id', 'msnv', 'ma so nhan vien'],
-    name: ['ho va ten', 'ho ten', 'ten', 'full name', 'name', 'hovaten'],
+    name: ['ho va ten', 'ho ten', 'full name', 'name', 'hovaten'],
+    // A name split over columns. "Tên" alone also counts as the whole name.
+    family: ['ho', 'ho dem', 'ho va dem', 'ho va ten dem', 'ho ten dem', 'ho va chu dem', 'ho lot', 'ho va ten lot', 'last name', 'family name', 'surname'],
+    middle: ['dem', 'ten dem', 'chu dem', 'ten lot', 'middle name'],
+    given: ['ten', 'first name', 'given name'],
     department: ['bo phan', 'phong ban', 'department', 'dept', 'bophan']
   };
 
@@ -32,6 +36,18 @@
       if (HEADER_ALIASES[key].indexOf(norm) !== -1) return key;
     }
     return null;
+  }
+
+  // What Excel shows in a cell whose formula failed. Such a cell holds no data.
+  var CELL_ERROR = /^#(N\/A|REF!|VALUE!|NAME\?|DIV\/0!|NUM!|NULL!|SPILL!|CALC!|FIELD!|GETTING_DATA)$/;
+  function brokenCell(row) { return row.find(function (cell) { return CELL_ERROR.test(cell); }); }
+  function cellOf(row, column) {
+    var text = column === undefined ? '' : String(row[column] || '').trim();
+    return CELL_ERROR.test(text) ? '' : text;
+  }
+  // Only the first sheet a person sees is read; the admin is told which one.
+  function sheetNote(workbook) {
+    return 'Đọc sheet "' + workbook.visible[0] + '"' + (workbook.sheetNames.length > 1 ? ', các sheet khác trong file không được đọc.' : '.');
   }
 
   /**
@@ -72,13 +88,14 @@
       return { employees: [], errors: errors, warnings: [], totalRows: 0 };
     }
 
-    var rows = workbook.sheets[workbook.sheetNames[0]] || [];
+    var rows = workbook.sheets[workbook.visible[0]] || [];
     if (!rows.length) {
-      errors.push('Sheet đầu tiên không có dữ liệu.');
+      errors.push('Sheet "' + workbook.visible[0] + '" không có dữ liệu.');
       return { employees: [], errors: errors, warnings: [], totalRows: 0 };
     }
 
     // Find header row: first row where at least 2 of the 3 required columns are recognized.
+    // The whole-name column wins; without it the name is put together from its parts.
     var headerRowIdx = -1;
     var colMap = null;
     for (var r = 0; r < Math.min(rows.length, 10); r++) {
@@ -87,6 +104,9 @@
         var key = matchHeader(cell || '');
         if (key) map[key] = c;
       });
+      var parts = map.name !== undefined ? [map.name] : map.given === undefined ? [] : [map.family, map.middle, map.given];
+      delete map.family; delete map.middle; delete map.given; delete map.name;
+      if (parts.length) map.name = parts;
       if (Object.keys(map).length >= 2) {
         headerRowIdx = r;
         colMap = map;
@@ -107,17 +127,19 @@
 
     var employees = [], notes = [];
     var seenIds = new Set(), byPerson = new Map(), byCode = new Map();
-    var dataRows = rows.slice(headerRowIdx + 1), shownRows = workbook.shown[workbook.sheetNames[0]];
+    var dataRows = rows.slice(headerRowIdx + 1), shownRows = workbook.shown[workbook.visible[0]];
 
     dataRows.forEach(function (row, i) {
-      var id = (shownRows[headerRowIdx + 1 + i][colMap.id] || '').toString().trim();
-      var name = (row[colMap.name] || '').toString().trim();
-      var department = (row[colMap.department] || '').toString().trim();
+      var id = cellOf(shownRows[headerRowIdx + 1 + i], colMap.id);
+      var name = colMap.name.map(function (column) { return cellOf(row, column); }).filter(Boolean).join(' ');
+      var department = cellOf(row, colMap.department);
       var rowNum = headerRowIdx + 2 + i;
+      var broken = brokenCell([row[colMap.id]].concat(colMap.name.map(function (column) { return row[column]; }), row[colMap.department]));
 
-      if (!id && !name && !department) return; // blank row, skip silently
+      if (!id && !name && !department && !broken) return; // blank row, skip silently
 
       if (!id || !name) {
+        if (broken) { warnings.push('Dòng ' + rowNum + ': ô Excel báo lỗi ' + broken + ', đã bỏ qua.'); return; }
         warnings.push('Dòng ' + rowNum + ': thiếu MNV hoặc Họ và tên, đã bỏ qua.');
         return;
       }
@@ -125,7 +147,8 @@
         warnings.push('Dòng ' + rowNum + ': MNV "' + id + '" bị trùng, đã bỏ qua.');
         return;
       }
-      var person = Lottery.personKey(id, name), code = Lottery.codeKey(id);
+      if (broken) notes.push('Dòng ' + rowNum + ': ô Excel báo lỗi ' + broken + ', phần đó của ' + name + ' để trống.');
+      var person = Lottery.personKey(id, name), code = Lottery.looseCode(id);
       if (byPerson.has(person)) {
         warnings.push('Dòng ' + rowNum + ': ' + name + ' có mã "' + id + '", trùng với mã "' + byPerson.get(person) + '" ở trên, đã bỏ qua.');
         return;
@@ -148,7 +171,7 @@
       errors.push('Không có nhân viên hợp lệ nào được import.');
     }
 
-    return { employees: employees, errors: errors, warnings: warnings, notes: notes, totalRows: dataRows.length };
+    return { employees: employees, errors: errors, warnings: warnings, notes: notes, sheet: sheetNote(workbook), totalRows: dataRows.length };
   }
 
   // ---------------------------------------------------------------
@@ -172,6 +195,7 @@
   }
 
   /**
+   * sheet: which sheet was read, in words.
    * @param {File} file
    * @returns {Promise<{prizes: Array, errors: string[], warnings: string[], totalRows: number}>}
    */
@@ -212,9 +236,9 @@
       return { prizes: [], errors: errors, warnings: [], totalRows: 0 };
     }
 
-    var rows = workbook.sheets[workbook.sheetNames[0]] || [];
+    var rows = workbook.sheets[workbook.visible[0]] || [];
     if (!rows.length) {
-      errors.push('Sheet đầu tiên không có dữ liệu.');
+      errors.push('Sheet "' + workbook.visible[0] + '" không có dữ liệu.');
       return { prizes: [], errors: errors, warnings: [], totalRows: 0 };
     }
 
@@ -248,10 +272,10 @@
     var dataRows = rows.slice(headerRowIdx + 1);
 
     dataRows.forEach(function (row, i) {
-      var orderRaw = colMap.order !== undefined ? (row[colMap.order] || '').toString().trim() : '';
-      var name = (row[colMap.name] || '').toString().trim();
-      var description = colMap.description !== undefined ? (row[colMap.description] || '').toString().trim() : '';
-      var quantityRaw = (row[colMap.quantity] || '').toString().trim();
+      var orderRaw = cellOf(row, colMap.order);
+      var name = cellOf(row, colMap.name);
+      var description = cellOf(row, colMap.description);
+      var quantityRaw = String(row[colMap.quantity] || '').trim(); // an error cell is named in the warning below
       var rowNum = headerRowIdx + 2 + i;
 
       if (!orderRaw && !name && !description && !quantityRaw) return; // blank row, skip silently
@@ -278,7 +302,7 @@
       errors.push('Không có giải thưởng hợp lệ nào được import.');
     }
 
-    return { prizes: prizes, errors: errors, warnings: warnings, totalRows: dataRows.length };
+    return { prizes: prizes, errors: errors, warnings: warnings, sheet: sheetNote(workbook), totalRows: dataRows.length };
   }
 
   global.ExcelImport = {

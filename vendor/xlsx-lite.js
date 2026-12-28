@@ -232,6 +232,7 @@
     for (var e = 0; e < entryCount; e++) {
       if (dv.getUint32(pos, true) !== 0x02014b50) throw new Error('Central directory bị hỏng trong file .xlsx');
       var method = dv.getUint16(pos + 10, true);
+      var crc = dv.getUint32(pos + 16, true);
       var compSize = dv.getUint32(pos + 20, true);
       var uncompSize = dv.getUint32(pos + 24, true);
       var nameLen = dv.getUint16(pos + 28, true);
@@ -240,7 +241,7 @@
       var localHeaderOffset = dv.getUint32(pos + 42, true);
       var nameBytes = data.subarray(pos + 46, pos + 46 + nameLen);
       var name = decoder.decode(nameBytes);
-      entries[name] = { method: method, compSize: compSize, uncompSize: uncompSize, localHeaderOffset: localHeaderOffset };
+      entries[name] = { method: method, crc: crc, compSize: compSize, uncompSize: uncompSize, localHeaderOffset: localHeaderOffset };
       pos += 46 + nameLen + extraLen + commentLen;
     }
     return { data: data, dv: dv, entries: entries };
@@ -256,9 +257,10 @@
     var extraLen = dv.getUint16(lpos + 28, true);
     var dataStart = lpos + 30 + nameLen + extraLen;
     var compData = data.subarray(dataStart, dataStart + e.compSize);
-    if (e.method === 0) return compData;
-    if (e.method === 8) return inflateRaw(compData);
-    throw new Error('Phương thức nén không được hỗ trợ (' + e.method + ') trong file: ' + name);
+    if (e.method !== 0 && e.method !== 8) throw new Error('Phương thức nén không được hỗ trợ (' + e.method + ') trong file: ' + name);
+    var content = e.method === 8 ? inflateRaw(compData) : compData;
+    if (crc32(content) !== e.crc) throw new Error('nội dung file không còn nguyên vẹn. Hãy tải hoặc chép lại file, hoặc mở bằng Excel rồi lưu thành file mới.');
+    return content;
   }
 
   function writeZip(files) {
@@ -341,6 +343,7 @@
   // ---------------------------------------------------------------------
   function xmlEscape(str) {
     return String(str)
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ' ') // Excel refuses a file that holds these
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
@@ -384,11 +387,15 @@
     return n - 1;
   }
 
+  // The words of one text cell: without the Japanese reading aid Excel keeps beside them (rPh), and with
+  // Excel's own _x000D_ notation for control characters turned into a space.
+  function cellText(inner) {
+    var text = extractElements(inner.replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''), 't').map(function (t) { return xmlUnescape(t.inner); }).join('');
+    return text.replace(/_x([0-9A-Fa-f]{4})_/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); })
+      .replace(/[\x00-\x08\x0b-\x1f]/g, ' ');
+  }
   function parseSharedStrings(xml) {
-    if (!xml) return [];
-    return extractElements(xml, 'si').map(function (si) {
-      return extractElements(si.inner, 't').map(function (t) { return xmlUnescape(t.inner); }).join('');
-    });
+    return xml ? extractElements(xml, 'si').map(function (si) { return cellText(si.inner); }) : [];
   }
 
   // How each cell style shows a whole number: { prefix, digits } for formats such as 0000 or "NV"0000, otherwise null.
@@ -419,10 +426,11 @@
         if (type === 's') {
           var vEl = extractElements(cell.inner, 'v')[0];
           var idx = vEl ? parseInt(xmlUnescape(vEl.inner), 10) : NaN;
-          value = (sharedStrings && sharedStrings[idx] !== undefined) ? sharedStrings[idx] : '';
+          if (idx >= 0 && (!sharedStrings || sharedStrings[idx] === undefined)) throw new Error('phần chữ trong file bị thiếu. Hãy tải hoặc chép lại file.');
+          value = idx >= 0 ? sharedStrings[idx] : '';
         } else if (type === 'inlineStr') {
           var isEl = extractElements(cell.inner, 'is')[0];
-          if (isEl) value = extractElements(isEl.inner, 't').map(function (t) { return xmlUnescape(t.inner); }).join('');
+          if (isEl) value = cellText(isEl.inner);
         } else {
           var v2 = extractElements(cell.inner, 'v')[0];
           value = v2 ? xmlUnescape(v2.inner) : '';
@@ -464,6 +472,7 @@
     var codeFormats = parseCodeFormats(stylesBytes && decoder.decode(stylesBytes));
 
     var sheetNames = [];
+    var visible = []; // sheets a person sees when opening the file
     var sheets = {};
     var shown = {}; // same rows, whole numbers written the way Excel shows them
     extractElements(workbookXml, 'sheet').forEach(function (s, i) {
@@ -475,11 +484,12 @@
       var shBytes = extractEntry(zip, target);
       if (!shBytes) return;
       sheetNames.push(name);
+      if (!s.attrs.state || s.attrs.state === 'visible') visible.push(name);
       var sheetXml = decoder.decode(shBytes);
       sheets[name] = parseWorksheetRows(sheetXml, sharedStrings);
       shown[name] = parseWorksheetRows(sheetXml, sharedStrings, codeFormats);
     });
-    return { sheetNames: sheetNames, sheets: sheets, shown: shown };
+    return { sheetNames: sheetNames, visible: visible.length ? visible : sheetNames, sheets: sheets, shown: shown };
   }
 
   function buildSheetXml(rows2D) {

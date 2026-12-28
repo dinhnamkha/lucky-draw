@@ -164,7 +164,7 @@
 
   function setEmployees(list) {
     if (spinning) return; // never mutate segment layout mid-spin
-    var signature = list.map(function (e) { return e.id; }).join(',');
+    var signature = list.map(function (e) { return e.id + '\t' + e.name; }).join('\n');
     if (signature === currentSignature) return;
     currentSignature = signature;
     currentEmployees = list;

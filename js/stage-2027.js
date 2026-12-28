@@ -46,8 +46,8 @@
     var key = win ? 'win' : 'idle'; if (frames[key]) return frames[key];
     var v = Stage3D.views[layoutName()], W = global.innerWidth, H = global.innerHeight, r = room || { top: H * 0.27, bottom: H * 0.9, win: H * 0.9 }, floor = win ? r.win : r.bottom;
     var tall = v.top - v.low, unit = win ? Math.min(H / v.h, W / v.minW) : Math.max(1, Math.min((r.bottom - r.top) / tall, W / v.span, r.bottom / (v.sky - v.low)));
-    // Winner: step back when a long name needs the height, so the goat's horns stay below it. Pictures must still cover the screen.
-    if (win && r.text) unit = Math.max(unit * 0.7, in3d() ? 0 : W / v.stillWin[0], in3d() ? 0 : H / (v.stillWin[2] - v.stillWin[1]), Math.min(unit, (r.win - r.text - 6) / (4.75 * v.hero - v.low)));
+    // Winner: step back when a long name needs the height, so the goat's horns stay below it, also when it hops (0.62, js/stage-3d.js). Pictures must still cover the screen.
+    if (win && r.text) unit = Math.max(unit * 0.7, in3d() ? 0 : W / v.stillWin[0], in3d() ? 0 : H / (v.stillWin[2] - v.stillWin[1]), Math.min(unit, (r.win - r.text - 6) / ((4.75 + (in3d() ? 0.62 : 0)) * v.hero - v.low)));
     // Lift the set into spare room, but never so far that the logo board leaves the screen.
     var lift = win ? 0 : Math.max(0, Math.min(((r.bottom - r.top) / unit - tall) / 4, r.bottom / unit + v.low - v.sky));
     return (frames[key] = { unit: unit, h: H / unit, y: v.low - (H - floor) / unit + H / unit / 2 - lift });
@@ -58,6 +58,9 @@
     var a = box(false), b = box(true), scene = $('stageScene').style, winner = document.querySelector('.s27-winner-picture').style;
     scene.width = a.w + 'px'; scene.left = a.x + 'px'; scene.top = a.y + 'px';
     winner.backgroundSize = b.w + 'px auto'; winner.backgroundPosition = b.x + 'px ' + b.y + 'px';
+    // Screens wider than the picture: its sides melt into the colour beside it.
+    document.body.classList.toggle('has-side-room', a.w < W - 1 || b.w < W - 1);
+    winner.setProperty('--left', b.x + 'px'); winner.setProperty('--wide', b.w + 'px');
   }
 
   /* ---------- opening and closing Live Draw ---------- */
@@ -109,12 +112,13 @@
     clearTimeout(resetTimer);
     if (in3d()) { Stage3D.setState('win'); Stage3D.celebrate(); zoomed = false; return; }
     setTimeout(function () { if ($('revealCloseBtn')) Effects.petalBurst(170); }, 500);
-    resetTimer = setTimeout(rest, 1000); // once the winner picture covers the scene
+    resetTimer = setTimeout(function () { rest(true); }, 1000); // once the winner picture covers the scene
   }
-  function rest() {
+  // keepPetals: the winner card is still open and its burst is in the air.
+  function rest(keepPetals) {
     clearTimeout(resetTimer); zoomed = false; $('stageScene').style.transform = '';
     if (in3d()) Stage3D.setState('idle');
-    else { Effects.clearAll(); if (document.body.classList.contains('mode-live')) { Effects.startAmbient(); walk(); } }
+    else { if (keepPetals !== true) Effects.clearAll(); if (document.body.classList.contains('mode-live')) { Effects.startAmbient(); walk(); } }
   }
 
   // CSS gives each text block a max-height; long names shrink instead of covering the set.

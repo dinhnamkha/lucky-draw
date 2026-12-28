@@ -355,12 +355,12 @@
   AppState.resume = async function () {
     document.querySelectorAll('[data-workflow-dialog=true]').forEach(function (el) { el.dispatchEvent(new Event('cancel-dialog')); });
     if (document.querySelector('#drawStage .stage-reveal')) closeReveal();
+    var live = document.body.classList.contains('mode-live') && !preview;
+    if (preview) { AppState.currentPrizeId = preview.prizeId; preview = null; } // its browsing must not overwrite the prize of a waiting draw
     wheelLanded = false;
     global.resetAdminForms(); restorePreferences(); // what was typed or chosen here may be older than what the other tab saved
     await AppState.init();
-    var held = !!AppState.pendingDraw;
-    document.getElementById('shuffleBtn').disabled = document.getElementById('prizeDropdownBtn').disabled = held;
-    setView(document.body.classList.contains('mode-live') && !preview ? 'live' : 'admin');
+    setView(live ? 'live' : 'admin');
   };
 
   // -----------------------------------------------------------------
@@ -474,15 +474,6 @@
     }).join('');
   }
 
-  function filterEmployeesByTerm(term) {
-    if (!term) return AppState.employees;
-    return AppState.employees.filter(function (e) {
-      return e.id.toLowerCase().indexOf(term) !== -1 ||
-        e.name.toLowerCase().indexOf(term) !== -1 ||
-        e.department.toLowerCase().indexOf(term) !== -1;
-    });
-  }
-
   // Renders one employee-list surface: reads its own search box (if any),
   // filters, and writes into its own list container. Shared by the modal
   // and the always-on inline card in the left panel — each has its own
@@ -497,8 +488,7 @@
       return;
     }
     var searchInput = searchId && document.getElementById(searchId);
-    var term = ((searchInput && searchInput.value) || '').trim().toLowerCase();
-    list.innerHTML = buildEmployeeRowsHtml(filterEmployeesByTerm(term));
+    list.innerHTML = buildEmployeeRowsHtml(Lottery.searchEmployees(AppState.employees, searchInput && searchInput.value));
   }
 
   function renderEmployeePanel() {
@@ -520,7 +510,7 @@
     var list = document.getElementById('prizeDropdownList');
     var label = document.getElementById('prizeDropdownLabel');
     if (!list || !label) return;
-    list.innerHTML = AppState.prizes.map(function (p) {
+    list.innerHTML = !AppState.prizes.length ? '<li class="empty-hint" role="presentation">Chưa có giải thưởng</li>' : AppState.prizes.map(function (p) {
       var remaining = AppState.getPrizeRemaining(p);
       var selected = p.id === AppState.currentPrizeId;
       return '<li role="option" data-prize-id="' + escapeHtml(p.id) + '"' +
@@ -684,6 +674,7 @@
         : 'Giải —/' + AppState.prizes.length;
     }
     if (prevBtn) prevBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex <= 0;
+    document.getElementById('prizeDropdownBtn').disabled = document.getElementById('shuffleBtn').disabled = drawing || !!AppState.pendingDraw;
     if (nextBtn) nextBtn.disabled = drawing || !!AppState.pendingDraw || prizeIndex >= AppState.prizes.length - 1;
 
     var missing = missingSetup();
@@ -692,7 +683,8 @@
       descEl.textContent = descEl.title = missing ? missing.text : '';
       nameJpEl.textContent = '';
       setDrawButtonsDisabled(true);
-      document.getElementById('drawButtonMain').disabled = !missing && !preview; // leads to the admin page
+      // Leads to the admin page, or restores a waiting draw, which needs no chosen prize.
+      document.getElementById('drawButtonMain').disabled = !missing && !preview && (drawing || !AppState.pendingDraw);
       updateDrawLabels();
       StageScene.fitPrize();
       return;
@@ -857,9 +849,19 @@
     if (hub.textContent !== employee.id) hub.textContent = employee.id;
     button.classList.add('is-readout');
     button.classList.toggle('is-long-id', employee.id.length > 7);
+    button.style.setProperty('--chars', employee.id.length); // longer codes are written smaller (css/stage-2027.css)
   }
 
+  // The second press of a double click on the winner card lands on whatever lies under it once the card is gone: drop it.
+  var DOUBLE_CLICK_MS = 700, pressed = null, cardClosed = null;
+  document.addEventListener('pointerdown', function (e) { pressed = { x: e.clientX, y: e.clientY }; }, true);
+  document.addEventListener('click', function (e) {
+    if (!cardClosed || !e.detail || performance.now() - cardClosed.at > DOUBLE_CLICK_MS) return;
+    if (Math.abs(e.clientX - cardClosed.x) > 40 || Math.abs(e.clientY - cardClosed.y) > 40) return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
   function closeReveal() {
+    cardClosed = pressed && { at: performance.now(), x: pressed.x, y: pressed.y };
     var stage = document.getElementById('drawStage');
     var card = stage.querySelector('.stage-reveal');
     if (card) Workflow.closeModal(card);
@@ -912,8 +914,7 @@
     AudioSystem.ensureContext(); AudioSystem.stopCues(); // still inside the tap, which iPad needs to let sound through
     var stage = document.getElementById('drawStage'), timers = [], savedRecord = null;
     stage.innerHTML = ''; document.body.classList.add('is-drawing');
-    document.getElementById('shuffleBtn').disabled = true; document.getElementById('prizeDropdownBtn').disabled = true;
-    closePrizeDropdown(false); renderPrizeArea(); updateDrawLabels();
+    closePrizeDropdown(false); document.querySelector('.presentation-settings').open = false; renderPrizeArea(); updateDrawLabels();
     try {
       var pending = AppState.pendingDraw;
       if (!pending) {
@@ -936,17 +937,25 @@
         if (Workflow.reducedMotion()) LuckyWheel.applyRotation(target);
         else {
           document.body.classList.add('is-fast-spin');
-          [3,2,1].forEach(function (n, i) { timers.push(setTimeout(function () { stage.innerHTML = '<div class="stage-countdown">'+n+'</div>'; if (n === 3) AudioSystem.playCountdown(); },8500-1350+i*450)); });
+          var spinStart = performance.now();
+          [3,2,1].forEach(function (n, i) {
+            var due = 8500-1350+i*450;
+            timers.push(setTimeout(function () {
+              if (performance.now()-spinStart > due+400) return; // the computer stood still: too late to count
+              stage.innerHTML = '<div class="stage-countdown">'+n+'</div>'; if (n === 3 && !Workflow.inactive) AudioSystem.playCountdown();
+            },due));
+          });
           timers.push(setTimeout(function () { document.body.classList.remove('is-fast-spin'); },6900));
           var lastTick = 0, lastPing = 0, gap = 200;
           await LuckyWheel.animateTo(target,8500,LuckyWheel.Easing.wheelSpin,function (deg,crossed,speed) {
             var now = performance.now();
             try {
               showPointerReadout();
-              if (now-lastTick > 45) { AudioSystem.playWheelTick(); StageScene.tick(1-Math.min(1,Math.abs(speed)/900)*.6); lastTick=now; }
+              if (now-lastTick > 45) { if (!Workflow.inactive) AudioSystem.playWheelTick(); StageScene.tick(1-Math.min(1,Math.abs(speed)/900)*.6); lastTick=now; }
               if (now-lastPing > gap) { gap=pingPointer(document.querySelector('#wheelPointer .wheel-pointer-shape'),1-Math.min(1,Math.abs(speed)/900)*.65); lastPing=now; }
             } catch (effectError) { /* Decorative feedback never blocks the selected result. */ }
           });
+          timers.forEach(clearTimeout); document.body.classList.remove('is-fast-spin'); // nothing counts down once the wheel stands
           try { LuckyWheel.settleBounce(); pulseHub(); StageScene.land(); } catch (e) { /* optional */ }
           stage.innerHTML = '';
           showPointerReadout();
@@ -984,7 +993,7 @@
       Workflow.openModal(stage.querySelector('.stage-reveal'));
       if (stuck) document.getElementById('discardDrawBtn').onclick = async function () {
         this.disabled = true;
-        try { await AppState.discardPendingDraw(); wheelLanded = false; closeReveal(); renderLiveDraw(); document.getElementById('shuffleBtn').disabled = document.getElementById('prizeDropdownBtn').disabled = false; showToast('Đã hủy lượt chưa lưu. Có thể quay tiếp.'); }
+        try { await AppState.discardPendingDraw(); wheelLanded = false; closeReveal(); renderLiveDraw(); showToast('Đã hủy lượt chưa lưu. Có thể quay tiếp.'); }
         catch (discardError) { this.disabled = false; showToast('Chưa thể hủy: ' + discardError.message); }
       };
       else document.getElementById('retryDrawBtn').onclick = runDraw;
@@ -993,8 +1002,6 @@
       timers.forEach(clearTimeout);
       if (!savedRecord) StageScene.rest();
       drawing=false; drawPhase='ready'; document.body.classList.remove('is-drawing','is-fast-spin');
-      document.getElementById('shuffleBtn').disabled=!!AppState.pendingDraw;
-      document.getElementById('prizeDropdownBtn').disabled=!!AppState.pendingDraw;
       renderPrizeArea(); updateDrawLabels();
       AppState.notify();
     }
@@ -1102,7 +1109,7 @@
   global.closeResultsModal = closeResultsModal;
 
   document.addEventListener('keydown', function (e) {
-    if (e.defaultPrevented || e.repeat) return;
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+F belongs to the browser
     var focused = document.activeElement;
     if (focused && focused.closest('input,textarea,select,[contenteditable=true],[role=menu],[role=listbox]')) return;
     // A button that was just clicked keeps the focus: SPACE and ENTER belong to it, M and F still work.
@@ -1121,6 +1128,7 @@
     // gate: a keystroke meant for the search box or the modal itself must
     // never accidentally start a draw underneath it.
     if (modalOpen) return;
+    if (!document.body.classList.contains('mode-live')) return; // the keys below belong to the stage
     if (e.code === 'KeyF' && !typing) { toggleFullscreen(); return; }
     if (e.code === 'KeyM' && !typing) {
       var muted = AudioSystem.toggleMuted();
@@ -1129,7 +1137,7 @@
       if (btn) btn.classList.toggle('is-muted', muted);
       return;
     }
-    if (document.body.classList.contains('mode-live') && (e.code === 'Space' || e.code === 'Enter')) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (typing) return;
       e.preventDefault();
       runDraw();
