@@ -220,6 +220,7 @@ body:not(.has-custom-bg) .bg-preview-frame > :not(.bg-preview-prize-mock) { disp
 .workflow-dialog-card .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; position: sticky; bottom: calc(-1 * var(--foot)); margin: 12px calc(-1 * var(--pad)) calc(-1 * var(--foot)); padding: 12px var(--pad) var(--foot); background: var(--board); }
 .import-preview-table { max-height: min(260px, 26vh); margin-top: 16px; overflow: auto; }
 .import-notes { max-height: min(200px, 20vh); margin-top: 14px; padding: 10px 14px; overflow: auto; border-radius: 14px; background: #fff1c4; font-size: 16px; line-height: 1.4; }
+.import-notes.is-whole { max-height: none; }
 .workflow-dialog-card .import-notes p { margin: 6px 0 0; line-height: 1.4; overflow-wrap: anywhere; }
 .workflow-dialog-card .import-preview-table p { margin: 0; padding: 9px 4px; border-top: 1px solid var(--rule); font-size: 16px; }
 body.is-preview .unlock-audio-overlay { display: none !important; }

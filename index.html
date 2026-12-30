@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quay thưởng">
+<link rel="apple-touch-icon" href="assets/logo/icon.png">
 <title>CONDOR — LUCKY DRAW</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/animations.css">
@@ -16,6 +18,7 @@
 <link rel="stylesheet" href="css/workflow.css">
 <link rel="stylesheet" href="css/stage-2027.css">
 <link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="css/code-check.css">
 </head>
 <body class="mode-admin">
 
@@ -141,7 +144,7 @@
     <!-- Employees -->
     <section class="a-panel a-split" id="employeeSetup" aria-labelledby="employeeHeading" hidden>
       <header class="a-head"><h1 id="employeeHeading">Nhân viên</h1>
-        <div class="a-pill"><label class="a-tool a-file"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Nhập từ Excel<input type="file" id="adminImportInput" accept=".xlsx"></label></div>
+        <div class="a-pill"><label class="a-tool a-file"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Nhập từ Excel<input type="file" id="adminImportInput" accept=".xlsx"></label><button type="button" id="adminCodeCheckBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Kiểm tra mã số</button></div>
       </header>
       <div id="adminImportSummary" class="a-summary" role="status"></div>
       <section class="a-card">
@@ -300,7 +303,7 @@
       </div>
       <div id="currentPrizeNameJP" class="s27-prize-jp"></div>
     </div>
-    <img class="s27-condor" src="assets/logo/condor.svg" alt="Condor">
+    <img class="s27-condor" src="assets/logo/condor-sign.svg" alt="Condor">
   </header>
 
   <!-- Only during "Quay thử" (body.is-rehearsal). -->
@@ -338,6 +341,7 @@
           <label class="s27-check"><input type="checkbox" id="hideRosterToggle"> Ẩn danh sách nhân viên trên sân khấu</label>
           <label class="s27-check"><input type="checkbox" id="reducedMotionToggle"> Giảm chuyển động</label>
           <label class="s27-check"><input type="checkbox" id="autoBackupToggle"> Tự tải bản sao lưu khi trao xong mỗi giải</label>
+          <button type="button" id="openCodeCheckBtn" class="btn">Kiểm tra mã số</button>
           <button type="button" id="viewEmployeeListBtn" class="btn">Xem danh sách nhân viên</button>
           <button type="button" id="hideControlsBtn" class="btn">Ẩn công cụ (H)</button>
           <p class="s27-keys"><kbd>SPACE</kbd> hoặc <kbd>ENTER</kbd> quay, <kbd>ESC</kbd> đóng bảng tên, <kbd>F</kbd> toàn màn hình, <kbd>M</kbd> âm thanh</p>
@@ -406,6 +410,7 @@
 <script src="js/background.js"></script>
 <script src="js/workflow.js"></script>
 <script src="js/backup.js"></script>
+<script src="js/code-check.js"></script>
 <script src="js/app.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/workflow-ui.js"></script>

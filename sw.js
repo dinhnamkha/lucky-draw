@@ -10,7 +10,9 @@ var SLOW_MS = 4000; // a network that says nothing for this long counts as gone
 // Every file of the page (tests/regression.cjs compares this list with the folders).
 var FILES = [
   './',
+  'assets/logo/condor-sign.svg',
   'assets/logo/condor.svg',
+  'assets/logo/icon.png',
   'assets/stage/goat.webp',
   'assets/stage/portrait.jpg',
   'assets/stage/preview.jpg',
@@ -22,6 +24,7 @@ var FILES = [
   'assets/stage/winner-wide.jpg',
   'css/admin.css',
   'css/animations.css',
+  'css/code-check.css',
   'css/responsive.css',
   'css/safari-mobile.css',
   'css/stage-2027.css',
@@ -33,6 +36,7 @@ var FILES = [
   'js/audio.js',
   'js/background.js',
   'js/backup.js',
+  'js/code-check.js',
   'js/condor-logo.js',
   'js/effects.js',
   'js/excel.js',

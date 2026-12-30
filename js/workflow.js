@@ -69,9 +69,9 @@
       var actions = document.createElement('div'); actions.className = 'form-actions';
       root.setAttribute('aria-labelledby', title.id);
       card.append(title, description);
-      (options.notes || []).forEach(function (note) { // { title, lines }: every line is shown, in a box that scrolls
+      (options.notes || []).forEach(function (note) { // { title, lines, whole }: every line is shown, in a box that scrolls; whole: at full height, the card scrolls instead
         if (!note.lines.length) return;
-        var box = document.createElement('div'), heading = document.createElement('b'); box.className = 'import-notes'; box.tabIndex = 0;
+        var box = document.createElement('div'), heading = document.createElement('b'); box.className = 'import-notes' + (note.whole ? ' is-whole' : ''); if (!note.whole) box.tabIndex = 0;
         heading.textContent = note.title; box.appendChild(heading);
         note.lines.forEach(function (text) { var line = document.createElement('p'); line.textContent = text; box.appendChild(line); });
         card.appendChild(box);

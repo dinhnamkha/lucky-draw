@@ -1,0 +1,79 @@
+/*
+ * code-check.css: the "Kiểm tra mã số" screen (js/code-check.js) and its A4 sheet.
+ * Same set colours, raised title and pills as Live Draw; --u comes from stage-2027.css.
+ */
+.code-check { position: fixed; inset: 0; z-index: 152; display: flex; flex-direction: column; gap: calc(1.1 * var(--u)); padding: calc(max(1.5 * var(--u), env(safe-area-inset-top)) + var(--strip, 0px)) max(var(--edge), env(safe-area-inset-right)) max(calc(1 * var(--u)), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); overflow: hidden; background: linear-gradient(#2bd1b7 0 58%, #3fead0 82%, #2ed3bb); color: var(--deep); font: 600 var(--u)/1.3 "Segoe UI", system-ui, -apple-system, sans-serif; outline: none; }
+.code-check header { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); }
+.code-check header > div { display: flex; flex-wrap: wrap; align-items: center; gap: calc(.8 * var(--u)) calc(2.2 * var(--u)); }
+.code-check h2 { margin: 0; padding-bottom: .09em; font: 900 max(30px, calc(var(--title, 5.4) * var(--u)))/1.08 "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: -.02em; white-space: nowrap; color: #fffdf5; text-shadow: 0 0 .035em #c8122d, 0 .01em 0 #ff3d58, 0 .02em 0 #ea1f3f, .004em .035em 0 #df1a38, .008em .05em 0 #d41632, .012em .065em 0 #c8122d, .016em .08em 0 #bb0f29, .02em .095em 0 #ac0c24, .024em .11em 0 #9c0a1f, .05em .19em .16em rgba(0, 50, 46, .45); }
+.code-check header p { display: flex; flex-wrap: wrap; gap: 8px calc(.9 * var(--u)); margin: 0; }
+.code-check header p span { padding: .2em .85em .3em; border-radius: 99px; font-size: max(15px, calc(1.75 * var(--u))); line-height: 1.3; font-weight: 800; white-space: nowrap; }
+.code-check-in { background: linear-gradient(180deg, #ffe07a 0, #ffcb2e 22%, #ffbe1a 70%, #f3a900); color: var(--berry); box-shadow: inset 0 .06em .06em rgba(255, 255, 255, .7), 0 .16em 0 #c98300; }
+.code-check-won { background: linear-gradient(180deg, #f04a80, #e0306b 55%, #cf2560); color: #fff; box-shadow: inset 0 .08em .08em rgba(255, 255, 255, .5), 0 .16em 0 #96143f; }
+.code-check-logo { flex: none; width: max(84px, calc(9.6 * var(--u))); margin: calc(-.3 * var(--u)) 0; filter: drop-shadow(0 0 calc(.2 * var(--u)) #fff3c4) drop-shadow(0 0 calc(.7 * var(--u)) rgba(255, 246, 205, .85)); }
+
+.code-check-goat { flex: none; width: calc(8.4 * var(--u)); align-self: flex-end; margin: calc(-1 * var(--u)) auto calc(-1.35 * var(--u)); transform-origin: 50% 100%; animation: code-check-breathe 2.6s ease-in-out infinite; } /* it stands on the answer */
+@keyframes code-check-breathe { 50% { transform: scale(1.02, .975); } }
+.code-check:has(.is-in) .code-check-goat { animation: code-check-hop .5s cubic-bezier(.3, 0, .4, 1) 3; }
+@keyframes code-check-hop { 0%, 100% { transform: scale(1.05, .94); } 50% { transform: translateY(-14%) scale(.98, 1.03); } }
+
+.code-check-search { display: grid; grid-template-columns: minmax(0, 34fr) minmax(0, 56fr); align-items: center; gap: calc(1.6 * var(--u)); min-height: calc(7.2 * var(--u)); }
+.code-check-search input { width: 100%; min-height: 56px; height: calc(5.4 * var(--u)); padding: 0 1em; border: 0; border-radius: 99px; background: #fffdf5; color: var(--berry); font: 800 1em/1 "Segoe UI", system-ui, -apple-system, sans-serif; font-size: max(20px, calc(2.5 * var(--u))) !important; box-shadow: 0 .16em 0 #0d8f80, 0 .4em .7em rgba(0, 60, 54, .28); -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
+.code-check-search input::placeholder { color: #0d6e63; opacity: 1; font-weight: 700; }
+.code-check .code-check-search input:focus-visible { outline: max(3px, calc(.28 * var(--u))) solid #ffcb2e; outline-offset: 0; }
+.code-check-answer { display: flex; flex-direction: column; justify-content: center; min-height: calc(7 * var(--u)); padding: .42em 1.3em .55em; border-radius: 1.5em; background: rgba(255, 255, 255, .4); font-size: max(16px, calc(1.8 * var(--u))); line-height: 1.25; overflow-wrap: anywhere; }
+.code-check-answer b { font-size: 1.5em; line-height: 1.15; font-weight: 900; letter-spacing: -.01em; }
+.code-check-answer.is-in { background: linear-gradient(180deg, #ffe07a 0, #ffcb2e 22%, #ffbe1a 70%, #f3a900); color: var(--berry); box-shadow: inset 0 .06em .06em rgba(255, 255, 255, .7), 0 .16em 0 #c98300, 0 .42em .6em rgba(0, 60, 54, .3); animation: code-check-pop .28s cubic-bezier(.2, 1.5, .4, 1); }
+.code-check-answer.is-out { background: linear-gradient(180deg, #f04a80, #e0306b 55%, #cf2560); color: #fff; box-shadow: 0 .16em 0 #96143f, 0 .42em .6em rgba(0, 60, 54, .3); }
+.code-check-answer.is-none { background: #fffdf5; color: #a50d28; box-shadow: 0 .16em 0 #0d8f80, 0 .42em .6em rgba(0, 60, 54, .3); }
+@keyframes code-check-pop { from { transform: scale(.94); } }
+
+.code-check-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--cols, 4), auto); grid-template-rows: repeat(var(--rows, 10), var(--row, 2em)); align-content: center; justify-content: space-between; overflow: hidden; outline-offset: 4px; }
+.code-check-list.is-scroll { grid-auto-flow: row; grid-template-rows: none; grid-auto-rows: var(--row); align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.code-check-list li { display: flex; align-items: center; gap: .7em; width: fit-content; max-width: 100%; height: 1.45em; margin: auto 0; padding: 0 .65em 0 0; border-radius: 99px; white-space: nowrap; line-height: 1.2; }
+.code-check-list b { box-sizing: border-box; min-width: var(--code); padding: .02em .4em .08em; border-radius: 99px; font-weight: 800; text-align: center; background: rgba(255, 255, 255, .5); }
+.code-check-list .is-out b { background: #d92a63; color: #fff; }
+.code-check-list.is-searching li:not(.is-hit) { opacity: .38; }
+.code-check-list .is-hit { background: #ffcb2e; color: var(--berry); box-shadow: 0 .1em 0 #c98300; }
+.code-check-list .is-hit:not(.is-out) b { background: #fffdf5; }
+.code-check-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.code-check footer { display: flex; align-items: center; gap: 12px; }
+.code-check-pill { display: flex; align-items: center; min-height: 52px; padding: calc(.2 * var(--u)) calc(.6 * var(--u)); border-radius: 99px; background: rgba(255, 255, 255, .55); font-size: max(15px, calc(1.2 * var(--u))); font-weight: 700; }
+.code-check-pill[hidden] { display: none; }
+.code-check-pill:last-child { margin-left: auto; }
+.code-check-pill button { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-width: 44px; min-height: 44px; padding: 0 .8em; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.code-check-pill button:hover { background: rgba(255, 255, 255, .7); }
+.code-check-pill button:focus-visible { outline: 3px solid var(--deep); outline-offset: -3px; }
+.code-check-pill svg { width: 1.35em; height: 1.35em; flex: none; }
+
+@media (max-aspect-ratio: 16/10) { .code-check-goat { display: none; } }
+@media (max-aspect-ratio: 19/20) {
+  .code-check { --title: 4.7; }
+  .code-check header { align-items: flex-start; }
+  .code-check header > div { flex-direction: column; align-items: flex-start; }
+  .code-check-search { grid-template-columns: minmax(0, 1fr); gap: calc(1.2 * var(--u)); }
+  .code-check-answer { min-height: 4em; }
+}
+@media (max-width: 640px) {
+  .code-check { gap: 12px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .code-check-search { gap: 12px; }
+  .code-check-answer { min-height: 4.4em; }
+}
+
+/* ---------- The A4 sheet ---------- */
+#codeSheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 11mm; }
+  html:has(#codeSheet), html:has(#codeSheet) body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  body:has(#codeSheet) > *:not(#codeSheet) { display: none !important; }
+  #codeSheet { display: block; color: #000; font: 11pt/1.3 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #codeSheet h1 { margin: 0; font: 800 20pt/1.2 "Segoe UI", system-ui, -apple-system, sans-serif; color: #000; }
+  #codeSheet p { margin: 1mm 0 5mm; }
+  #codeSheet ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 9mm; }
+  #codeSheet li { display: flex; align-items: baseline; gap: 2.5mm; padding: .6mm 0; border-bottom: .2mm solid #999; break-inside: avoid; }
+  #codeSheet b { min-width: 15mm; font-size: 11.5pt; }
+  #codeSheet span { flex: 1 0 auto; max-width: 72mm; }
+  #codeSheet i { font-style: normal; font-size: 9pt; }
+  #codeSheet small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8pt; }
+}

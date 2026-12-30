@@ -75,6 +75,12 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 - Tới giờ quay, bấm nút đỏ **Bắt đầu trình chiếu** ở góc dưới bên phải mục **Tổng quan**. Từ đây mỗi lượt quay lưu kết quả thật.
 - Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
 
+### Kiểm tra mã số (trước giờ quay)
+- Màn hình **Kiểm tra mã số** hiện mã và tên của mọi người để ai cũng tự tìm được mình. Mở ở mục **Nhân viên**, hoặc trong lúc trình chiếu ở **Cài đặt trình chiếu**. Danh sách dài quá một màn hình thì tự lật trang.
+- Gõ mã vào ô: `12`, `012` và `nv-12` đều hiểu là NV012; gõ tên cũng được. Trang trả lời **Có trong vòng quay**, **Đã trúng …**, **Đã nhường …** hoặc **Không có trong danh sách**. Sau 20 giây không gõ, ô tự xóa cho người kế tiếp.
+- **In danh sách A4** để dán ở cửa hoặc để trên bàn.
+- Đặt iPad ở cửa: **Sao lưu** trên máy chính, mở trang trên iPad, **Khôi phục** từ file đó, rồi mở **Kiểm tra mã số**. iPad là bản chép riêng: kết quả quay trên máy chính không tự sang iPad. Nên bật **Truy cập được hướng dẫn** (Cài đặt iPad, mục Trợ năng) để khách không thoát ra trang Quản trị.
+
 ### 8. Quay thưởng
 - Chọn giải cần quay ở ô **Giải …** góc dưới bên trái màn hình (bấm ‹ › để chuyển nhanh). Tên giải và số suất còn lại hiện trên bảng treo phía trên.
 - (Tùy chọn) Bấm **🔀 Trộn vị trí** để xáo trộn ngẫu nhiên vị trí các mã nhân viên trên vòng quay trước khi bắt đầu — chỉ đổi cách hiển thị, không ảnh hưởng xác suất trúng thưởng. Nút này tự khóa trong lúc đang quay.
@@ -97,7 +103,8 @@ Cuối mục **Kết quả**, mở **Xóa dữ liệu, làm lại từ đầu**:
 - Cả hai đều yêu cầu xác nhận trước khi xóa.
 
 ### 11. Chạy toàn màn hình
-- Bấm biểu tượng **⛶** ở góc trên Live Draw Mode, hoặc phím tắt **F**.
+- Bấm biểu tượng **⛶** ở góc dưới Live Draw Mode, hoặc phím tắt **F**.
+- iPhone không cho trang web tự ẩn thanh địa chỉ: bấm **⛶** sẽ hiện cách đưa trang ra màn hình chính. Trang mở từ biểu tượng đó lưu dữ liệu riêng, nên hãy **Sao lưu** ở trang cũ rồi **Khôi phục** ở trang mới.
 
 ### Các phím tắt khác
 | Phím | Chức năng |
@@ -118,6 +125,7 @@ tet-2027-lucky-draw/
 │   ├── style.css           # Nền tảng chung và màn trình chiếu
 │   ├── stage-2027.css      # Sân khấu 2027
 │   ├── admin.css           # Trang Quản trị và các hộp thoại
+│   ├── code-check.css      # Màn hình Kiểm tra mã số và bản in A4
 │   ├── animations.css      # Hiệu ứng chuyển động, glow, countdown, reveal...
 │   └── responsive.css      # Tối ưu cho Full HD, 4K, laptop, tablet
 ├── js/
@@ -131,11 +139,12 @@ tet-2027-lucky-draw/
 │   ├── audio.js                      # Phát âm thanh: đổi âm mỗi lượt, tiếng vòng quay, nhạc nền
 │   ├── sounds.js                     # 5 âm đếm ngược + 5 âm chiến thắng (MP3 nhúng sẵn, chạy offline)
 │   ├── effects.js                     # Hoa mai, hoa đào rơi (khi không chạy được 3D)
-│   ├── stage-3d.js                    # Cảnh 2027 3D: vòng quay, dê, bảng Condor, bóng bay
+│   ├── stage-3d.js                    # Cảnh 2027 3D: vòng quay, dê, logo Condor, bóng bay
 │   ├── stage-fireworks.js             # Hoa mai, hoa đào rơi; thùng lồng đèn bắn pháo hoa theo nhịp
 │   ├── stage-goat.js                  # Dê tôn ghép tấm: khung xương, bước chạy, nhảy, ăn mừng
 │   ├── stage-2027.js                  # Chọn cảnh 3D hoặc ảnh tĩnh, phóng vào vòng quay
-│   ├── condor-logo.js                 # Nét vẽ logo Condor cho cảnh 3D
+│   ├── code-check.js                  # Màn hình Kiểm tra mã số và bản in A4
+│   ├── condor-logo.js                 # Nét vẽ logo Condor và tấm đèn phía sau, cho cảnh 3D
 │   └── storage.js                      # Lưu trữ dữ liệu offline (IndexedDB)
 ├── vendor/
 │   ├── three-stage.js                 # three.js 0.170 đóng gói sẵn, chạy offline (giấy phép MIT: three-LICENSE.txt)

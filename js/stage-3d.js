@@ -17,7 +17,7 @@
   var FOV = 27, WHEEL_R = 2.24;
   // Three layouts of the same set: wide screen, iPad landscape, portrait.
   // low..top: the flowers up to the goat's horns, which must fit between the prize sign and the buttons; span: width that must show.
-  // sky: top edge of the hanging logo board with room to sway, which must stay on the screen (tall has the logo on the prize sign).
+  // sky: top edge of the light around the logo, which must stay on the screen (tall has the logo on the prize sign).
   // still, stillWin: the part of the world on the pictures in assets/stage [width, bottom, top].
   var VIEWS = {
     wide: { h: 11.6, minW: 18.4, low: -1.05, top: 8, sky: 11, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
@@ -166,21 +166,27 @@
     x.fillText(text, 256, 262); w.textTex.needsUpdate = true;
   }
 
+  // The Condor logo floats above the 7: raised letters, and lamps behind them that light up a plate and the air around it.
   function board() {
-    var root = group(scene), swing = group(root), s = new T.Shape(), w = 1.55, h = 1.27, r = 0.2;
-    s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
-    mesh(new T.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 4, curveSegments: 10 }), mat('#fff', { roughness: 0.35, clearcoat: 0.6 }), swing, 0, 0, -0.2);
-    var logo = group(swing, 0, 0, 0), L = global.CONDOR_LOGO, k = 2.72 / L.box[2];
-    [[L.black, '#17110f'], [L.red, '#e8232b']].forEach(function (part) {
-      var geo = flipY(new T.ExtrudeGeometry(shapesOf(part[0]), { depth: 16, bevelEnabled: false, curveSegments: 4 }));
-      geo.translate(-(L.box[0] + L.box[2] / 2), L.box[1] + L.box[3] / 2, 0);
-      mesh(geo, mat(part[1], { roughness: 0.3, clearcoat: 0.5 }), logo).scale.setScalar(k);
+    var root = group(scene), swing = group(root), L = global.CONDOR_LOGO, B = L.box, W = 3.6, D = 0.2, k = W / B[2];
+    var c = document.createElement('canvas'), px = 183; c.width = 1024; c.height = 896; // pixels per world unit
+    var x = c.getContext('2d'), plate = new Path2D(L.plate); x.setTransform(k * px, 0, 0, k * px, 512 - (B[0] + B[2] / 2) * k * px, 448 - (B[1] + B[3] / 2) * k * px);
+    [[150, 0.55], [80, 0.75], [34, 1]].forEach(function (g) { x.shadowBlur = g[0]; x.shadowColor = 'rgba(255,246,205,' + g[1] + ')'; x.fillStyle = 'rgba(255,250,228,' + g[1] + ')'; x.fill(plate); });
+    var tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    var glow = new T.Mesh(new T.PlaneGeometry(1024 / px, 896 / px), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })); glow.position.z = -0.3; swing.add(glow);
+    var logo = group(swing, 0, 0, -0.12), side = new T.MeshStandardMaterial({ color: '#fff0c0', emissive: '#ffe08a', emissiveIntensity: 0.75, roughness: 0.4 });
+    [[L.black, '#1b1412'], [L.red, '#e8232b']].forEach(function (part) {
+      var face = mat(part[1], { roughness: 0.62 }), raised = [], small = [];
+      shapesOf(part[0]).forEach(function (s) { (s.getPoints(1).every(function (p) { return p.y > 338; }) ? small : raised).push(s); });
+      // The line under the name is too small to stand out: it is printed on the plate's front, level with the letters.
+      [[raised, D], [small, 0.012]].forEach(function (set) {
+        if (!set[0].length) return;
+        var flat = set[0] === small, geo = flipY(new T.ExtrudeGeometry(set[0], { depth: set[1] / k, bevelEnabled: false, curveSegments: 6 })); geo.translate(-(B[0] + B[2] / 2), B[1] + B[3] / 2, 0);
+        var m = mesh(geo, flat ? face : [face, side], logo, 0, 0, flat ? D : 0); m.scale.setScalar(k); if (flat) m.castShadow = false;
+      });
     });
-    var ropes = group(root);
-    [-1.1, 1.1].forEach(function (x) { mesh(new T.CylinderGeometry(0.022, 0.022, 9, 6), mat('#fff'), ropes, x, h + 4.5, -0.1); });
-    ropes.children.forEach(function (rope) { rope.castShadow = false; });
-    root.swing = swing; root.ropes = ropes;
-    ['px', 'py', 'pz'].forEach(function (n) { root[n] = spring(n === 'py' ? 16 : 0, 46, 9); }); root.size = spring(1, 60, 12); root.rope = spring(1, 90, 18);
+    root.swing = swing;
+    ['px', 'py', 'pz'].forEach(function (n) { root[n] = spring(n === 'py' ? 16 : 0, 46, 9); }); root.size = spring(1, 60, 12);
     return root;
   }
   function balloons() {
@@ -328,7 +334,8 @@
     aim(wall.shade, win ? 1 : 0);
     set.balloons.forEach(function (b) { aim(b.rise, win ? 1 : 0, win ? b.delay : 0); });
     var b = set.board, p = win ? v.sign : v.board;
-    aim(b.px, p[0]); aim(b.py, p[1]); aim(b.pz, p[2]); aim(b.size, p[3]); aim(b.rope, win ? 0 : 1);
+    aim(b.px, p[0]); aim(b.py, p[1] + (next === 'spin' || next === 'land' ? 2.5 : 0)); // during a draw it rises out of the close-up
+    aim(b.pz, p[2]); aim(b.size, p[3]);
     var g = set.goat;
     if (win) { g.spot = null; goatGo(0, 0, 1.2, v.hero); }
     else if (next === 'spin') goatTo('wheel');
@@ -409,8 +416,7 @@
 
     var b = set.board;
     b.position.set(moveSpring(b.px, dt), moveSpring(b.py, dt), moveSpring(b.pz, dt)); b.scale.setScalar(moveSpring(b.size, dt));
-    var rope = Math.max(0.0001, moveSpring(b.rope, dt)); b.ropes.visible = rope > 0.02; b.ropes.scale.set(1, rope, 1); b.ropes.position.y = (1 - rope) * 1.2;
-    var sway = quiet ? 0 : rope * Math.sin(t * 1.15) * 0.055 - b.px.v * 0.02; b.rotation.z = sway; b.swing.rotation.y = quiet ? -0.12 : Math.sin(t * 0.8) * 0.16 * (0.35 + rope * 0.65) - (1 - rope) * 0.18;
+    b.rotation.z = quiet ? 0 : Math.sin(t * 1.15) * 0.012 - b.px.v * 0.02; b.swing.rotation.y = quiet ? -0.06 : Math.sin(t * 0.8) * 0.06;
 
     var lift = Math.min(view.balloonK, Math.max(0.6, (StageScene.balloonTop(view.balloonX - 1.65) - 1.1) / 4.95)); // string length: the balloons stay below long lines of text
     set.balloons.forEach(function (a) {

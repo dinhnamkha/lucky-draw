@@ -119,11 +119,15 @@
     var LOOKS = { mai: ['#ffd21f', '#ffffff', '#ff8a00'], dao: ['#ff5f92', '#ffffff', '#ff2f6d'], maiWin: ['#ff6a00', '#ffffff', '#e3203f'], daoWin: ['#ff2f7a', '#ffffff', '#12a89a'] };
     // Every rocket picks its own place in the open sky: never behind the prize title, the logo or the winner's
     // name, not straight across the stage, and as far as possible from where the last ones burst.
+    // Is this place in front of the logo? pad: world units kept free around it.
+    function onLogo(x, y, pad) { var b = win ? view.sign : view.board; return Math.abs(x - b[0]) < 1.9 * b[3] + pad && Math.abs(y - b[1]) < 1.6 * b[3] + pad; }
+    // Does the rocket fly past the logo on its way? It comes from the front of the stage.
+    function crosses(from, x, y) { for (var s = 0.2; s < 0.95; s += 0.1) if (onLogo(from + (x - from) * (0.35 * s + 0.65 * s * s), 1.4 + (y - 1.4) * s, 0.35)) return true; return false; }
     function goal(o) {
-      var f = StageScene.framing(win), wide = global.innerWidth / f.unit / 2 - 1, top = f.y + f.h / 2 - 0.8, from = o.p.position.x, board = win ? view.sign : view.board, best = null, far = -1, found = 0;
+      var f = StageScene.framing(win), wide = global.innerWidth / f.unit / 2 - 1, top = f.y + f.h / 2 - 0.8, from = o.p.position.x, best = null, far = -1, found = 0;
       for (var i = 0; i < 90 && found < 8; i++) {
         var x = rnd(-wide, wide), y = rnd(win ? 4 : 3.2, top);
-        if (Math.abs(x - from) > 1.2 * (y - 1.4) || Math.abs(x - board[0]) < 1.6 * board[3] + 0.8 && Math.abs(y - board[1]) < 1.3 * board[3] + 0.8) continue;
+        if (Math.abs(x - from) > 1.2 * (y - 1.4) || onLogo(x, y, 0.5) || crosses(from, x, y)) continue;
         if (win ? Math.abs(x) < 2.6 * view.hero + 0.6 && y < 4.75 * view.hero + 1.2 : Math.abs(x) < (kind === 'tall' ? 5.2 : 9) && y < (kind === 'tall' ? 10.7 : 5.9)) continue; // the goat, the figures
         if (StageScene.covered(win, x, y, 1.1)) continue;
         var near = recent.reduce(function (d, r) { return Math.min(d, Math.hypot(r[0] - x, r[1] - y)); }, 99); found++;
@@ -133,8 +137,11 @@
       recent.push(best); if (recent.length > 7) recent.shift(); return best;
     }
     function launch(o, power) {
-      var S = size, x = o.p.position.x, y = 1.42 * S, z = o.p.position.z, to = goal(o), i; o.open.to = 1; o.open.v += 9; o.shut = 0.5; o.kick.v -= 5; o.glow.emissiveIntensity = 3.2;
-      rockets.push({ x0: x, y0: y, z0: z, x1: to[0], y1: to[1], z1: rnd(-2.2, -0.7), bend: rnd(-0.5, 0.5), age: 0, next: 0, mai: o.mai, power: power, tail: win ? (o.mai ? '#ff7a00' : '#ff3f7a') : (o.mai ? '#ffe27a' : '#ffb3cb') });
+      var S = size, x = o.p.position.x, y = 1.42 * S, z = o.p.position.z, to = goal(o), deep = rnd(-2.2, -0.7), i;
+      // Next to the logo it bursts further back, at the same place on the screen: the stars pass behind the letters.
+      if (!win && onLogo(to[0], to[1], 3.4 * power)) { var f = StageScene.framing(false), far = f.h / 2 / Math.tan(13.5 * PI / 180), q = 1 - (deep = -4.4) / far; to = [to[0] * q, f.y + (to[1] - f.y) * q]; }
+      o.open.to = 1; o.open.v += 9; o.shut = 0.5; o.kick.v -= 5; o.glow.emissiveIntensity = 3.2;
+      rockets.push({ x0: x, y0: y, z0: z, x1: to[0], y1: to[1], z1: deep, bend: rnd(-0.5, 0.5), age: 0, next: 0, mai: o.mai, power: power, tail: win ? (o.mai ? '#ff7a00' : '#ff3f7a') : (o.mai ? '#ffe27a' : '#ffb3cb') });
       for (i = 0; i < 5; i++) throwOne(smoke, { x: x + rnd(-0.12, 0.12), y: y, z: z, vx: rnd(-1.1, 1.1), vy: rnd(0.5, 1.9), vz: rnd(-0.3, 0.6), drag: 2.4, life: rnd(0.5, 0.9), size: rnd(0.12, 0.26), grow: 0.12, color: '#ffffff' });
       for (i = 0; i < 16; i++) { var a = rnd(-0.6, 0.6), v = rnd(3, 7); throwOne(dots, { x: x, y: y, z: z, vx: Math.sin(a) * v, vy: Math.cos(a) * v, vz: rnd(-1, 1), g: 9, drag: 1, life: rnd(0.3, 0.6), size: rnd(0.03, 0.055), long: 0.2, color: pick(['#ffffff', '#ffd21f', '#ff8a00']) }); }
     }
@@ -214,13 +221,13 @@
         layLids();
         // During a draw no blossom falls in front of the wheel: the names and the code must stay readable.
         var W = kind === 'tall' ? 6.6 : 12.5, shown = count(), busy = state === 'spin' || state === 'land'; front += ((busy ? 0 : 1) - front) * (quiet ? 1 : Math.min(1, dt * 5));
-        // Nor behind the prize title: the letters stand on the bare backdrop. far: from the camera to the wheel (its angle is 27 degrees).
-        var room = StageScene.framing(false), far = room.h / 2 / Math.tan(13.5 * PI / 180);
+        // Nor behind the prize title: the letters stand on the bare backdrop. Nor in front of the logo. far: from the camera to the wheel (its angle is 27 degrees).
+        var room = StageScene.framing(win), far = room.h / 2 / Math.tan(13.5 * PI / 180);
         falling.forEach(function (f) {
           for (var i = 0; i < shown; i++) {
             var o = f.list[i]; if (!quiet) { o.y -= dt * o.v / (H * 1.35); if (o.y < 0) { o.y = 1; o.u = rnd(-1, 1); } }
             d.position.set(o.u * W + Math.sin(t * o.w + o.p) * 0.75, o.y * H * 1.35 - 1.4, o.z);
-            var q = far / (far - o.z), away = !win && StageScene.covered(false, d.position.x * q, room.y + (d.position.y - room.y) * q, 0.45) ? 0 : 1; o.k = quiet || o.k === undefined ? away : o.k + (away - o.k) * Math.min(1, dt * 7);
+            var q = far / (far - o.z), X = d.position.x * q, Y = room.y + (d.position.y - room.y) * q, away = o.z > (win ? view.sign : view.board)[2] - 1 && onLogo(X, Y, 0.3) || !win && StageScene.covered(false, X, Y, 0.45) ? 0 : 1; o.k = quiet || o.k === undefined ? away : o.k + (away - o.k) * Math.min(1, dt * 7);
             d.rotation.set(Math.sin(t * o.w * 1.1 + o.p) * 0.9, Math.cos(t * o.w * 0.9 + o.p) * 0.9, o.p + t * o.w * 0.8); d.scale.setScalar(o.s * Math.max(0.0001, Math.min(1, o.y * 12, (1 - o.y) * 12) * (o.z > -1 ? front : 1) * o.k)); d.updateMatrix(); f.im.setMatrixAt(i, d.matrix);
           }
           f.im.instanceMatrix.needsUpdate = true;

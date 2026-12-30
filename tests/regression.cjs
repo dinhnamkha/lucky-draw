@@ -448,6 +448,19 @@ async function main() {
     let held = 0; Object.defineProperty(w.navigator,'wakeLock',{configurable:true,value:{request:async()=>{ held++; return {addEventListener(){},release(){ held--; return Promise.resolve(); }}; }}}); Object.defineProperty(w.document,'visibilityState',{configurable:true,get:()=>'visible'});
     w.setView('live'); await delay(); assert.equal(held,1); w.document.dispatchEvent(new w.Event('visibilitychange')); await delay(); assert.equal(held,1); w.setView('admin'); await delay(); assert.equal(held,0); pass('The screen is kept on during the presentation only');
 
+    // Everybody can look up their own code before the draw. Reading only.
+    const list = [['NV001','Nguyễn An'],['NV012','Trần Bình'],['NV120','Lê Bình'],['AB012','Đỗ Chi'],['1-11','Võ Dũng']].map(p=>({id:p[0],name:p[1],place:'',out:''})), look = t => { const r = w.CodeCheck.lookup(list,t); return r.kind+':'+r.hits.map(p=>p.id).join(); };
+    assert.equal(look(''),'idle:'); assert.equal(look('nv-012'),'found:NV012'); assert.equal(look('NV12'),'found:NV012'); assert.equal(look('1'),'found:NV001'); assert.equal(look('120'),'found:NV120'); assert.equal(look('12'),'many:NV012,AB012');
+    assert.equal(look('20'),'more:NV120'); assert.equal(look('NV'),'more:NV001,NV012,NV120'); assert.equal(look('999'),'none:'); assert.equal(look('11-1'),'none:'); assert.equal(look('1-11'),'found:1-11'); assert.equal(look('1-1'),'more:1-11'); assert.equal(look('111'),'more:1-11'); assert.equal(look('do chi'),'found:AB012'); assert.equal(look('bình'),'many:NV012,NV120'); assert.equal(look('???'),'none:');
+    pass('A code is found however it is typed; an unfinished one never counts as found');
+    const untouched = JSON.stringify(await w.Storage.snapshot()), wonBy = state.winners.find(x=>x.status!=='yielded'), askCode = t => { $('codeCheckInput').value = t; $('codeCheckInput').dispatchEvent(new w.Event('input')); return $('codeCheckAnswer').textContent; };
+    w.setView('admin'); $('adminCodeCheckBtn').click(); assert.equal($('codeCheckList').children.length,state.employees.length); assert.equal(w.document.activeElement.id,'codeCheckInput');
+    assert.match(askCode(wonBy.employeeId),new RegExp('Đã trúng '+wonBy.prizeNameVN)); assert.match(askCode('<b>x'),/Không có trong danh sách/); assert.equal($('codeCheckAnswer').querySelector('b b'),null); assert.match(askCode(''),/Tìm mã số của bạn/);
+    let sheets = 0; w.print = () => sheets++; $('codeCheckPrint').click(); assert.equal(sheets,1); assert.equal($('codeSheet').querySelectorAll('li').length,state.employees.length);
+    $('codeCheckInput').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true})); assert.equal($('codeCheck'),null);
+    w.setView('live'); $('openCodeCheckBtn').click(); assert.ok($('codeCheck')); for (const code of ['Space','Enter']) w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:code==='Space'?' ':code,code,bubbles:true,cancelable:true})); assert.equal(w.isDrawing(),false);
+    w.setView('admin'); assert.equal($('codeCheck'),null); assert.equal(JSON.stringify(await w.Storage.snapshot()),untouched); pass('The code screen lists everybody, prints them, never starts a draw and changes nothing');
+
     // Offline copy of the published page.
     const listed = [...fs.readFileSync(path.join(root,'sw.js'),'utf8').matchAll(/^  '([^']+)',?$/gm)].map(m=>m[1]).filter(f=>f!=='./').sort(), files = ['index.html'];
     for (const dir of ['css','js','vendor','assets']) for (const f of fs.readdirSync(path.join(root,dir),{recursive:true,withFileTypes:true})) if (f.isFile()) files.push(path.relative(root,path.join(f.parentPath||f.path,f.name)).split(path.sep).join('/'));

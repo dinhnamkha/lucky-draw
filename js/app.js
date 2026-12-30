@@ -354,7 +354,7 @@
 
   function setView(mode) {
     if (rehearsal && mode !== 'live') { endRehearsal(); return; }
-    closeFinale();
+    closeFinale(); CodeCheck.close();
     var wasLive = document.body.classList.contains('mode-live');
     if (mode === 'preview') {
       if (drawing || AppState.pendingDraw) { showToast('Có lượt quay chưa xong. Hãy vào trình chiếu để hoàn tất trước.'); return; }
@@ -843,7 +843,7 @@
           return '<p><b>' + escapeHtml(w.employeeName) + '</b><span>' + escapeHtml(w.employeeId) + ', ' + escapeHtml(w.department) + '</span></p>';
         }).join('') + '</dd></div>';
       }).join('') + '</dl></div>' +
-      '<img class="s27-finale-goat" src="assets/stage/goat.webp" alt=""><img class="s27-finale-logo" src="assets/logo/condor.svg" alt="Condor">';
+      '<img class="s27-finale-goat" src="assets/stage/goat.webp" alt=""><img class="s27-finale-logo" src="assets/logo/condor-sign.svg" alt="Condor">';
     document.getElementById('liveDrawView').appendChild(root);
     root.addEventListener('cancel-dialog', closeFinale);
     document.getElementById('finaleCloseBtn').onclick = closeFinale;
@@ -1143,7 +1143,21 @@
   // -----------------------------------------------------------------
   // Fullscreen + keyboard shortcuts
   // -----------------------------------------------------------------
+  function canFillScreen() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
+  // Safari on iPhone lets no page hide its bars. Only a page opened from an icon on the home screen fills the screen there.
+  function needsHomeScreen() { return !canFillScreen() && /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !global.matchMedia('(display-mode: standalone)').matches; }
+  function showHomeScreenGuide() {
+    var steps = ['1. Bấm nút Chia sẻ (ô vuông có mũi tên lên). Nếu không thấy, bấm nút ••• trước.', '2. Chọn “Thêm vào MH chính”, rồi bấm Thêm.', '3. Từ giờ mở trang bằng biểu tượng Quay thưởng trên màn hình chính.'];
+    if (/Zalo|FBAN|FBAV|Instagram/.test(navigator.userAgent)) steps.unshift('Trang đang mở trong ứng dụng khác. Hãy mở bằng Safari trước, rồi làm tiếp:');
+    Workflow.choose({
+      title: 'Toàn màn hình trên iPhone',
+      message: 'iPhone không cho trang web tự ẩn thanh địa chỉ. Đưa trang ra màn hình chính là xem được kín màn hình.',
+      notes: [{ title: 'Cách làm', whole: true, lines: steps }, { title: 'Dữ liệu trên máy này', whole: true, lines: AppState.employees.length || AppState.prizes.length ? ['Trang mở từ biểu tượng lưu dữ liệu riêng, lúc đầu còn trống. Hãy bấm Sao lưu ở trang Quản trị này trước, rồi bấm Khôi phục trong trang mở từ biểu tượng.'] : [] }],
+      choices: [{ label: 'Đã hiểu', value: null, primary: true }]
+    });
+  }
   function toggleFullscreen() {
+    if (needsHomeScreen()) { showHomeScreenGuide(); return; }
     // Safari macOS < 16.4 only ever shipped the prefixed
     // webkitRequestFullscreen/webkitExitFullscreen pair (no Promise
     // return value) — the button is already hidden entirely on platforms
@@ -1291,6 +1305,8 @@
     document.getElementById('prizePrevBtn').addEventListener('click', function () { selectPrizeByOffset(-1); });
     document.getElementById('prizeNextBtn').addEventListener('click', function () { selectPrizeByOffset(1); });
     document.getElementById('viewEmployeeListBtn').addEventListener('click', openEmployeeModal);
+    document.getElementById('openCodeCheckBtn').addEventListener('click', CodeCheck.open);
+    document.getElementById('adminCodeCheckBtn').addEventListener('click', CodeCheck.open);
     document.getElementById('closeEmployeeModalBtn').addEventListener('click', closeEmployeeModal);
     document.getElementById('employeeModalBackdrop').addEventListener('click', closeEmployeeModal);
     document.getElementById('viewResultsBtn').addEventListener('click', openResultsModal);
@@ -1300,11 +1316,11 @@
     document.getElementById('endRehearsalBtn').addEventListener('click', endRehearsal);
     // iPhone Safari has no Fullscreen API for arbitrary elements at all
     // (document.fullscreenEnabled is false there — iPadOS 13+ does support
-    // it). Leaving the button visible would mean a tap with zero visible
-    // response, which reads as broken rather than "not supported" — hiding
-    // it outright is the honest, spec-required behavior for that platform.
+    // it). There the button explains how to open the page from the home
+    // screen instead. Hidden where a tap could do nothing: no API and not an
+    // iPhone, or already opened from the home screen.
     var fullscreenBtnEl = document.getElementById('fullscreenBtn');
-    if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+    if (canFillScreen() || needsHomeScreen()) {
       fullscreenBtnEl.addEventListener('click', toggleFullscreen);
     } else {
       fullscreenBtnEl.classList.add('hidden');
