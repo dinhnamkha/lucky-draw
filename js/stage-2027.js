@@ -140,9 +140,23 @@
     shrinkToFit(document.querySelector('.reveal-text')); measure();
   }
 
-  global.addEventListener('resize', function () { fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
+  // The summary: as many names side by side as lets all of them be written largest. More than one screen can hold: the list scrolls.
+  function fitFinale() {
+    var list = document.querySelector('.s27-finale-list');
+    if (!list) return;
+    function set(cols, fit) { list.style.setProperty('--cols', cols); list.style.setProperty('--fit', fit.toFixed(2)); }
+    function fits() { return list.scrollHeight <= list.clientHeight + 1 && list.scrollWidth <= list.clientWidth + 1; }
+    var best = { cols: 0, fit: 0.65 };
+    for (var cols = 1; cols <= 6; cols++) {
+      for (var fit = 1.8; fit > best.fit + 0.01; fit -= 0.05) { set(cols, fit); if (fits()) { best = { cols: cols, fit: fit }; break; } }
+    }
+    if (!best.cols) { set(1, 0.9); best = { cols: Math.max(1, Math.floor(list.clientWidth / (26 * parseFloat(getComputedStyle(list).fontSize)))), fit: 0.9 }; }
+    set(best.cols, best.fit);
+  }
+
+  global.addEventListener('resize', function () { fitFinale(); fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, fitPrize: fitPrize, fitWinner: fitWinner,
+    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);

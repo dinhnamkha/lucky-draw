@@ -11,12 +11,15 @@
   var DB_VERSION = 1;
   var STORES = ['employees', 'prizes', 'winners', 'settings', 'media'];
 
-  var dbPromise = null;
+  // "Quay thử" runs on a throw-away copy: every read and write goes to a second database until it ends.
+  var REHEARSAL_DB = DB_NAME + 'QuayThu';
+  var current = DB_NAME, connections = {};
 
   function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, DB_VERSION);
+    var name = current;
+    if (connections[name]) return connections[name];
+    connections[name] = new Promise(function (resolve, reject) {
+      var req = indexedDB.open(name, DB_VERSION);
       req.onupgradeneeded = function () {
         var db = req.result;
         if (!db.objectStoreNames.contains('employees')) db.createObjectStore('employees', { keyPath: 'id' });
@@ -25,10 +28,14 @@
         if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
         if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'key' });
       };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        // The copy may be deleted at any time, also from another tab; never the real data.
+        if (name === REHEARSAL_DB) req.result.onversionchange = function () { req.result.close(); delete connections[name]; };
+        resolve(req.result);
+      };
       req.onerror = function () { reject(req.error); };
     });
-    return dbPromise;
+    return connections[name];
   }
 
   function tx(storeName, mode) {
@@ -76,6 +83,16 @@
           data[name].forEach(function (row) { store.put(row); });
         });
       });
+    },
+    async startRehearsal(data) {
+      current = REHEARSAL_DB;
+      try { await this.replaceSnapshot(data); } catch (error) { this.endRehearsal(); throw error; }
+    },
+    // Back to the real data at once. Also clears what a closed or crashed tab left behind.
+    endRehearsal() {
+      current = DB_NAME;
+      delete connections[REHEARSAL_DB];
+      indexedDB.deleteDatabase(REHEARSAL_DB);
     },
     async commitWinner(winner) {
       var outcome = {};

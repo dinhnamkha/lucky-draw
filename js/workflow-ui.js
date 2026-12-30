@@ -29,6 +29,13 @@
     return 'Nền '+(bg?'riêng':'mặc định')+', '+(!music?'chưa có nhạc nền (không bắt buộc).':AudioSystem.isMusicBroken()?'nhạc nền không phát được.':'có nhạc nền.');
   }
 
+  /* ---------- Published page: keep a copy of its files, so it opens without a network (sw.js) ---------- */
+  var opensOffline=false;
+  if (navigator.serviceWorker && /^https?:$/.test(location.protocol)) {
+    global.addEventListener('load',function () { navigator.serviceWorker.register('sw.js').catch(function () { /* works as before, with a network */ }); });
+    navigator.serviceWorker.ready.then(function () { return AppState.ready; }).then(function () { opensOffline=true; refresh(); });
+  }
+
   /* ---------- Overview ---------- */
   function renderHero() {
     var s=stats(), title=readinessTitle(s), set=AppState.settings, items=warnings();
@@ -70,7 +77,7 @@
   var PRESETS={normal:BackgroundView.DEFAULTS,light:{overlayDark:60,overlayRed:8,overlayGold:0,vignette:45},dark:{overlayDark:15,overlayRed:0,overlayGold:6,vignette:20},busy:{overlayDark:65,overlayRed:5,overlayGold:0,vignette:60}};
   function refresh() {
     renderHero(); renderLatest(); renderCurrentPrize();
-    $('saveStatus').textContent='Dữ liệu chỉ lưu trong trình duyệt này. Nhớ bấm Sao lưu.';
+    $('saveStatus').textContent='Dữ liệu chỉ lưu trong trình duyệt này. Nhớ bấm Sao lưu.'+(opensOffline?' Trang này mở được cả khi mất mạng.':'');
     var now=AppState.backgroundSettings;
     $('backgroundPreset').value=Object.keys(PRESETS).find(function (name) { return Object.keys(PRESETS[name]).every(function (key) { return now[key]===PRESETS[name][key]; }); }) || '';
   }
@@ -89,11 +96,21 @@
   function openSection(id) { location.hash=id; showSection(); }
   global.openAdminSection=openSection;
 
+  function motionOn() { $('reducedMotionToggle').checked=false; $('reducedMotionToggle').onchange(); }
+  async function enterRehearsal() {
+    var s=stats();
+    try { ensureIdle(); } catch (error) { showToast(error.message); return; }
+    if (!s.employees || !s.total) { showToast('Nhập nhân viên và giải thưởng trước khi quay thử.'); return; }
+    var calm=Workflow.reducedMotion();
+    var answer=await Workflow.choose({title:'Quay thử',message:'Quay từ giải đầu với danh sách thật, đủ hiệu ứng và âm thanh.\nKhông lưu gì: người trúng thử vẫn được quay trong buổi tiệc.'+(calm?'\nĐang bật Giảm chuyển động nên vòng quay sẽ không quay.':''),choices:[{label:'Hủy',value:null},{label:'Bắt đầu quay thử',value:'go',primary:!calm}].concat(calm?[{label:'Bật chuyển động và quay thử',value:'motion',primary:true}]:[])});
+    if (answer==='motion') motionOn();
+    if (answer) startRehearsal();
+  }
   async function enterLive() {
     if (Workflow.busy) { showToast('Đang xử lý dữ liệu, vui lòng đợi.'); return; }
     var items=warnings();
-    var answer=await Workflow.choose({title:'Kiểm tra trước khi trình chiếu',message:(items.length?items.map(function (item) { return item.text; }).join('\n'):'Danh sách và giải thưởng đã sẵn sàng.')+'\nHãy thử loa trước khi chạy chương trình.\nMàn hình này dùng dữ liệu thật: bấm quay sẽ lưu kết quả thật.',choices:[{label:'Quay lại chuẩn bị',value:null},{label:AppState.pendingDraw?'Vào khôi phục lượt quay':'Vào trình chiếu',value:'live',primary:!Workflow.reducedMotion()}].concat(Workflow.reducedMotion()?[{label:'Bật chuyển động và vào',value:'motion',primary:true}]:[])});
-    if (answer==='motion') { $('reducedMotionToggle').checked=false; $('reducedMotionToggle').onchange(); }
+    var answer=await Workflow.choose({title:'Kiểm tra trước khi trình chiếu',message:(items.length?items.map(function (item) { return item.text; }).join('\n'):'Danh sách và giải thưởng đã sẵn sàng.')+(navigator.wakeLock?'':'\nTrình duyệt này không giữ được màn hình luôn sáng: hãy tắt chế độ tự tắt màn hình của máy.')+'\nHãy thử loa trước khi chạy chương trình.\nMàn hình này dùng dữ liệu thật: bấm quay sẽ lưu kết quả thật.',choices:[{label:'Quay lại chuẩn bị',value:null},{label:AppState.pendingDraw?'Vào khôi phục lượt quay':'Vào trình chiếu',value:'live',primary:!Workflow.reducedMotion()}].concat(Workflow.reducedMotion()?[{label:'Bật chuyển động và vào',value:'motion',primary:true}]:[])});
+    if (answer==='motion') motionOn();
     if (answer) setView('live');
   }
   function ensureIdle() {
@@ -107,14 +124,37 @@
     if (fromShortcut) { if (!document.activeElement.closest('[role=dialog]')) document.activeElement.blur(); }
     else $(hidden?'showControlsBtn':'muteToggle').focus();
   }
+  // iPad and iPhone ask before every download, in the middle of the show: there the automatic backup starts switched off.
+  var asksBeforeDownload=/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  // Each switch is a class on <body>, remembered on this device.
+  var SWITCHES={
+    hideRosterToggle:{className:'hide-roster',start:function () { return true; }},
+    reducedMotionToggle:{className:'reduce-motion',start:function () { return global.matchMedia('(prefers-reduced-motion: reduce)').matches; }},
+    autoBackupToggle:{className:'auto-backup',start:function () { return !asksBeforeDownload; }}
+  };
   function restoreSwitches() {
-    ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
-      var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion', saved=null;
+    Object.keys(SWITCHES).forEach(function (id) {
+      var className=SWITCHES[id].className, saved=null;
       try { saved=localStorage.getItem('condor-'+className); } catch (e) { /* default */ }
-      $(id).checked=saved!==null ? saved==='true' : id==='hideRosterToggle' || global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $(id).checked=saved!==null ? saved==='true' : SWITCHES[id].start();
       document.body.classList.toggle(className,$(id).checked);
     });
   }
+
+  async function saveBackupFile(prefix) {
+    var snapshot=await Storage.snapshot();
+    // A draw that is still turning is not a result yet; a restored event starts without it.
+    snapshot.settings=snapshot.settings.filter(function (s) { return s.key!=='pendingDraw'; });
+    var data=await EventBackup.encode(snapshot);
+    EventBackup.download(new Blob([JSON.stringify(data)],{type:'application/json'}),EventBackup.filename(prefix,'.json'));
+    return new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+  }
+  // After the last slot of a prize (js/app.js). Quiet on the stage; the admin page says when it happened.
+  global.autoBackup=async function (prizeName) {
+    try { $('backupStatus').textContent='Đã tự tạo file sao lưu lúc '+await saveBackupFile('Tu_sao_luu')+', sau '+prizeName+'. File nằm trong thư mục tải xuống.'; }
+    catch (error) { $('backupStatus').textContent='Chưa tự sao lưu được: '+error.message; showToast('Chưa tự sao lưu được. Hãy bấm Sao lưu ở trang Quản trị.'); }
+  };
+
   // Only one tab may operate the event: two tabs hold separate in-memory copies.
   // The browser releases the lock by itself when a tab closes or crashes.
   // Until the browser has answered, this tab changes nothing.
@@ -162,10 +202,12 @@
   }
   document.addEventListener('DOMContentLoaded', async function () {
     try { await AppState.ready; } catch (error) { Workflow.inactive=false; $('readinessTitle').textContent='Chưa mở được dữ liệu'; $('saveStatus').textContent='Không thể mở dữ liệu: '+error.message; return; }
+    if (!Workflow.inactive) Storage.endRehearsal();
     restoreSwitches(); refresh(); AppState.onChange(refresh);
     showSection(); global.addEventListener('hashchange',showSection);
     $('goLiveBtn').addEventListener('click',function (e) { e.stopImmediatePropagation(); enterLive(); },true);
     $('previewLiveBtn').onclick=function () { setView('preview'); };
+    $('rehearseBtn').onclick=enterRehearsal;
     $('testAudioBtn').onclick=function () { // same as tapping the first victory sound under Âm thanh
       var sample = document.querySelector('#soundList_victory .sound-btn'), playing = sample.getAttribute('aria-pressed') === 'true';
       var level = Math.round(AudioSystem.getVolume()*100);
@@ -177,8 +219,8 @@
       try { await AppState.saveBackgroundSettings(preset); showToast('Đã đổi mức làm nền.'); } catch (error) { refresh(); showToast('Chưa đổi được mức làm nền: '+error.message); }
     };
     function preference(key,value) { try { localStorage.setItem(key,String(value)); } catch (e) { /* session still works */ } }
-    ['hideRosterToggle','reducedMotionToggle'].forEach(function (id) {
-      var className=id==='hideRosterToggle'?'hide-roster':'reduce-motion';
+    Object.keys(SWITCHES).forEach(function (id) {
+      var className=SWITCHES[id].className;
       $(id).onchange=function () { document.body.classList.toggle(className,this.checked); preference('condor-'+className,this.checked); if (global.Effects) Effects.clearAll(); refresh(); };
     });
     // The settings panel closes like any other menu: a press outside it, or Escape.
@@ -199,11 +241,7 @@
     $('backupBtn').onclick=async function () {
       try {
         ensureIdle(); Workflow.busy=true; this.disabled=true; $('backupStatus').textContent='Đang tạo file sao lưu…';
-        var snapshot=await Storage.snapshot();
-        if (snapshot.settings.some(function (s) { return s.key==='pendingDraw'; })) throw new Error('Có lượt quay chưa hoàn tất.');
-        var data=await EventBackup.encode(snapshot);
-        EventBackup.download(new Blob([JSON.stringify(data)],{type:'application/json'}),EventBackup.filename('Sao_luu','.json'));
-        $('backupStatus').textContent='Đã tạo file sao lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' trong thư mục tải xuống. Thay đổi sau giờ này chưa có trong file.';
+        $('backupStatus').textContent='Đã tạo file sao lưu lúc '+await saveBackupFile('Sao_luu')+' trong thư mục tải xuống. Thay đổi sau giờ này chưa có trong file.';
       } catch (error) { $('backupStatus').textContent='Chưa sao lưu: '+error.message; }
       finally { Workflow.busy=false; this.disabled=false; }
     };

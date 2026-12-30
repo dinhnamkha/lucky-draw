@@ -56,8 +56,8 @@
       if (root.dataset.workflowDialog === 'true' || root.id === 'employeeListModal' || root.id === 'resultsListModal') root.dispatchEvent(new Event('cancel-dialog'));
       else if (root.querySelector('#revealCloseBtn')) root.querySelector('#revealCloseBtn').click();
     }
-    // Sound, full screen and hiding the tools also work while a winner is shown.
-    if (root.matches('.stage-reveal') && ['KeyM','KeyF','KeyH'].indexOf(e.code) !== -1) return;
+    // Sound, full screen and hiding the tools also work while a winner or the summary is shown.
+    if (root.matches('.stage-reveal, .s27-finale') && ['KeyM','KeyF','KeyH'].indexOf(e.code) !== -1) return;
     e.stopPropagation();
   }, true);
   function choose(options) {
@@ -92,5 +92,22 @@
   }
   // The switch in the presentation settings decides. The device's own setting is where that switch starts (js/workflow-ui.js).
   function reducedMotion() { return document.body.classList.contains('reduce-motion'); }
-  global.Workflow = { openModal: openModal, closeModal: closeModal, choose: choose, reducedMotion: reducedMotion };
+  // The screen must not go dark while the host talks between two prizes. The browser drops the lock whenever the page is hidden.
+  var screenLock = null, awake = false, refused = false;
+  async function keepAwake(on) {
+    awake = on;
+    if (!on) { if (screenLock) screenLock.release(); screenLock = null; return; }
+    if (!navigator.wakeLock || screenLock || document.visibilityState !== 'visible') return;
+    try {
+      var lock = await navigator.wakeLock.request('screen');
+      if (!awake || screenLock) { lock.release(); return; }
+      screenLock = lock;
+      lock.addEventListener('release', function () { if (screenLock === lock) screenLock = null; });
+    } catch (error) {
+      if (awake && !refused) global.showToast('Máy không cho giữ màn hình luôn sáng, thường do đang tiết kiệm pin. Hãy cắm sạc.');
+      refused = true;
+    }
+  }
+  document.addEventListener('visibilitychange', function () { if (awake) keepAwake(true); });
+  global.Workflow = { openModal: openModal, closeModal: closeModal, choose: choose, reducedMotion: reducedMotion, keepAwake: keepAwake };
 })(window);

@@ -316,7 +316,45 @@
   // -----------------------------------------------------------------
   // 'live' runs the event. 'preview' shows the same stage to look at only: no draw, no saving, no sound.
   var preview = null;
+  // "Quay thử": the real draw sequence on a copy of the data (Storage.startRehearsal). Nothing of it reaches the real results.
+  var rehearsal = null;
+  async function startRehearsal() {
+    var reason = AppState.lockedReason(), missing = missingSetup();
+    if (reason || missing) { showToast(reason || missing.text + '.'); return; }
+    var chosen = AppState.currentPrizeId;
+    Workflow.busy = true;
+    try {
+      await AppState.refreshDrawData();
+      await Storage.startRehearsal({
+        employees: AppState.employees.map(function (e) { return Object.assign({}, e, { isWinner: false, winnerPrizeId: null, winnerStatus: null }); }),
+        prizes: AppState.prizes, winners: [], settings: [], media: []
+      });
+      await AppState.refreshDrawData();
+    } catch (error) {
+      Storage.endRehearsal(); await AppState.refreshDrawData();
+      showToast('Chưa mở được chế độ quay thử: ' + error.message); return;
+    } finally { Workflow.busy = false; }
+    rehearsal = { prizeId: chosen }; AppState.currentPrizeId = null;
+    if (document.querySelector('#drawStage .stage-reveal')) closeReveal();
+    setView('live');
+  }
+  global.startRehearsal = startRehearsal;
+  async function endRehearsal() {
+    if (drawing || Workflow.busy) return;
+    Workflow.busy = true; // nobody may draw while the real data comes back
+    if (document.querySelector('#drawStage .stage-reveal')) closeReveal();
+    Storage.endRehearsal();
+    try { await AppState.refreshDrawData(); }
+    catch (error) { Workflow.busy = false; location.reload(); return; }
+    AppState.pendingDraw = null; AppState.pendingStored = false; AppState.currentPrizeId = rehearsal.prizeId;
+    rehearsal = null; wheelLanded = false; Workflow.busy = false;
+    setView('admin'); AppState.notify();
+    showToast('Đã kết thúc quay thử. Kết quả thật không thay đổi.');
+  }
+
   function setView(mode) {
+    if (rehearsal && mode !== 'live') { endRehearsal(); return; }
+    closeFinale();
     var wasLive = document.body.classList.contains('mode-live');
     if (mode === 'preview') {
       if (drawing || AppState.pendingDraw) { showToast('Có lượt quay chưa xong. Hãy vào trình chiếu để hoàn tất trước.'); return; }
@@ -329,6 +367,8 @@
       preview = null; AppState.notify();
     }
     document.body.classList.toggle('is-preview', !!preview);
+    document.body.classList.toggle('is-rehearsal', !!rehearsal);
+    Workflow.keepAwake(mode === 'live');
     document.body.classList.toggle('mode-live', mode === 'live');
     document.body.classList.toggle('mode-admin', mode === 'admin');
     if (preview) {
@@ -355,7 +395,8 @@
   AppState.resume = async function () {
     document.querySelectorAll('[data-workflow-dialog=true]').forEach(function (el) { el.dispatchEvent(new Event('cancel-dialog')); });
     if (document.querySelector('#drawStage .stage-reveal')) closeReveal();
-    var live = document.body.classList.contains('mode-live') && !preview;
+    var live = document.body.classList.contains('mode-live') && !preview && !rehearsal;
+    if (rehearsal) { rehearsal = null; Storage.endRehearsal(); }
     if (preview) { AppState.currentPrizeId = preview.prizeId; preview = null; } // its browsing must not overwrite the prize of a waiting draw
     wheelLanded = false;
     global.resetAdminForms(); restorePreferences(); // what was typed or chosen here may be older than what the other tab saved
@@ -652,9 +693,15 @@
   }
   function mainButtonClick() {
     if (preview) { setView('admin'); return; }
+    if (allAwarded()) { openFinale(); return; }
     if (!missingSetup()) { runDraw(); return; }
     var section = AppState.employees.length ? 'prizeSetup' : 'employeeSetup';
     setView('admin'); global.openAdminSection(section);
+  }
+
+  // Every slot of every prize has its winner: the main button now shows the summary.
+  function allAwarded() {
+    return !drawing && !preview && !AppState.pendingDraw && !missingSetup() && AppState.prizes.every(function (p) { return AppState.getPrizeRemaining(p) <= 0; });
   }
 
   function renderPrizeArea() {
@@ -684,7 +731,7 @@
       nameJpEl.textContent = '';
       setDrawButtonsDisabled(true);
       // Leads to the admin page, or restores a waiting draw, which needs no chosen prize.
-      document.getElementById('drawButtonMain').disabled = !missing && !preview && (drawing || !AppState.pendingDraw);
+      document.getElementById('drawButtonMain').disabled = !missing && !preview && !allAwarded() && (drawing || !AppState.pendingDraw);
       updateDrawLabels();
       StageScene.fitPrize();
       return;
@@ -695,6 +742,7 @@
     descEl.textContent = prize.description || ''; descEl.title = prize.description || '';
     nameJpEl.textContent = prize.nameJP || '';
     setDrawButtonsDisabled(!preview && (drawing || (!AppState.pendingDraw && (remaining <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length))));
+    if (allAwarded()) document.getElementById('drawButtonMain').disabled = false;
     updateDrawLabels();
     StageScene.fitPrize();
   }
@@ -768,6 +816,53 @@
   }
 
   // -----------------------------------------------------------------
+  // Summary: every winner on one screen, prize by prize, for the photo at the end
+  // -----------------------------------------------------------------
+  function finaleGroups() {
+    var groups = AppState.prizes.map(function (p) { return { id: p.id, name: p.nameVN, detail: p.description, people: [] }; });
+    AppState.winners.slice().sort(function (a, b) { return new Date(a.drawTime) - new Date(b.drawTime); }).forEach(function (w) {
+      if (w.status === 'yielded') return;
+      var group = groups.find(function (g) { return g.id === w.prizeId; });
+      if (!group) groups.push(group = { id: w.prizeId, name: w.prizeNameVN, detail: w.prizeDescription, people: [] }); // its prize was deleted since
+      group.people.push(w);
+    });
+    return groups.filter(function (g) { return g.people.length; });
+  }
+  function openFinale() {
+    if (drawing || document.getElementById('finale')) return;
+    var groups = finaleGroups(), count = groups.reduce(function (n, g) { return n + g.people.length; }, 0);
+    if (!count) { showToast('Chưa có ai trúng thưởng.'); return; }
+    closeResultsModal();
+    var root = document.createElement('div');
+    root.id = 'finale'; root.className = 's27-finale'; root.dataset.workflowDialog = root.dataset.focusSelf = 'true';
+    root.setAttribute('aria-labelledby', 'finaleTitle');
+    root.innerHTML = '<button type="button" id="finaleCloseBtn" class="reveal-close-btn" aria-label="Đóng tổng kết">×</button>' +
+      '<header><h2 id="finaleTitle">Chúc mừng ' + count + ' người trúng thưởng</h2>' + (AppState.settings.titleVN ? '<p>' + escapeHtml(AppState.settings.titleVN) + '</p>' : '') + '</header>' +
+      '<div class="s27-finale-list" tabindex="0" role="region" aria-label="Danh sách người trúng thưởng"><dl>' + groups.map(function (g) {
+        return '<div style="--k:' + g.people.length + '"><dt><b>' + escapeHtml(g.name) + '</b>' + (g.detail ? ': ' + escapeHtml(g.detail) : '') + '</dt><dd>' + g.people.map(function (w) {
+          return '<p><b>' + escapeHtml(w.employeeName) + '</b><span>' + escapeHtml(w.employeeId) + ', ' + escapeHtml(w.department) + '</span></p>';
+        }).join('') + '</dd></div>';
+      }).join('') + '</dl></div>' +
+      '<img class="s27-finale-goat" src="assets/stage/goat.webp" alt=""><img class="s27-finale-logo" src="assets/logo/condor.svg" alt="Condor">';
+    document.getElementById('liveDrawView').appendChild(root);
+    root.addEventListener('cancel-dialog', closeFinale);
+    document.getElementById('finaleCloseBtn').onclick = closeFinale;
+    document.body.classList.add('is-finale');
+    StageScene.close(); // the summary covers the set
+    StageScene.fitFinale();
+    Workflow.openModal(root);
+    Effects.petalBurst(170);
+  }
+  function closeFinale() {
+    var root = document.getElementById('finale');
+    if (!root) return;
+    Workflow.closeModal(root); root.remove();
+    document.body.classList.remove('is-finale');
+    Effects.clearAll();
+    if (document.body.classList.contains('mode-live')) StageScene.open();
+  }
+
+  // -----------------------------------------------------------------
   // Draw sequence — one click = one winner, phases per spec section 15
   // -----------------------------------------------------------------
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -825,12 +920,13 @@
     var prize = AppState.prizes.find(function (p) { return p.id === AppState.currentPrizeId; });
     var label = drawing ? (drawPhase === 'saving' ? 'Đang lưu…' : 'Đang quay…')
       : AppState.pendingDraw ? 'Khôi phục' : prize && AppState.getPrizeRemaining(prize) <= 0 ? 'Đã trao đủ'
+      : rehearsal ? 'Quay thử'
       : AppState.winners.length ? 'Quay tiếp' : 'Quay ngay';
     var hub = document.querySelector('#drawButton .draw-button-vn');
     document.getElementById('drawButton').classList.remove('is-readout', 'is-long-id');
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
-    if (main) main.textContent = preview ? 'Thoát xem thử' : missingSetup() ? 'Vào Quản trị' : label;
+    if (main) main.textContent = preview ? 'Thoát xem thử' : missingSetup() ? 'Vào Quản trị' : allAwarded() ? 'Xem tổng kết' : label;
     document.getElementById('prizeLeft').textContent = AppState.pendingDraw && !drawing ? 'Chưa lưu xong' : !prize || missingSetup() ? ''
       : AppState.getPrizeRemaining(prize) <= 0 ? 'Hết suất'
       : Lottery.getEligibleEmployees(AppState.employees).length ? 'Còn ' + AppState.getPrizeRemaining(prize) + ' suất' : 'Hết người quay';
@@ -876,7 +972,7 @@
     var index = AppState.prizes.findIndex(function (p) { return p.id === prize.id; });
     var next = AppState.prizes.slice(index + 1).concat(AppState.prizes.slice(0, Math.max(0, index))).find(function (p) { return AppState.getPrizeRemaining(p) > 0; });
     var open = index !== -1 && AppState.getPrizeRemaining(AppState.prizes[index]) > 0;
-    if (!open && !next) return { label: 'Kết thúc', go: function () { showToast('Đã hoàn tất tất cả giải thưởng.'); } };
+    if (!open && !next) return { label: 'Xem tổng kết', go: openFinale };
     if (!Lottery.getEligibleEmployees(AppState.employees).length) return { label: 'Đóng', go: function () { showToast('Không còn nhân viên nào chưa trúng thưởng để quay.'); } };
     return open ? { label: 'Quay tiếp', go: function () { if (AppState.currentPrizeId !== prize.id) applyCurrentPrizeSelection(prize.id); runDraw(); } } : { label: 'Chuyển giải tiếp theo', go: function () { applyCurrentPrizeSelection(next.id); } };
   }
@@ -890,14 +986,21 @@
       '<div class="reveal-text"><p class="reveal-prize-line' + ((winner.prizeNameVN + (winner.prizeDescription || '')).length > 60 ? ' is-long' : '') + '">' + escapeHtml(winner.prizeNameVN) + (winner.prizeDescription ? ': <span class="reveal-prize-detail">' + escapeHtml(winner.prizeDescription) + '</span>' : '') + '</p>' +
       '<div class="reveal-name">' + escapeHtml(winner.employeeName) + '</div>' +
       '<p class="reveal-code">Mã ' + escapeHtml(winner.employeeId) + '</p><p class="reveal-meta">' + escapeHtml(winner.department) + '</p></div>' +
-      '<p class="reveal-status">Đã lưu kết quả, đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
+      '<p class="reveal-status">' + (rehearsal ? 'Quay thử, không lưu' : 'Đã lưu kết quả') + ', đã trao ' + AppState.getPrizeDrawnCount(prize.id) + '/' + prize.quantity + ' suất</p>' +
       '<div class="reveal-actions"><button type="button" id="continueDrawBtn" class="btn btn-gold">' + nextStep(prize).label + '</button>' +
       '<button type="button" id="yieldPrizeBtn" class="yield-prize-btn">Nhường giải cho người khác</button></div></div>';
     StageScene.fitWinner();
     Workflow.openModal(stage.querySelector('.stage-reveal'));
-    document.getElementById('revealCloseBtn').onclick = closeReveal;
-    document.getElementById('continueDrawBtn').onclick = function () { closeReveal(); nextStep(prize).go(); };
+    document.getElementById('revealCloseBtn').onclick = function () { closeReveal(); backupWhenAwarded(prize); };
+    document.getElementById('continueDrawBtn').onclick = function () { closeReveal(); backupWhenAwarded(prize); nextStep(prize).go(); };
     document.getElementById('yieldPrizeBtn').onclick = function (event) { handleYieldPrize(winner, prize, employee, event.currentTarget); };
+  }
+
+  // The press that closes the last card of a prize also saves a backup file: a browser lets a page download only after a press.
+  function backupWhenAwarded(prize) {
+    var now = AppState.prizes.find(function (p) { return p.id === prize.id; });
+    if (rehearsal || Workflow.inactive || !document.body.classList.contains('auto-backup')) return;
+    if (!now || AppState.getPrizeRemaining(now) <= 0 || !Lottery.getEligibleEmployees(AppState.employees).length) global.autoBackup(prize.nameVN);
   }
 
   var LANDING_HOLD_MS = 1300; // lets the audience see where the wheel stopped; the winner is already persisted
@@ -1140,7 +1243,7 @@
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (typing) return;
       e.preventDefault();
-      runDraw();
+      if (allAwarded()) openFinale(); else runDraw();
     }
   });
 
@@ -1193,6 +1296,8 @@
     document.getElementById('viewResultsBtn').addEventListener('click', openResultsModal);
     document.getElementById('closeResultsModalBtn').addEventListener('click', closeResultsModal);
     document.getElementById('resultsModalBackdrop').addEventListener('click', closeResultsModal);
+    document.getElementById('openFinaleBtn').addEventListener('click', openFinale);
+    document.getElementById('endRehearsalBtn').addEventListener('click', endRehearsal);
     // iPhone Safari has no Fullscreen API for arbitrary elements at all
     // (document.fullscreenEnabled is false there — iPadOS 13+ does support
     // it). Leaving the button visible would mean a tap with zero visible

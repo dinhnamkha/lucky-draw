@@ -315,7 +315,7 @@ async function main() {
     state.setCurrentPrize('m'); await turn(); assert.equal($('continueDrawBtn').textContent,'Quay tiếp'); assert.match($('drawStage').textContent,/đã trao 1\/2 suất/);
     await answer('yield',()=>$('yieldPrizeBtn').click()); assert.match($('drawStage').textContent,/Đã nhường giải, đã trao 0\/2 suất/); assert.equal($('continueDrawBtn').textContent,'Quay lại cho giải này');
     $('revealCloseBtn').click(); await turn(); $('revealCloseBtn').click(); await turn(); assert.equal($('continueDrawBtn').textContent,'Chuyển giải tiếp theo'); $('continueDrawBtn').click(); assert.equal(state.currentPrizeId,'n');
-    await turn(); assert.equal($('continueDrawBtn').textContent,'Kết thúc'); $('continueDrawBtn').click(); assert.equal(w.isDrawing(),false); assert.match(toast(),/hoàn tất/);
+    await turn(); assert.equal($('continueDrawBtn').textContent,'Xem tổng kết'); $('continueDrawBtn').click(); assert.equal(w.isDrawing(),false); assert.ok($('finale')); $('finaleCloseBtn').click(); assert.equal($('finale'),null);
     await state.addPrize({id:'o',nameVN:'O',description:'',quantity:9}); assert.equal(w.Lottery.getEligibleEmployees(state.employees).length,0); pass('The result card counts a given-up prize and its button only offers what is possible');
 
     // Order on screen follows what is saved, also when the disk refuses without an error event.
@@ -427,6 +427,31 @@ async function main() {
     assert.equal(state.currentPrizeId,'z'); assert.equal($('drawButtonMain').disabled,false); assert.match($('drawButtonMain').textContent,/Khôi phục/); assert.equal($('prizeDropdownBtn').disabled,true); await w.runDraw(); assert.equal(state.winners.at(-1).id,'w9'); assert.equal($('prizeDropdownBtn').disabled,false); $('revealCloseBtn').click(); w.setView('admin');
     pass('Winner card keys, double click, settings panel, motion switch and a waiting draw under a preview');
 
+    // Rehearsal: the real sequence, on a copy.
+    await state.resetEverything(); await state.replaceEmployees([person('r1','An'),person('r2','Bình'),person('r3','Chi')]); await state.addPrize({id:'g1',nameVN:'G1',description:'',quantity:1}); await state.addPrize({id:'g2',nameVN:'G2',description:'',quantity:1});
+    const saved = []; w.EventBackup.download = (blob,name) => saved.push({blob,name}); const hold = async () => { for (let i=0;i<8;i++) await delay(); };
+    state.setCurrentPrize('g1'); w.setView('live'); await w.runDraw(); $('revealCloseBtn').click(); await hold(); w.setView('admin'); const real = JSON.stringify(await w.Storage.snapshot()), first = state.winners[0].employeeId;
+    assert.equal(saved.length,1); assert.match(saved[0].name,/^Tu_sao_luu_.*\.json$/); assert.match($('backupStatus').textContent,/tự tạo file sao lưu.*sau G1/); assert.equal(w.EventBackup.decode(JSON.parse(await saved[0].blob.text())).winners[0].employeeId,first);
+    pass('The last slot of a prize saves a backup that can be restored');
+    const trial = await answer('go',()=>$('rehearseBtn').click()); assert.match(trial.message,/Không lưu gì/); await hold(); assert.equal(w.document.body.classList.contains('is-rehearsal'),true); assert.equal(state.winners.length,0); assert.equal(w.Lottery.getEligibleEmployees(state.employees).length,3);
+    state.setCurrentPrize('g1'); assert.match($('drawButtonMain').textContent,/Quay thử/); await w.runDraw(); assert.match($('drawStage').textContent,/Quay thử, không lưu/); await answer('yield',()=>$('yieldPrizeBtn').click()); await hold(); $('continueDrawBtn').click(); await hold(); $('continueDrawBtn').click(); await w.runDraw(); assert.equal($('continueDrawBtn').textContent,'Xem tổng kết'); $('continueDrawBtn').click();
+    assert.match($('finale').textContent,/Chúc mừng 2 người/); assert.equal($('finale').querySelectorAll('dd p').length,2); assert.equal(saved.length,1);
+    $('endRehearsalBtn').click(); await hold(); assert.equal($('finale'),null); assert.equal(w.document.body.className.includes('is-rehearsal'),false); assert.equal(w.document.body.classList.contains('mode-admin'),true);
+    assert.equal(JSON.stringify(await w.Storage.snapshot()),real); assert.equal(state.winners.length,1); assert.equal(state.currentPrizeId,'g1'); pass('A rehearsal runs the whole event, gives up a prize and leaves the real data untouched');
+    await answer('go',()=>$('rehearseBtn').click()); await hold(); state.setCurrentPrize('g2'); await w.runDraw(); await state.resume(); assert.equal(w.document.body.classList.contains('mode-admin'),true); assert.equal(JSON.stringify(await w.Storage.snapshot()),real); assert.equal(state.winners.length,1);
+    state.pendingDraw = {id:'x',employee:{...state.employees[0]},prize:{...state.prizes[0]}}; $('rehearseBtn').click(); await hold(); assert.equal(w.document.querySelector('[data-workflow-dialog]'),null); assert.equal(w.document.body.classList.contains('is-rehearsal'),false); state.pendingDraw = null;
+    pass('Losing the tab ends a rehearsal; a waiting draw comes first');
+    $('autoBackupToggle').click(); w.setView('live'); state.setCurrentPrize('g2'); await w.runDraw(); $('continueDrawBtn').click(); await hold(); assert.equal(saved.length,1); assert.ok($('finale')); w.setView('admin'); assert.equal($('finale'),null); w.setView('live'); assert.match($('drawButtonMain').textContent,/Xem tổng kết/); $('drawButtonMain').click(); assert.ok($('finale')); $('finaleCloseBtn').click(); w.setView('admin'); $('autoBackupToggle').click();
+    pass('Backup can be switched off; the summary opens from the main button once everything is awarded');
+
+    // The screen stays on while presenting.
+    let held = 0; Object.defineProperty(w.navigator,'wakeLock',{configurable:true,value:{request:async()=>{ held++; return {addEventListener(){},release(){ held--; return Promise.resolve(); }}; }}}); Object.defineProperty(w.document,'visibilityState',{configurable:true,get:()=>'visible'});
+    w.setView('live'); await delay(); assert.equal(held,1); w.document.dispatchEvent(new w.Event('visibilitychange')); await delay(); assert.equal(held,1); w.setView('admin'); await delay(); assert.equal(held,0); pass('The screen is kept on during the presentation only');
+
+    // Offline copy of the published page.
+    const listed = [...fs.readFileSync(path.join(root,'sw.js'),'utf8').matchAll(/^  '([^']+)',?$/gm)].map(m=>m[1]).filter(f=>f!=='./').sort(), files = ['index.html'];
+    for (const dir of ['css','js','vendor','assets']) for (const f of fs.readdirSync(path.join(root,dir),{recursive:true,withFileTypes:true})) if (f.isFile()) files.push(path.relative(root,path.join(f.parentPath||f.path,f.name)).split(path.sep).join('/'));
+    assert.deepEqual(listed,files.sort()); pass('The offline copy lists every file of the page');
     }
     // This test page never gets an animation frame, like a browser whose graphics driver restarts.
     let hidden=true; Object.defineProperty(w.document,'hidden',{configurable:true,get:()=>hidden}); let arrived=false; const travel=w.LuckyWheel.animateTo(1234,50,t=>t).then(()=>{arrived=true;}); await new Promise(r=>setTimeout(r,1700)); assert.equal(arrived,false,'a hidden tab waits');

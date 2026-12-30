@@ -108,6 +108,7 @@
         <div class="a-pill">
           <button type="button" id="testAudioBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg>Thử loa</button>
           <button type="button" id="previewLiveBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Xem trước</button>
+          <button type="button" id="rehearseBtn" class="a-tool"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg>Quay thử</button>
         </div>
         <div class="a-launch">
           <button type="button" id="goLiveBtn" class="a-cta"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Bắt đầu trình chiếu</button>
@@ -300,6 +301,9 @@
     <img class="s27-condor" src="assets/logo/condor.svg" alt="Condor">
   </header>
 
+  <!-- Only during "Quay thử" (body.is-rehearsal). -->
+  <div class="s27-rehearsal"><b>Quay thử</b><span>Kết quả không được lưu</span><button type="button" id="endRehearsalBtn">Kết thúc quay thử</button></div>
+
   <button type="button" id="showControlsBtn" class="show-controls-btn">Hiện công cụ (H)</button>
 
   <div class="s27-bar">
@@ -331,6 +335,7 @@
           <label>Cỡ vòng khi quay <span id="wheelZoomValue">100%</span> <input type="range" aria-label="Cỡ vòng khi quay" id="wheelZoomSlider" min="70" max="110" step="5" value="100"></label>
           <label class="s27-check"><input type="checkbox" id="hideRosterToggle"> Ẩn danh sách nhân viên trên sân khấu</label>
           <label class="s27-check"><input type="checkbox" id="reducedMotionToggle"> Giảm chuyển động</label>
+          <label class="s27-check"><input type="checkbox" id="autoBackupToggle"> Tự tải bản sao lưu khi trao xong mỗi giải</label>
           <button type="button" id="viewEmployeeListBtn" class="btn">Xem danh sách nhân viên</button>
           <button type="button" id="hideControlsBtn" class="btn">Ẩn công cụ (H)</button>
           <p class="s27-keys"><kbd>SPACE</kbd> hoặc <kbd>ENTER</kbd> quay, <kbd>ESC</kbd> đóng bảng tên, <kbd>F</kbd> toàn màn hình, <kbd>M</kbd> âm thanh</p>
@@ -371,6 +376,7 @@
     <div class="employee-modal-card">
       <div class="employee-modal-header">
         <h2>Kết quả may mắn</h2>
+        <button type="button" id="openFinaleBtn" class="s27-summary-btn">Màn hình tổng kết</button>
         <button type="button" id="closeResultsModalBtn" class="employee-modal-close" aria-label="Đóng">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>

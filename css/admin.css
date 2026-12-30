@@ -374,6 +374,7 @@ body.mode-live .toast { bottom: calc(max(124px, 13vh) + env(safe-area-inset-bott
   .a-local { grid-row: auto; text-align: center; }
   .a-head .a-pill { margin-left: 0; border-radius: 26px; flex-wrap: wrap; }
   .a-tool { padding: 0 11px; font-size: 16px; }
+  .a-foot .a-tool { padding: 0 7px; gap: 6px; font-size: 15px; }
   .a-head .a-tool::before { display: none; }
   .a-table-head:not(.admin-prize-preview-row) { display: none; }
   .admin-emp-row { grid-template-columns: 58px minmax(0, 1fr) auto; }

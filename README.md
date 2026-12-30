@@ -12,6 +12,8 @@ Không cần internet, không cần cài Node.js/npm, không cần server. Toàn
 
 ⚠️ Lưu ý: hãy luôn mở ứng dụng bằng cùng một trình duyệt trên cùng một máy trong suốt sự kiện, vì dữ liệu lưu theo trình duyệt/máy đó.
 
+Mở qua trang web: sau lần mở đầu tiên có mạng, trình duyệt giữ một bản các file của trang (`sw.js`), nên lần sau mở được cả khi mất mạng. Có mạng thì trang luôn lấy bản mới nhất. Khi đã sẵn sàng, cuối mục **Tổng quan** ghi *Trang này mở được cả khi mất mạng*.
+
 ## Deploy lên GitHub Pages (tùy chọn)
 
 Ứng dụng tương thích 100% với GitHub Pages — không cần Node.js, không cần build, không cần cấu hình gì thêm:
@@ -68,6 +70,8 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 
 ### 7. Xem trước và bắt đầu trình chiếu
 - **Xem trước** (mục **Tổng quan**) mở đúng sân khấu để ngắm: không quay, không lưu gì, không phát nhạc. Bấm **Thoát xem thử** để quay về.
+- **Quay thử** (cạnh nút Xem trước) chạy đúng chương trình thật từ giải đầu: vòng quay, âm thanh, nhường giải, tổng kết. Trên cùng màn hình luôn có dải **Quay thử, kết quả không được lưu**. Bấm **Kết thúc quay thử** là xong: kết quả thật không đổi, người trúng thử vẫn được quay trong buổi tiệc.
+- Trong lúc trình chiếu, màn hình được giữ luôn sáng. Trình duyệt cũ không hỗ trợ thì hộp kiểm tra trước khi trình chiếu sẽ nhắc.
 - Tới giờ quay, bấm nút đỏ **Bắt đầu trình chiếu** ở góc dưới bên phải mục **Tổng quan**. Từ đây mỗi lượt quay lưu kết quả thật.
 - Màn hình chuyển sang giao diện trình chiếu toàn màn hình, phù hợp cho TV/máy chiếu.
 
@@ -78,6 +82,9 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 - Mỗi lần bấm chỉ chọn **1 người thắng**. Nếu giải có 3 người, MC bấm 3 lần.
 - Người đã trúng sẽ **không** bao giờ được chọn lại ở các vòng sau.
 - Có thể kéo slider **◐** ở góc trên phải để chỉnh độ trong suốt của vòng quay (50–100%) nếu muốn nhìn rõ ảnh nền phía sau hơn — chỉ làm mờ phần ô/viền vòng quay, không ảnh hưởng chữ, kim chỉ hay hiệu ứng.
+
+- Trao xong suất cuối cùng, nút chính đổi thành **Xem tổng kết**: một màn hình có tên tất cả người trúng theo từng giải, dùng để chụp ảnh chung. Muốn mở sớm hơn, bấm **Kết quả** rồi **Màn hình tổng kết**.
+- Khi đóng thẻ người trúng cuối cùng của mỗi giải, app tự tải một file **Tu_sao_luu_…json** vào thư mục tải xuống. Nếu máy hỏng, mở trang trên máy khác rồi **Khôi phục** từ file mới nhất. Tắt hoặc bật ở **Cài đặt trình chiếu**. Trên iPad và iPhone mục này tắt sẵn, vì Safari hỏi lại mỗi lần tải ngay trên màn chiếu.
 
 ### 9. Xuất kết quả ra Excel
 - Quay lại trang Quản trị (bấm biểu tượng ngôi nhà ở góc dưới bên phải màn hình trình chiếu).
@@ -106,6 +113,7 @@ Cuối mục **Kết quả**, mở **Xóa dữ liệu, làm lại từ đầu**:
 ```
 tet-2027-lucky-draw/
 ├── index.html              # Mở file này để chạy ứng dụng
+├── sw.js                   # Giữ bản sao file của trang để mở khi mất mạng; thêm file mới thì ghi vào danh sách trong này
 ├── css/
 │   ├── style.css           # Nền tảng chung và màn trình chiếu
 │   ├── stage-2027.css      # Sân khấu 2027
@@ -150,7 +158,7 @@ tet-2027-lucky-draw/
 - **Tổng quan** ở trang Quản trị: kiểm tra nhân viên, người đủ điều kiện, tổng suất, suất chưa trao. Có nút **Thử loa** và **Xem trước** (chỉ xem, không quay, không lưu).
 - **Cài đặt trình chiếu** gom zoom/độ trong suốt, ẩn danh sách nhân viên và giảm chuyển động. Có thể ẩn công cụ bằng nút hoặc phím **H**, hiện lại bằng nút ở góc màn hình hoặc H.
 - Popup hiện tên giải đã cấu hình và món quà, chặn click xuyên. **Quay tiếp** bắt đầu lượt tiếp theo của cùng giải; **Chuyển giải tiếp theo** chỉ chọn giải mới, chưa quay. Hủy xác nhận nhường giải vẫn có thể bấm nhường lại sau đó.
-- Nút chính trên popup đổi thành **Kết thúc** khi đã trao hết giải và **Đóng** khi không còn ai đủ điều kiện. Sau khi nhường giải, dòng số suất cập nhật ngay.
+- Nút chính trên popup đổi thành **Xem tổng kết** khi đã trao hết giải và **Đóng** khi không còn ai đủ điều kiện. Sau khi nhường giải, dòng số suất cập nhật ngay.
 - Chỉ một thẻ được điều khiển chương trình. Thẻ bị thay quyền không ghi kết quả nữa; khi được dùng lại, thẻ đó tải lại dữ liệu mới nhất.
 - Kết quả được lưu trước khi công bố. Nếu lỗi lưu, chọn **Thử lại**, giữ nguyên người đã chọn. Nếu tải lại giữa lượt, chọn **Khôi phục** trên Live để hoàn tất lượt cũ trước khi quay mới. Chỉ chạy một tab cho sự kiện.
 - Export có cột **Chi tiết giải** và tên file theo sự kiện/ngày giờ. Các kết quả mới giữ mô tả giải lúc trúng; dữ liệu cũ chỉ có thể lấy mô tả hiện tại nếu giải vẫn còn.
