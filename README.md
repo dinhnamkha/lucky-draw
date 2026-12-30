@@ -130,9 +130,10 @@ tet-2027-lucky-draw/
 │   ├── lottery.js                   # Logic random công bằng, không trùng người thắng
 │   ├── audio.js                      # Phát âm thanh: đổi âm mỗi lượt, tiếng vòng quay, nhạc nền
 │   ├── sounds.js                     # 5 âm đếm ngược + 5 âm chiến thắng (MP3 nhúng sẵn, chạy offline)
-│   ├── effects.js                     # Cánh hoa rơi (khi không chạy được 3D)
+│   ├── effects.js                     # Hoa mai, hoa đào rơi (khi không chạy được 3D)
 │   ├── stage-3d.js                    # Cảnh 2027 3D: vòng quay, dê, bảng Condor, bóng bay
-│   ├── stage-goat.js                  # Dê robot: ống uốn, tôn dập, chân thủy lực
+│   ├── stage-fireworks.js             # Hoa mai, hoa đào rơi; thùng lồng đèn bắn pháo hoa theo nhịp
+│   ├── stage-goat.js                  # Dê tôn ghép tấm: khung xương, bước chạy, nhảy, ăn mừng
 │   ├── stage-2027.js                  # Chọn cảnh 3D hoặc ảnh tĩnh, phóng vào vòng quay
 │   ├── condor-logo.js                 # Nét vẽ logo Condor cho cảnh 3D
 │   └── storage.js                      # Lưu trữ dữ liệu offline (IndexedDB)

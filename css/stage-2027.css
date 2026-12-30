@@ -8,16 +8,16 @@
  */
 :root {
   --deep: #063f3a; --berry: #6d0c20; --cherry: #e3203f; --cherry-dark: #9c0f2a;
-  --ratio: 1.7857; --x: 43.5%; --y: 64.17%; --d: 14.94%; --gw: 8.33%; --p7: 73%; --p3: 58.9%; --p2: 43.45%; --p1: 27.2%; --py: 50.4%; --p0y: 48.05%;
+  --ratio: 1.7857; --x: 43.5%; --y: 64.17%; --d: 14.94%; --gw: 9.86%; --p7: 73%; --p3: 58.9%; --p2: 43.45%; --p1: 27.2%; --py: 50.4%; --p0y: 48.05%;
   --u: min(1vw, 1.7778vh);
   --edge: calc(2.4 * var(--u));
   --pic: url(../assets/stage/wide.jpg); --pic-win: url(../assets/stage/winner-wide.jpg);
 }
 @media (max-aspect-ratio: 16/10) {
-  :root { --ratio: 1.1856; --x: 41.5%; --y: 68.98%; --d: 19.49%; --gw: 10.87%; --p7: 80%; --p3: 61.6%; --p2: 41.45%; --p1: 20.25%; --py: 57.05%; --p0y: 55.05%; --u: min(1.2vw, 1.73vh); --pic: url(../assets/stage/tablet.jpg); --pic-win: url(../assets/stage/winner-tablet.jpg); }
+  :root { --ratio: 1.1856; --x: 41.5%; --y: 68.98%; --d: 19.49%; --gw: 12.86%; --p7: 80%; --p3: 61.6%; --p2: 41.45%; --p1: 20.25%; --py: 57.05%; --p0y: 55.05%; --u: min(1.2vw, 1.73vh); --pic: url(../assets/stage/tablet.jpg); --pic-win: url(../assets/stage/winner-tablet.jpg); }
 }
 @media (max-aspect-ratio: 19/20) {
-  :root { --ratio: .6579; --x: 63.45%; --y: 49.92%; --d: 25.61%; --gw: 14.28%; --p7: 34.8%; --p3: 34.8%; --p2: 63.5%; --p1: 34.8%; --py: 41.55%; --p0y: 39.7%; --u: min(1.9vw, 1.32vh); --pic: url(../assets/stage/portrait.jpg); --pic-win: url(../assets/stage/winner-portrait.jpg); }
+  :root { --ratio: .6579; --x: 63.45%; --y: 49.92%; --d: 25.61%; --gw: 16.9%; --p7: 34.8%; --p3: 34.8%; --p2: 63.5%; --p1: 34.8%; --py: 41.55%; --p0y: 39.7%; --u: min(1.9vw, 1.32vh); --pic: url(../assets/stage/portrait.jpg); --pic-win: url(../assets/stage/winner-portrait.jpg); }
 }
 
 /* ---------- The set ---------- */
@@ -40,13 +40,13 @@ body.has-3d .s27-canvas { display: block; }
 .s27-hub.is-readout .draw-button-vn { opacity: 1; font-size: min(14.6cqw, 58cqw / var(--chars, 4)); }
 .s27-hub.is-readout.is-long-id .draw-button-vn { font-size: 7cqw; overflow-wrap: anywhere; text-align: center; max-width: 90%; }
 .s27-hub.is-readout svg { visibility: hidden; }
-.s27-goat { position: absolute; left: var(--p7); top: var(--py); width: var(--gw); translate: -56.9% -96.5%; transition: left 1s ease-in-out, top 1s ease-in-out; transform-origin: 50% 100%; animation: s27-breathe 2.6s ease-in-out infinite; }
+.s27-goat { position: absolute; left: var(--p7); top: var(--py); width: var(--gw); translate: -50.4% -96.2%; transition: left 1s ease-in-out, top 1s ease-in-out; transform-origin: 50% 100%; animation: s27-breathe 2.6s ease-in-out infinite; }
 #liveDrawView .s27-goat[data-spot="1"] { left: var(--p3); }
 #liveDrawView .s27-goat[data-spot="2"] { left: var(--p2); top: var(--p0y); }
 #liveDrawView .s27-goat[data-spot="3"] { left: var(--p1); }
 @keyframes s27-breathe { 50% { transform: scale(1.025, .965); } }
 body.is-drawing .s27-goat { animation: s27-jump .62s cubic-bezier(.3, 0, .4, 1) infinite; }
-@keyframes s27-jump { 0%, 100% { transform: scale(1.05, .93); } 50% { transform: translateY(-11%) scale(.98, 1.03); } }
+@keyframes s27-jump { 0%, 100% { transform: scale(1.05, .93); } 50% { transform: translateY(-7%) scale(.99, 1.02); } }
 /* The pointer is a stamping punch under the goat, only there during a draw. */
 .s27-pointer { display: none; position: absolute; left: 50%; top: -24.8%; width: 22.3%; aspect-ratio: 5/6; translate: -50% -7%; transition: translate .16s .3s cubic-bezier(.5, 0, .9, .4); }
 body.is-drawing:not(.has-3d) .s27-pointer { display: block; }

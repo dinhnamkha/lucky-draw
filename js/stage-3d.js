@@ -20,14 +20,15 @@
   // sky: top edge of the hanging logo board with room to sway, which must stay on the screen (tall has the logo on the prize sign).
   // still, stillWin: the part of the world on the pictures in assets/stage [width, bottom, top].
   var VIEWS = {
-    wide: { h: 11.6, minW: 18.4, low: -1.05, top: 7.5, sky: 11, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
-    tablet: { h: 13.6, minW: 18.4, low: -1.05, top: 7.5, sky: 11.9, span: 18.6, still: [23, -3.4, 16], stillWin: [22, -3.4, 16], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [6.4, 9.9, 0, 1.12], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
-    tall: { h: 18.4, minW: 11.4, low: -1.05, top: 12.7, sky: 12.7, span: 11.2, still: [17.5, -5.6, 21], stillWin: [18, -5.6, 21], wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 32, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
+    wide: { h: 11.6, minW: 18.4, low: -1.05, top: 8, sky: 11, span: 18.6, still: [30, -3.4, 13.4], stillWin: [27, -3, 10.6], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [7.75, 9.15, 0, 1], hero: 0.77, sign: [3.7, 1.72, 4.2, 0.8], balloonX: 7.4, balloonK: 1 },
+    tablet: { h: 13.6, minW: 18.4, low: -1.05, top: 8, sky: 11.9, span: 18.6, still: [23, -3.4, 16], stillWin: [22, -3.4, 16], wheel: [-1.95, 2.62], d2a: [-6.7, 0], d2b: [2.75, 0], d7: [6.75, 0], path: ['d7', 'd2b', 'wheel', 'd2a'], board: [6.4, 9.9, 0, 1.12], hero: 0.93, sign: [4, 1.95, 4.2, 0.9], balloonX: 7.4, balloonK: 1.2 },
+    tall: { h: 18.4, minW: 11.4, low: -1.05, top: 13.15, sky: 13.15, span: 11.2, still: [17.5, -5.6, 21], stillWin: [18, -5.6, 21], wheel: [2.35, 7.72], d2a: [-2.55, 5], d2b: [-2.45, 0], d7: [2.35, 0], path: ['d2a', 'wheel'], board: [4.2, 32, 0, 0.82], hero: 1.24, sign: [3.3, 1.95, 4.2, 0.8], balloonX: 4.1, balloonK: 1.6 }
   };
 
   // Where the goat stands: x offset and height on top of each figure.
   var TOPS = { d7: [0.1, 4.93], d2b: [-0.1, 4.93], d2a: [-0.1, 4.93], wheel: [0, 2.7] };
-  var GOAT = 0.49, STAY = 4, JUMP = 1; // size on the figures, seconds per stop, seconds per jump
+  var GOAT = 0.58, STAY = 4, JUMP = 1, READY = 0.24; // size on the figures, seconds per stop, per jump, to crouch before it
+  var RIM = 2.7, goatDoes = {}; // radius it runs on; what js/stage-goat.js should act
   var renderer, scene, camera, wall, shadowFloor, key, view = VIEWS.wide, kind = '';
   var set = {}, state = 'idle', active = false, raf = null, last = 0, clock = 0, onFail = null;
   var spinSize = 1, pixelRatio = 1, slow = { time: 0, frames: 0, level: 0 };
@@ -108,8 +109,8 @@
   }
 
   function prepareGoat(g) {
-    g.from = new T.Vector3(); g.to = new T.Vector3(); g.t = 1; g.size = spring(GOAT, 90, 14); g.hop = 1; g.nextHop = 0; g.nextBlink = 2; g.stampAt = 0;
-    g.spot = null; g.step = 0; g.way = 1; g.facing = -1; g.turn = 0; g.leaveAt = 0; g.glanceAt = 0; g.angle = 0; g.pace = 0;
+    g.from = new T.Vector3(); g.to = new T.Vector3(); g.t = 1; g.size = spring(GOAT, 90, 14); g.hop = 1; g.nextHop = 0; g.stampAt = 0;
+    g.spot = null; g.step = 0; g.way = 1; g.facing = -1; g.turn = 0; g.leaveAt = 0; g.glanceAt = 0; g.angle = 0; g.speed = 0; g.party = 0;
   }
   function wheel(flowers) {
     var g = group(scene), rotor = group(g);
@@ -196,20 +197,22 @@
     return list;
   }
 
-  // All blossoms are two instanced meshes: on the ground, plus a few drifting in the air.
-  var GROUND = 46, AIR = 14, dummy, blossoms = [];
+  // The blossoms on the ground are two instanced meshes; the falling ones belong to js/stage-fireworks.js.
+  var GROUND = 46, dummy, blossoms = [];
   function garden(geometries) {
-    var half = (GROUND + AIR) / 2; dummy = new T.Object3D();
+    var half = GROUND / 2; dummy = new T.Object3D();
     [0, 1].forEach(function (type) {
       var im = new T.InstancedMesh(geometries[type], geometries.material, half); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(im);
-      for (var i = 0; i < half; i++) blossoms.push({ mesh: im, index: i, air: i >= GROUND / 2, size: rnd(0.3, 0.66), u: rnd(-1, 1), z: rnd(1.5, 4.1), rx: rnd(-0.9, -0.4), ry: rnd(-0.4, 0.4), rz: rnd(0, 6), phase: rnd(0, 6), grow: spring(0, 120, 9), y: rnd(0, 1), speed: rnd(0.35, 0.8) });
+      for (var i = 0; i < half; i++) blossoms.push({ mesh: im, index: i, size: rnd(0.3, 0.66), u: rnd(-1, 1), z: rnd(1.5, 4.1), rx: rnd(-0.9, -0.4), ry: rnd(-0.4, 0.4), rz: rnd(0, 6), phase: rnd(0, 6), grow: spring(0, 120, 9) });
     });
   }
   function layGarden() {
     var span = kind === 'tall' ? 6.4 : 12.6;
+    set.fire.place(kind, view);
     blossoms.forEach(function (b) {
-      b.x = b.u * span; b.size0 = b.size;
-      if (!b.air && kind !== 'tall' && Math.abs(b.x - view.wheel[0]) < 1.9) b.x += b.x < view.wheel[0] ? -2 : 2.2; // keep the wheel's foot clear
+      b.x = b.u * span; b.fit = 1;
+      if (kind !== 'tall' && Math.abs(b.x - view.wheel[0]) < 1.9) b.x += b.x < view.wheel[0] ? -2 : 2.2; // keep the wheel's foot clear
+      set.fire.spots().forEach(function (x) { if (Math.abs(b.x - x) < 1.5) { b.x = x + (b.x < x ? -1.5 : 1.5); if (b.size > 0.5) b.fit = 0.8; } }); // and the lanterns free
     });
   }
   // Petals thrown from both sides for a winner.
@@ -286,10 +289,10 @@
   function moveCamera(dt) {
     var a = camera.aspect, f = StageScene.framing(state === 'win'), tx = 0, ty = f.y, h = f.h, ox = 0, oy = 0.15, time = 0.42;
     if (state === 'spin' || state === 'land') {
-      // Wheel and goat together: from 2.7 below the hub to 5.1 above it.
+      // Wheel and goat together: from 2.7 below the hub to 5.4 above it.
       h = Math.max(8.6 / spinSize, 2 * WHEEL_R / StageScene.SPIN_WIDTH / a / Math.min(1, spinSize));
       if (state === 'land') h *= 0.92;
-      tx = view.wheel[0]; ty = view.wheel[1] + 1.2;
+      tx = view.wheel[0]; ty = view.wheel[1] + 1.35;
       ox = state === 'land' ? 0 : Math.sin(clock * 0.55) * 1.5; oy = state === 'land' ? 0 : Math.sin(clock * 0.4) * 0.7;
       time = state === 'land' ? 0.6 : 0.4;
     } else if (!calm()) {
@@ -302,7 +305,7 @@
 
   /* ---------- states ---------- */
   function goatGo(x, y, z, size) {
-    var g = set.goat; g.from.copy(g.position); g.to.set(x, y, z); g.t = calm() ? 1 : 0; if (calm()) g.position.copy(g.to); aim(g.size, size);
+    var g = set.goat; g.from.copy(g.position); g.to.set(x, y, z); g.t = calm() ? 1 : -READY; if (calm()) g.position.copy(g.to); aim(g.size, size);
   }
   // The spot moves with its figure, so the goat rides along when a figure hops.
   function standAt(name, out) { var o = set[name], at = TOPS[name]; return out.set(o.position.x + at[0], o.position.y + at[1] * Math.max(0.5, o.scale.y), -0.12); }
@@ -332,12 +335,14 @@
     else if (next === 'land') { g.stampAt = clock + 0.3; g.hop = 0; }
     else if (next === 'idle') { g.step = 0; g.way = 1; goatTo(v.path[0]); }
     aim(set.wheel.show, next === 'spin' || next === 'land' ? 1 : 0, next === 'spin' ? 0.45 : 0); aim(set.wheel.stamp, 0);
-    if (win || before === 'win') blossoms.forEach(function (f) { if (!calm()) f.grow.v += rnd(3, 9); });
+    // The flowers in front of the goat make room for it on the winner card.
+    if (win || before === 'win') blossoms.forEach(function (f) { var hides = win && Math.abs(f.x) < 2.6 * v.hero; aim(f.grow, hides ? 0 : 1); if (!calm() && !hides) f.grow.v += rnd(3, 9); });
   }
   // The set builds itself up when Live Draw opens.
   function entrance() {
     [set.d2a, set.wheel, set.d2b, set.d7].forEach(function (d, i) { d.grow.x = 0; d.grow.v = 0; aim(d.grow, 1, 0.15 + i * 0.16); });
     blossoms.forEach(function (b) { b.grow.x = 0; b.grow.v = 0; aim(b.grow, 1, 0.6 + (b.u + 1) * 0.4); });
+    set.fire.enter();
     set.board.py.x = view.board[1] + 7; set.board.px.x = view.board[0]; set.goat.position.set(view.d7[0] + 1.5, 13, 0); set.goat.step = 0; set.goat.way = 1; goatTo(view.path[0]);
     set.goat.t = calm() ? 1 : -0.7;
   }
@@ -377,38 +382,30 @@
       w.lamps.instanceColor.needsUpdate = true;
     }
 
-    var g = set.goat, size = moveSpring(g.size, dt), stretch = 0, lift = 0, angle = LuckyWheel.getCurrentRotation();
-    // How fast the wheel turns, 0 to 1: the goat runs on it like on a treadmill.
-    var pace = dt > 0 && state === 'spin' && g.t === 1 ? Math.min(1, Math.abs(angle - g.angle) / dt / 620) : 0; g.angle = angle; g.pace += (pace - g.pace) * Math.min(1, dt * 9);
+    var g = set.goat, size = moveSpring(g.size, dt), lift = 0, angle = LuckyWheel.getCurrentRotation(), party = state === 'win' && g.t === 1;
+    // How fast the rim passes under its hooves, in the goat's own measure: it runs on the wheel like on a treadmill.
+    var speed = dt > 0 && state === 'spin' && g.t === 1 ? Math.abs(angle - g.angle) / dt * Math.PI / 180 * RIM / GOAT : 0; g.angle = angle; g.speed += (speed - g.speed) * Math.min(1, dt * 12);
     if (!quiet && state === 'idle') patrol(g);
     if (g.t < 1) {
       g.t = Math.min(1, g.t + dt / JUMP);
-      if (g.t > 0) { var e = g.t * g.t * (3 - 2 * g.t); g.position.lerpVectors(g.from, g.to, e); g.position.y += Math.sin(g.t * Math.PI) * 1.6; stretch = Math.cos(g.t * Math.PI) * 0.1; }
-      if (g.t === 1 && g.spot) { stretch = -0.12; set[g.spot].grow.v -= g.spot === 'wheel' ? 0.5 : 1.6; } // the figure gives a little
+      if (g.t > 0) { var e = g.t * (0.55 + g.t * (1.35 - 0.9 * g.t)); g.position.lerpVectors(g.from, g.to, e); g.position.y += Math.sin(g.t * Math.PI) * 1.6; }
+      if (g.t === 1) { g.party = t; g.nextHop = t + 0.4; if (g.spot) set[g.spot].grow.v -= g.spot === 'wheel' ? 0.5 : 1.6; } // the figure gives a little
     } else if (!quiet) {
-      var party = state === 'win';
-      if (party && t > g.nextHop) { g.hop = 0; g.nextHop = t + 0.62; }
-      if (g.pace > 0.02) lift = Math.abs(Math.sin(t * 19)) * 0.16 * g.pace;
-      if (g.hop < 1) { g.hop = Math.min(1, g.hop + dt / 0.5); lift = Math.sin(g.hop * Math.PI) * (party ? 0.62 : 0.8); stretch = Math.cos(g.hop * Math.PI * 2) * -0.05; }
+      if (party && t > g.nextHop) { g.hop = 0; g.nextHop = t + ((t - g.party) % 3.6 < 1.7 ? 0.7 : 2.1); }
+      if (g.hop < 1) { g.hop = Math.min(1, g.hop + dt / 0.5); lift = Math.sin(g.hop * Math.PI) * (party ? 0.62 : 0.8); }
     }
     if (g.stampAt && t > g.stampAt) { g.stampAt = 0; aim(set.wheel.stamp, 1); set.wheel.stamp.v = 26; set.wheel.pop.v = 5; sparks(); }
     if (g.t === 1 && g.spot) standAt(g.spot, g.position);
-    if (g.t === 1 && !quiet) stretch += Math.sin(t * 2.4) * 0.012;
-    g.scale.setScalar(size); g.body.position.y = lift; g.body.scale.set(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
-    var look = state === 'win' ? Math.sin(t * 3.1) * 0.16 : state === 'idle' ? Math.sin(t * 0.6) * 0.3 - 0.18 : -0.45;
-    var face = state === 'win' ? 'win' : state !== 'idle' || g.t < 1 || t > g.glanceAt && t < g.glanceAt + 0.9 ? 'spin' : 'idle';
-    var turnTo = state === 'win' ? 0 : state !== 'idle' ? -0.25 : g.facing > 0 ? 1.62 : -0.1; g.turn += (turnTo - g.turn) * (quiet ? 1 : Math.min(1, dt * 7));
-    g.rotation.y = g.turn + (state === 'win' && !quiet ? Math.sin(t * 1.5) * 0.12 : 0); look -= g.turn;
+    g.scale.setScalar(size); g.body.position.y = lift;
+    var way = g.facing > 0 ? 1 : -1, glance = t > g.glanceAt && t < g.glanceAt + 0.9;
+    var turnTo = state === 'win' ? 0 : state !== 'idle' ? -0.25 : way > 0 ? 1.95 : -0.05; g.turn += (turnTo - g.turn) * (quiet ? 1 : Math.min(1, dt * 7));
+    g.rotation.y = g.turn + (party && !quiet ? Math.sin(t * 1.5) * 0.1 : 0);
     // On the 0 it leans over to look at the wheel.
-    var bow = state === 'land' ? 0.42 : state === 'spin' ? 0.24 : g.spot === 'wheel' && g.t === 1 && t > g.glanceAt - 0.4 && t < g.glanceAt + 1.4 ? 0.45 : 0;
-    g.run(quiet ? 0 : dt, face, g.pace, quiet ? 0 : t);
-    if (quiet) g.head.rotation.y = look;
-    else {
-      g.head.rotation.x += (bow - g.head.rotation.x) * Math.min(1, dt * 6); g.head.rotation.y += (look - g.head.rotation.y) * Math.min(1, dt * 4); g.head.rotation.z = Math.sin(t * (state === 'win' ? 5.1 : 1.3)) * 0.07; g.tail.rotation.z = Math.sin(t * 9) * 0.35;
-      g.ears.forEach(function (ear) { ear.rotation.z = -ear.side * (0.32 + Math.sin(t * 2.1 + ear.side) * 0.09 - lift * 0.5); });
-      if (t > g.nextBlink + 0.13) g.nextBlink = t + rnd(1.8, 4.5);
-      var lid = t > g.nextBlink ? 0.12 : 1; g.eyes.forEach(function (eye) { eye.scale.y = lid; });
-    }
+    var bow = state === 'land' ? 0.5 : state === 'spin' ? 0.3 : g.spot === 'wheel' && g.t === 1 && t > g.glanceAt - 0.4 && t < g.glanceAt + 1.4 ? 0.55 : 0;
+    goatDoes.face = state === 'win' ? 'win' : state !== 'idle' || g.t < 1 || glance ? 'spin' : 'idle'; goatDoes.speed = g.speed; goatDoes.round = g.spot === 'wheel' && g.t === 1 ? 0.8 * GOAT / RIM : 0;
+    goatDoes.jump = g.t; goatDoes.lift = lift; goatDoes.party = party; goatDoes.rear = party && !quiet && (t - g.party) % 3.6 > 2.3 && (t - g.party) % 3.6 < 3.4; goatDoes.turn = g.turn; goatDoes.bow = bow; goatDoes.quiet = quiet;
+    goatDoes.look = state === 'win' ? -0.4 + (quiet ? 0 : Math.sin(t * 1.7) * 0.35) : state !== 'idle' ? -0.8 : way * 0.55 + (quiet ? 0 : Math.sin(t * 0.6) * 0.35);
+    g.run(quiet ? 0 : dt, goatDoes);
 
     var b = set.board;
     b.position.set(moveSpring(b.px, dt), moveSpring(b.py, dt), moveSpring(b.pz, dt)); b.scale.setScalar(moveSpring(b.size, dt));
@@ -425,17 +422,12 @@
     });
 
     blossoms.forEach(function (f) {
-      var s = Math.max(0.0001, moveSpring(f.grow, dt)) * f.size;
-      if (f.air) {
-        if (!quiet) f.y -= dt * f.speed * 0.09; if (f.y < -0.05) f.y = 1.05;
-        dummy.position.set(f.x + Math.sin(t * 0.7 + f.phase) * 0.7, f.y * view.h * 1.05 - 1, f.z - 6.2); dummy.rotation.set(Math.sin(t * 0.6 + f.phase) * 0.8, Math.cos(t * 0.5 + f.phase) * 0.8, f.rz + t * f.speed); dummy.scale.setScalar(s * 0.62);
-      } else {
-        dummy.position.set(f.x, f.size * 0.62 * Math.min(1.5, f.grow.x), f.z);
-        dummy.rotation.set(f.rx, f.ry + (quiet ? 0 : Math.sin(t * 0.9 + f.phase) * 0.12), f.rz + (quiet ? 0 : Math.sin(t * 0.7 + f.phase) * 0.12)); dummy.scale.setScalar(s);
-      }
+      var s = Math.max(0.0001, moveSpring(f.grow, dt)) * f.size * f.fit;
+      dummy.position.set(f.x, f.size * f.fit * 0.62 * Math.min(1.5, f.grow.x), f.z);
+      dummy.rotation.set(f.rx, f.ry + (quiet ? 0 : Math.sin(t * 0.9 + f.phase) * 0.12), f.rz + (quiet ? 0 : Math.sin(t * 0.7 + f.phase) * 0.12)); dummy.scale.setScalar(s);
       dummy.updateMatrix(); f.mesh.setMatrixAt(f.index, dummy.matrix); f.mesh.instanceMatrix.needsUpdate = true;
     });
-    movePetals(dt); moveSparks(dt);
+    movePetals(dt); moveSparks(dt); set.fire.run(dt, t, state, quiet, state === 'win' && g.t === 1 ? t - g.party : 0);
 
     var custom = document.body.classList.contains('has-custom-bg'), k = Math.min(1, Math.max(0, moveSpring(wall.shade, dt)));
     wall.visible = !custom; shadowFloor.visible = custom; wall.material.color.set(WALL_IDLE).lerp(winColor, k);
@@ -461,7 +453,7 @@
     watchSpeed(raw); if (!active) return; // first: a new resolution wipes the canvas, so it must be drawn right after
     animate(dt); placeButton(); renderer.render(scene, camera);
   }
-  // Slow machine: first fewer pixels, then no shadows, finally still pictures.
+  // Slow machine: first fewer sparks and pixels, then no shadows, finally still pictures.
   function watchSpeed(raw) {
     if (raw > 0.4 || clock < 2.5) return; // tab switch or start-up
     slow.time += raw; slow.frames++;
@@ -469,7 +461,7 @@
     var fps = slow.frames / slow.time; slow.time = slow.frames = 0; api.fps = Math.round(fps);
     if (fps > 40) { slow.strikes = 0; return; }
     if (++slow.strikes < 2) return;
-    slow.strikes = 0; slow.level++;
+    slow.strikes = 0; slow.level++; set.fire.setLite();
     if (slow.level <= 3) { pixelRatio *= 0.78; resize(); }
     else if (slow.level === 4) { renderer.shadowMap.enabled = false; key.castShadow = false; scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; }); }
     else if (fps < 18 && state === 'idle') fail('slow');
@@ -504,7 +496,7 @@
       backdrop();
       var flowers = [flowerGeometry(true), flowerGeometry(false)]; flowers.material = mat('#fff', { vertexColors: true, roughness: 0.5 });
       set.d2a = digit(2, RED); set.d2b = digit(2, PINK); set.d7 = digit(7, GOLD); set.wheel = wheel(flowers); set.goat = global.buildStageGoat(T, scene, flowers); prepareGoat(set.goat); set.board = board(); set.balloons = balloons();
-      garden(flowers); petalCloud(); sparkCloud();
+      garden(flowers); set.fire = global.buildStageFireworks(T, scene, petalGeometry, painted); petalCloud(); sparkCloud();
       canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('lost'); });
       global.addEventListener('resize', function () { if (active) resize(); });
       global.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { pointerX = e.clientX / global.innerWidth * 2 - 1; pointerY = e.clientY / global.innerHeight * 2 - 1; } }, { passive: true });

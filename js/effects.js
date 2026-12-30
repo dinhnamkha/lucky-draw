@@ -1,7 +1,7 @@
 /*
  * effects.js
- * Mai and đào petals on one full-screen canvas: a light drift while waiting
- * and a burst from both sides when a winner is announced. One
+ * For the picture version of the set. Mai and đào on one full-screen canvas:
+ * whole blossoms falling while waiting and a burst of petals from both sides when a winner is announced. One
  * requestAnimationFrame loop, which stops itself when nothing is left to draw.
  */
 (function (global) {
@@ -11,6 +11,9 @@
   var MAX_DPR = 1.5; // enough for soft petals; full retina would only cost frame time
   var canvas, ctx, W = 0, H = 0, unit = 1;
   var petals = [], rafHandle = null, ambientOn = false, nextAmbientAt = 0;
+
+  var FLOWERS = 44; // whole blossoms in the air while waiting
+  var sprites = null;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function calm() { return !!(global.Workflow && Workflow.reducedMotion()); }
@@ -43,8 +46,8 @@
   function step(k, now) {
     ctx.clearRect(0, 0, W, H);
     if (ambientOn && !calm() && now > nextAmbientAt) {
-      nextAmbientAt = now + rand(500, 1100);
-      petals.push(petal(rand(0, W), -20, rand(-0.3, 0.3), rand(0.4, 0.9), 0.004));
+      nextAmbientAt = now + rand(250, 550);
+      if (petals.length < FLOWERS * 1.5) petals.push(flower(-40));
     }
     for (var i = petals.length - 1; i >= 0; i--) {
       var p = petals[i];
@@ -52,7 +55,8 @@
       p.vx *= Math.pow(0.992, k); p.vy *= Math.pow(0.985, k);
       p.x += (p.vx + Math.sin(now / 500 + p.phase) * unit * p.sway) * k;
       p.y += p.vy * k; p.angle += p.spin * k;
-      if (p.y > H + 40) { petals.splice(i, 1); continue; }
+      if (p.flower && !ambientOn) p.show -= 0.04 * k; // a draw begins: nothing falls in front of the wheel
+      if (p.y > H + 40 || p.show <= 0) { petals.splice(i, 1); continue; }
       draw(p, now);
     }
   }
@@ -61,8 +65,32 @@
     return { x: x, y: y, vx: vx * unit, vy: vy * unit, gravity: gravity, sway: gravity > 0.02 ? 1 : 0.5, angle: rand(0, 6), spin: rand(-0.07, 0.07), phase: rand(0, 6), size: rand(9, 20) * unit, color: COLORS[Math.floor(Math.random() * COLORS.length)] };
   }
 
+  // Falls at a steady speed: the pull makes up for the drag in step().
+  function flower(y) {
+    var fall = rand(0.55, 1.1), p = petal(rand(0, W), y, rand(-0.3, 0.3), fall, fall * 0.0152);
+    p.flower = 1 + Math.floor(Math.random() * 2); p.size = rand(13, 25) * unit; p.spin *= 0.4; p.show = 1; return p;
+  }
+  // One picture of each blossom, drawn once: 1 mai, 2 đào.
+  function blossom(kind) {
+    var c = document.createElement('canvas'), x = c.getContext('2d'), ink = kind === 1 ? ['#ffc400', '#e86a00', '#b5230c'] : ['#ff7fa6', '#d3164f', '#ffe08a'];
+    c.width = c.height = 96; x.translate(48, 48);
+    for (var i = 0; i < 5; i++) {
+      x.save(); x.rotate(i * Math.PI * 0.4); x.fillStyle = ink[0]; x.strokeStyle = 'rgba(122,15,34,.18)'; x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-26, -8, -28, -40, -9, -45);
+      if (kind === 1) x.quadraticCurveTo(0, -48, 9, -45); else { x.lineTo(0, -38); x.lineTo(9, -45); }
+      x.bezierCurveTo(28, -40, 26, -8, 0, 0); x.fill(); x.stroke();
+      x.fillStyle = ink[2]; x.beginPath(); x.arc(0, -17, 3, 0, 7); x.fill(); x.restore();
+    }
+    x.fillStyle = ink[1]; x.beginPath(); x.arc(0, 0, 8, 0, 7); x.fill(); return c;
+  }
+
   function draw(p, now) {
     var s = p.size;
+    if (p.flower) {
+      if (!sprites) sprites = [null, blossom(1), blossom(2)];
+      ctx.save(); ctx.globalAlpha = p.show; ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(now / 900 + p.phase)));
+      ctx.drawImage(sprites[p.flower], -s, -s, s * 2, s * 2); ctx.restore(); return;
+    }
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.angle);
     ctx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(now / 420 + p.phase))); // tumbling
@@ -73,7 +101,10 @@
     ctx.fill(); ctx.restore();
   }
 
-  function startAmbient() { ambientOn = true; ensureLoop(); }
+  function startAmbient() {
+    ambientOn = true; ensureLoop();
+    if (!calm() && !petals.length) for (var i = 0; i < FLOWERS; i++) petals.push(flower(rand(-0.1, 1) * H)); // the sky starts full
+  }
   function stopAmbient() { ambientOn = false; }
   function petalBurst(count) {
     if (calm()) return;

@@ -17,7 +17,7 @@
   function layoutName() { var a = global.innerWidth / global.innerHeight; return a > 1.6 ? 'wide' : a > 0.95 ? 'tablet' : 'tall'; }
   function measure() {
     var head = document.querySelector('.s27-head'), bar = document.querySelector('.s27-bar');
-    if (head.offsetHeight) room = { top: head.offsetTop + head.offsetHeight + 14, bottom: bar.offsetTop, win: bar.offsetTop };
+    if (head.offsetHeight) room = { top: head.offsetTop + head.offsetHeight + 14, right: head.offsetLeft + head.offsetWidth, bottom: bar.offsetTop, win: bar.offsetTop };
     var note = document.querySelector('.reveal-status'), actions = document.querySelector('.stage-reveal:not(.is-error) .reveal-actions');
     if (room && note && actions) { var text = document.querySelector('.reveal-text'); room.win = Math.min(note.offsetTop, actions.offsetTop) - 8; room.text = text.offsetTop + text.offsetHeight; room.lines = textLines(text); }
     frames = {};
@@ -40,6 +40,13 @@
       f.balloons = low ? Stage3D.views[layoutName()].low + (room.win - low - 10) / f.unit : Infinity;
     }
     return f.balloons;
+  }
+  // Is this place of the 3D set behind the prize sign or the winner's name? pad: world units kept free around them. For the fireworks.
+  function covered(win, x, y, pad) {
+    if (!room) return false;
+    var f = framing(win), px = x * f.unit, py = global.innerHeight / 2 - (y - f.y) * f.unit, free = pad * f.unit;
+    if (!win) return px + global.innerWidth / 2 < room.right + free && py < room.top - 14 + free;
+    return (room.lines || []).some(function (line) { return py < line.bottom + free && Math.abs(px) < line.half + free; });
   }
   // h: world units over the screen height, y: world height at the middle of the screen. js/stage-3d.js asks every frame.
   function framing(win) {
@@ -93,7 +100,7 @@
     scene.style.transformOrigin = (x - box.left) + 'px ' + (y - box.top) + 'px';
     void scene.offsetWidth; // the zoom must start from the resting position
     if (!instant) scene.style.transition = '';
-    scene.style.transform = 'translate(' + (global.innerWidth / 2 - x) + 'px,' + (global.innerHeight * 0.64 - y) + 'px) scale(' + scale.toFixed(3) + ')';
+    scene.style.transform = 'translate(' + (global.innerWidth / 2 - x) + 'px,' + (global.innerHeight * 0.66 - y) + 'px) scale(' + scale.toFixed(3) + ')';
     if (instant) { void scene.offsetWidth; scene.style.transition = ''; }
   }
 
@@ -156,7 +163,7 @@
 
   global.addEventListener('resize', function () { fitFinale(); fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
+    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, covered: covered, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);

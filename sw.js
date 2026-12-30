@@ -41,6 +41,7 @@ var FILES = [
   'js/sounds.js',
   'js/stage-2027.js',
   'js/stage-3d.js',
+  'js/stage-fireworks.js',
   'js/stage-goat.js',
   'js/storage.js',
   'js/wheel.js',
