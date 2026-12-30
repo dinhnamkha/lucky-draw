@@ -927,9 +927,9 @@
     var main = document.querySelector('#drawButtonMain strong');
     if (hub) hub.textContent = label;
     if (main) main.textContent = preview ? 'Thoát xem thử' : missingSetup() ? 'Vào Quản trị' : allAwarded() ? 'Xem tổng kết' : label;
-    document.getElementById('prizeLeft').textContent = AppState.pendingDraw && !drawing ? 'Chưa lưu xong' : !prize || missingSetup() ? ''
+    document.getElementById('prizeLeft').innerHTML = AppState.pendingDraw && !drawing ? 'Chưa lưu xong' : !prize || missingSetup() ? ''
       : AppState.getPrizeRemaining(prize) <= 0 ? 'Hết suất'
-      : Lottery.getEligibleEmployees(AppState.employees).length ? 'Còn ' + AppState.getPrizeRemaining(prize) + ' suất' : 'Hết người quay';
+      : Lottery.getEligibleEmployees(AppState.employees).length ? 'Còn <b>' + Number(AppState.getPrizeRemaining(prize)) + '</b> suất' : 'Hết người quay';
     var status = document.getElementById('liveDrawStatus');
     if (status) status.textContent = drawing ? (drawPhase === 'saving' ? 'Đang lưu kết quả an toàn…' : 'Đang quay — vui lòng đợi kết quả.')
       : AppState.pendingDraw ? 'Có lượt quay chưa hoàn tất. Khôi phục để lưu đúng người đã chọn.'

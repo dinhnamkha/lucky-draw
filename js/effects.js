@@ -56,6 +56,7 @@
       p.x += (p.vx + Math.sin(now / 500 + p.phase) * unit * p.sway) * k;
       p.y += p.vy * k; p.angle += p.spin * k;
       if (p.flower && !ambientOn) p.show -= 0.04 * k; // a draw begins: nothing falls in front of the wheel
+      if (p.flower) p.seen += ((StageScene.behindTitle(p.x, p.y, p.size * 1.2) ? 0 : 1) - p.seen) * Math.min(1, 0.12 * k); // the prize title stays readable
       if (p.y > H + 40 || p.show <= 0) { petals.splice(i, 1); continue; }
       draw(p, now);
     }
@@ -68,7 +69,7 @@
   // Falls at a steady speed: the pull makes up for the drag in step().
   function flower(y) {
     var fall = rand(0.55, 1.1), p = petal(rand(0, W), y, rand(-0.3, 0.3), fall, fall * 0.0152);
-    p.flower = 1 + Math.floor(Math.random() * 2); p.size = rand(13, 25) * unit; p.spin *= 0.4; p.show = 1; return p;
+    p.flower = 1 + Math.floor(Math.random() * 2); p.size = rand(13, 25) * unit; p.spin *= 0.4; p.show = 1; p.seen = StageScene.behindTitle(p.x, p.y, p.size * 1.2) ? 0 : 1; return p;
   }
   // One picture of each blossom, drawn once: 1 mai, 2 đào.
   function blossom(kind) {
@@ -88,7 +89,7 @@
     var s = p.size;
     if (p.flower) {
       if (!sprites) sprites = [null, blossom(1), blossom(2)];
-      ctx.save(); ctx.globalAlpha = p.show; ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(now / 900 + p.phase)));
+      ctx.save(); ctx.globalAlpha = p.show * p.seen; ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(now / 900 + p.phase)));
       ctx.drawImage(sprites[p.flower], -s, -s, s * 2, s * 2); ctx.restore(); return;
     }
     ctx.save();

@@ -68,25 +68,32 @@ body.has-custom-bg:not(.has-3d) .s27-wheel { box-shadow: 0 0 0 1.1vmin #ec1f3f, 
 #liveDrawView .s27-goat[data-spot="photo"] { left: var(--x); top: calc(var(--y) - var(--d) * .6 * var(--ratio)); }
 body.has-custom-bg:not(.has-3d) .s27-pointer { top: -17.5%; }
 
-/* ---------- Prize sign, hanging top left ---------- */
-.s27-head { position: absolute; z-index: 148; left: max(var(--edge), env(safe-area-inset-left)); top: max(calc(2 * var(--u)), env(safe-area-inset-top)); max-width: 58%; padding: calc(.7 * var(--u)) calc(2 * var(--u)) calc(1.1 * var(--u)); background: #fffaf0; border-radius: calc(1.3 * var(--u)); box-shadow: 0 calc(.5 * var(--u)) 0 #d9c9a8, 0 calc(1.4 * var(--u)) calc(2.6 * var(--u)) rgba(0, 60, 54, .32); transition: opacity .3s, transform .6s; }
-.s27-head::before, .s27-head::after { content: ""; position: absolute; bottom: 100%; left: calc(4 * var(--u)); width: 3px; height: 100vh; background: #fff; }
-.s27-head::after { left: auto; right: calc(4 * var(--u)); }
-.s27-event { display: flex; align-items: center; gap: 0 calc(1.1 * var(--u)); font-size: max(12px, calc(1.35 * var(--u))); line-height: 1.3; white-space: nowrap; color: #0b5f55; }
+/* ---------- Prize title, top left: raised letters straight on the backdrop, no board ---------- */
+.s27-head { --halo: #2bd1b7; position: absolute; z-index: 148; left: max(var(--edge), env(safe-area-inset-left)); top: max(calc(2 * var(--u)), env(safe-area-inset-top)); max-width: 60%; transition: opacity .3s, transform .6s; }
+/* Blossoms fall behind the small lines: a halo in the colour of the backdrop keeps them readable. */
+.s27-event, .s27-prize-jp { text-shadow: 0 0 .14em var(--halo), 0 0 .14em var(--halo), 0 0 .3em var(--halo), 0 0 .3em var(--halo), 0 0 .5em var(--halo), 0 0 .5em var(--halo); }
+.s27-event { display: flex; align-items: center; gap: 0 calc(1.1 * var(--u)); padding-left: calc(.3 * var(--u)); font-size: max(12px, calc(1.45 * var(--u))); line-height: 1.3; white-space: nowrap; }
 .s27-event h1 { font-size: inherit; font-weight: 800; }
 .s27-event > :empty { display: none; }
 #liveSubtitleCombined { display: flex; flex-wrap: wrap; gap: 0 calc(1.1 * var(--u)); min-width: 0; max-height: 1.3em; overflow: hidden; font-weight: 600; } /* a part that does not fit drops out whole */
 #liveSubtitleCombined::before { content: ""; width: 1px; height: 1.3em; margin-right: calc(-1.1 * var(--u)); }
-.s27-left { flex: none; margin-left: auto; padding: calc(.12 * var(--u)) calc(1.1 * var(--u)) calc(.25 * var(--u)); border-radius: 99px; background: #ffc928; color: var(--berry); font-size: max(13px, calc(1.5 * var(--u))); font-weight: 800; }
-.s27-prize { --fit: 1; max-height: calc(11 * var(--u)); overflow: visible; font-size: calc(var(--u) * var(--fit)); }
-.s27-prize-name { font-size: 5em; line-height: 1.08; font-weight: 900; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; color: #b80c2b; }
-.s27-prize-desc { font-size: 2.8em; line-height: 1.18; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
-.s27-prize-jp { font-size: 1.7em; line-height: 1.3; font-weight: 600; }
-.s27-prize > :empty { display: none; }
-/* The Condor logo hangs on its own board in the set. It moves onto the sign where the set has no board. */
-.s27-condor { display: none; position: absolute; right: calc(1.8 * var(--u)); top: 50%; translate: 0 -50%; width: calc(12 * var(--u)); }
-body.has-custom-bg:not(.has-3d) .s27-head { padding-right: calc(16 * var(--u)); }
-body.has-custom-bg:not(.has-3d) .s27-condor { display: block; }
+.s27-prize { --fit: 1; max-height: calc(13.4 * var(--u)); overflow: visible; font-size: calc(var(--u) * var(--fit)); }
+.s27-prize-name { padding-bottom: .09em; font-size: 6.9em; line-height: 1.12; font-weight: 900; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; color: #fffdf5; text-shadow: 0 0 .035em #c8122d, 0 .01em 0 #ff3d58, 0 .02em 0 #ea1f3f, .004em .035em 0 #df1a38, .008em .05em 0 #d41632, .012em .065em 0 #c8122d, .016em .08em 0 #bb0f29, .02em .095em 0 #ac0c24, .024em .11em 0 #9c0a1f, .05em .19em .16em rgba(0, 50, 46, .45); }
+.s27-gift { display: flex; flex-wrap: wrap; align-items: center; gap: .7em .9em; padding-bottom: .5em; }
+.s27-gift > * { border-radius: .62em; }
+.s27-prize-desc { padding: .12em .75em .2em; background: linear-gradient(180deg, #ffe07a 0, #ffcb2e 22%, #ffbe1a 70%, #f3a900); color: var(--berry); font-size: max(2.8em, calc(1.7 * var(--u))); line-height: 1.18; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; box-shadow: inset 0 .06em .06em rgba(255, 255, 255, .7), 0 .16em 0 #c98300, 0 .42em .6em rgba(0, 60, 54, .35); }
+.s27-left { flex: none; padding: .24em 1em .36em; border-radius: 99px; background: linear-gradient(180deg, #f04a80, #e0306b 55%, #cf2560); color: #fff; font-size: max(1.75em, calc(1.35 * var(--u))); line-height: 1.3; font-weight: 800; white-space: nowrap; box-shadow: inset 0 .08em .08em rgba(255, 255, 255, .5), 0 .22em 0 #96143f, 0 .6em .8em rgba(0, 60, 54, .32); }
+.s27-left b { font-size: 1.3em; line-height: 1; font-weight: 900; }
+.s27-prize-jp { font-size: max(1.7em, calc(1.2 * var(--u))); line-height: 1.3; font-weight: 600; }
+.s27-prize > :empty, .s27-gift > :empty { display: none; }
+body.has-custom-bg .s27-head { --halo: rgba(4, 30, 27, .8); }
+body.has-custom-bg :is(.s27-event, .s27-prize-jp) { color: #fff; }
+/* The Condor logo hangs on its own board in the set. Where the set has no board, one hangs beside the title. */
+.s27-condor { display: none; position: absolute; right: 0; top: 0; width: calc(14 * var(--u)); padding: calc(1.1 * var(--u)); background: #fffaf0; border-radius: calc(1.1 * var(--u)); box-shadow: 0 calc(.45 * var(--u)) 0 #d9c9a8, 0 calc(1.2 * var(--u)) calc(1.6 * var(--u)) rgba(0, 60, 54, .3); }
+.s27-head::before, .s27-head::after { content: ""; display: none; position: absolute; bottom: 100%; right: calc(3 * var(--u)); width: 3px; height: 100vh; background: #fff; }
+.s27-head::after { right: calc(11 * var(--u)); }
+body.has-custom-bg:not(.has-3d) .s27-head { min-height: calc(12.3 * var(--u)); padding-right: calc(16 * var(--u)); }
+body.has-custom-bg:not(.has-3d) .s27-condor, body.has-custom-bg:not(.has-3d) .s27-head::before, body.has-custom-bg:not(.has-3d) .s27-head::after { display: block; }
 
 /* ---------- Buttons: their own row below the flowers, one pill per group ---------- */
 .s27-bar { position: absolute; z-index: 148; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: calc(1.4 * var(--u)); padding: calc(.55 * var(--u)) max(var(--edge), env(safe-area-inset-right)) max(calc(.95 * var(--u)), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)); transition: opacity .3s; }
@@ -240,9 +247,9 @@ body.is-finale #effectsCanvas { display: block !important; z-index: 153; }
 /* ---------- iPad landscape and other near-square screens ---------- */
 @media (max-aspect-ratio: 16/10) {
   .s27-head { top: max(calc(2.6 * var(--u)), env(safe-area-inset-top)); max-width: 62%; }
-  .s27-prize { max-height: calc(12 * var(--u)); }
-  .s27-prize-name { font-size: 5.8em; }
-  .s27-prize-desc { font-size: 3.1em; }
+  .s27-prize { max-height: calc(14 * var(--u)); }
+  .s27-prize-name { font-size: 7.4em; }
+  .s27-prize-desc { font-size: max(3.1em, calc(1.7 * var(--u))); }
   .reveal-text { top: calc(5 * var(--u)); }
   #liveDrawView .reveal-name { --name: 8.4; }
   .s27-draw { min-width: 0; padding: calc(.4 * var(--u)) calc(1.8 * var(--u)) calc(.65 * var(--u)); font-size: calc(1.9 * var(--u)); }
@@ -250,13 +257,13 @@ body.is-finale #effectsCanvas { display: block !important; z-index: 153; }
 @media (max-width: 1150px), (min-aspect-ratio: 16/10) and (max-width: 1420px) { .s27-results span { display: none; } }
 /* ---------- Portrait: the set stacks 20 over 27, the logo sits on the sign ---------- */
 @media (max-aspect-ratio: 19/20) {
-  .s27-head, body.has-custom-bg:not(.has-3d) .s27-head { top: max(calc(1.6 * var(--u)), env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); max-width: none; padding-right: calc(14 * var(--u)); }
-  .s27-condor { display: block; right: calc(1.6 * var(--u)); width: calc(11 * var(--u)); }
-  .s27-left { margin-left: 0; padding-inline: calc(.9 * var(--u)); font-size: calc(1.25 * var(--u)); }
+  .s27-head, body.has-custom-bg:not(.has-3d) .s27-head { top: max(calc(1.6 * var(--u)), env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); max-width: none; min-height: calc(12.3 * var(--u)); padding-right: calc(15.6 * var(--u)); }
+  .s27-condor, .s27-head::before, .s27-head::after { display: block; }
   .s27-event { gap: 0 calc(.8 * var(--u)); font-size: calc(1.12 * var(--u)); }
   #liveSubtitleCombined > :nth-child(n+2) { display: none; }
-  .s27-prize-name { font-size: 5.2em; }
-  .s27-prize-desc { font-size: 2.7em; }
+  .s27-prize { max-height: calc(17 * var(--u)); }
+  .s27-prize-name { font-size: 6.4em; }
+  .s27-prize-desc { font-size: max(2.15em, calc(1.7 * var(--u))); }
   .s27-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .s27-draw { justify-self: center; min-height: 50px; padding: calc(.35 * var(--u)) calc(1.3 * var(--u)) calc(.55 * var(--u)); font-size: calc(1.6 * var(--u)); }
   .reveal-text { top: calc(1.6 * var(--u) + 52px); max-height: calc(33 * var(--u) - var(--strip, 0px)); padding: 0 4vw; }
@@ -267,10 +274,12 @@ body.is-finale #effectsCanvas { display: block !important; z-index: 153; }
 }
 /* ---------- Phone: the draw button above the two pills ---------- */
 @media (max-width: 640px) {
-  .s27-head, body.has-custom-bg:not(.has-3d) .s27-head { top: max(12px, env(safe-area-inset-top)); padding: 8px 112px 12px 16px; }
+  .s27-head, body.has-custom-bg:not(.has-3d) .s27-head { top: max(12px, env(safe-area-inset-top)); min-height: 90px; padding-right: 112px; }
   .s27-event { font-size: 13px; gap: 8px; }
-  .s27-left { padding: 1px 9px 3px; font-size: 13px; }
-  .s27-condor { width: 88px; right: 14px; }
+  .s27-left { font-size: 13px; }
+  .s27-condor { width: 100px; padding: 8px; border-radius: 9px; }
+  .s27-head::before { right: 20px; }
+  .s27-head::after { right: 78px; }
   #liveSubtitleCombined { display: none; }
   .s27-bar { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
   .s27-draw { grid-column: 1 / -1; grid-row: 1; padding: 5px 24px 8px; font-size: 23px; }

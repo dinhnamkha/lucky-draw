@@ -117,7 +117,7 @@
     /* ---------- rockets ---------- */
     var win = false, lite = false, kind = 'wide', view = null, H = 11.6, size = 1, spots = [], rockets = [], recent = [], round = [];
     var LOOKS = { mai: ['#ffd21f', '#ffffff', '#ff8a00'], dao: ['#ff5f92', '#ffffff', '#ff2f6d'], maiWin: ['#ff6a00', '#ffffff', '#e3203f'], daoWin: ['#ff2f7a', '#ffffff', '#12a89a'] };
-    // Every rocket picks its own place in the open sky: never behind the prize sign, the logo or the winner's
+    // Every rocket picks its own place in the open sky: never behind the prize title, the logo or the winner's
     // name, not straight across the stage, and as far as possible from where the last ones burst.
     function goal(o) {
       var f = StageScene.framing(win), wide = global.innerWidth / f.unit / 2 - 1, top = f.y + f.h / 2 - 0.8, from = o.p.position.x, board = win ? view.sign : view.board, best = null, far = -1, found = 0;
@@ -214,10 +214,14 @@
         layLids();
         // During a draw no blossom falls in front of the wheel: the names and the code must stay readable.
         var W = kind === 'tall' ? 6.6 : 12.5, shown = count(), busy = state === 'spin' || state === 'land'; front += ((busy ? 0 : 1) - front) * (quiet ? 1 : Math.min(1, dt * 5));
+        // Nor behind the prize title: the letters stand on the bare backdrop. far: from the camera to the wheel (its angle is 27 degrees).
+        var room = StageScene.framing(false), far = room.h / 2 / Math.tan(13.5 * PI / 180);
         falling.forEach(function (f) {
           for (var i = 0; i < shown; i++) {
             var o = f.list[i]; if (!quiet) { o.y -= dt * o.v / (H * 1.35); if (o.y < 0) { o.y = 1; o.u = rnd(-1, 1); } }
-            d.position.set(o.u * W + Math.sin(t * o.w + o.p) * 0.75, o.y * H * 1.35 - 1.4, o.z); d.rotation.set(Math.sin(t * o.w * 1.1 + o.p) * 0.9, Math.cos(t * o.w * 0.9 + o.p) * 0.9, o.p + t * o.w * 0.8); d.scale.setScalar(o.s * Math.max(0.0001, Math.min(1, o.y * 12, (1 - o.y) * 12) * (o.z > -1 ? front : 1))); d.updateMatrix(); f.im.setMatrixAt(i, d.matrix);
+            d.position.set(o.u * W + Math.sin(t * o.w + o.p) * 0.75, o.y * H * 1.35 - 1.4, o.z);
+            var q = far / (far - o.z), away = !win && StageScene.covered(false, d.position.x * q, room.y + (d.position.y - room.y) * q, 0.45) ? 0 : 1; o.k = quiet || o.k === undefined ? away : o.k + (away - o.k) * Math.min(1, dt * 7);
+            d.rotation.set(Math.sin(t * o.w * 1.1 + o.p) * 0.9, Math.cos(t * o.w * 0.9 + o.p) * 0.9, o.p + t * o.w * 0.8); d.scale.setScalar(o.s * Math.max(0.0001, Math.min(1, o.y * 12, (1 - o.y) * 12) * (o.z > -1 ? front : 1) * o.k)); d.updateMatrix(); f.im.setMatrixAt(i, d.matrix);
           }
           f.im.instanceMatrix.needsUpdate = true;
         });

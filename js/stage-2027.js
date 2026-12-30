@@ -12,7 +12,7 @@
   function $(id) { return document.getElementById(id); }
   function in3d() { return !!(global.Stage3D && Stage3D.ready); }
 
-  /* ---------- framing: the set fills the room between the prize sign and the buttons ---------- */
+  /* ---------- framing: the set fills the room between the prize title and the buttons ---------- */
   var room = null, frames = {};
   function layoutName() { var a = global.innerWidth / global.innerHeight; return a > 1.6 ? 'wide' : a > 0.95 ? 'tablet' : 'tall'; }
   function measure() {
@@ -41,11 +41,13 @@
     }
     return f.balloons;
   }
-  // Is this place of the 3D set behind the prize sign or the winner's name? pad: world units kept free around them. For the fireworks.
+  // Is this place on the screen, in pixels, behind the prize title? free: pixels kept clear around it.
+  function behindTitle(px, py, free) { return !!room && px < room.right + free && py < room.top - 14 + free; }
+  // Is this place of the 3D set behind the prize title or the winner's name? pad: world units kept free around them. For the fireworks.
   function covered(win, x, y, pad) {
     if (!room) return false;
     var f = framing(win), px = x * f.unit, py = global.innerHeight / 2 - (y - f.y) * f.unit, free = pad * f.unit;
-    if (!win) return px + global.innerWidth / 2 < room.right + free && py < room.top - 14 + free;
+    if (!win) return behindTitle(px + global.innerWidth / 2, py, free);
     return (room.lines || []).some(function (line) { return py < line.bottom + free && Math.abs(px) < line.half + free; });
   }
   // h: world units over the screen height, y: world height at the middle of the screen. js/stage-3d.js asks every frame.
@@ -163,7 +165,7 @@
 
   global.addEventListener('resize', function () { fitFinale(); fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, covered: covered, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
+    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, covered: covered, behindTitle: behindTitle, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);
