@@ -58,6 +58,7 @@
     }
     // Sound, full screen and hiding the tools also work while a winner or the summary is shown.
     if (root.matches('.stage-reveal, .s27-finale') && ['KeyM','KeyF','KeyH'].indexOf(e.code) !== -1) return;
+    if (root.matches('.stage-reveal, .unlock-audio-card') && (e.key === 'PageDown' || e.key === 'ArrowRight')) return; // a presenter's next button (js/app.js)
     e.stopPropagation();
   }, true);
   function choose(options) {
@@ -66,7 +67,7 @@
       var card = document.createElement('div'); card.className = 'workflow-dialog-card';
       var title = document.createElement('h2'); title.textContent = options.title; title.id = 'workflowDialogTitle';
       var description = document.createElement('p'); description.textContent = options.message;
-      var actions = document.createElement('div'); actions.className = 'form-actions';
+      var actions = document.createElement('div'); actions.className = 'form-actions' + (options.people ? ' is-people' : ''); // people: one line for each name
       root.setAttribute('aria-labelledby', title.id);
       card.append(title, description);
       (options.notes || []).forEach(function (note) { // { title, lines, whole }: every line is shown, in a box that scrolls; whole: at full height, the card scrolls instead

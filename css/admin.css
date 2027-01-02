@@ -146,7 +146,11 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 :is(.admin-emp-row, .admin-result-row) + :is(.admin-emp-row, .admin-result-row) { border-top: 1px solid var(--rule); }
 :is(.admin-emp-row, .admin-result-row) > * { min-width: 0; overflow-wrap: anywhere; }
 :is(.admin-emp-row, .admin-result-row) b { font-size: 17px; font-weight: 700; }
-.admin-emp-row { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, 1fr) 118px; }
+.admin-emp-row { grid-template-columns: 84px minmax(0, 1.4fr) minmax(0, 1fr) 118px; min-height: 58px; padding-block: 7px; }
+.admin-emp-row.is-editing { border-radius: 16px; background: var(--mint); }
+.admin-view .admin-emp-row .btn { min-height: 44px; min-width: 88px; padding: 0 13px; font-size: 16px; }
+.admin-emp-row .btn .ic { width: 19px; height: 19px; }
+.admin-emp-row > :nth-child(4) { justify-self: end; }
 .admin-result-row { grid-template-columns: minmax(0, 1.1fr) 84px minmax(0, 1.4fr) minmax(0, 1fr) 160px 126px; }
 .a-table-head { color: var(--quiet); font-weight: 700; border-bottom: 1px solid var(--rule); }
 .a-table-head:has(+ div > .empty-hint) { display: none; }
@@ -186,6 +190,11 @@ body.mode-admin .admin-view { display: grid; grid-template-columns: 222px minmax
 .prize-move button:disabled { background: none; color: #7d948e; cursor: default; }
 .admin-view .admin-prize-row .btn { min-height: 44px; min-width: 88px; padding: 0 13px; font-size: 16px; }
 .admin-prize-row .btn .ic { width: 19px; height: 19px; }
+.a-stack { display: grid; gap: inherit; min-width: 0; align-content: start; }
+.a-person-form { grid-template-columns: minmax(0, 1fr); }
+.a-person-form h2 { color: var(--ruby); }
+.a-person-form .a-danger { margin-top: 8px; }
+.a-form label small { display: block; margin-top: 5px; font-size: 15px; font-weight: 500; color: var(--quiet); }
 .a-prize-form { position: sticky; top: 30px; grid-template-columns: minmax(0, 1fr); }
 .a-prize-form h2 { color: var(--ruby); }
 .a-qty input { max-width: 120px; }
@@ -218,6 +227,9 @@ body:not(.has-custom-bg) .bg-preview-frame > :not(.bg-preview-prize-mock) { disp
 .workflow-dialog-card h2 { font-size: 27px; font-weight: 900; line-height: 1.2; letter-spacing: -.025em; color: var(--ruby); }
 .workflow-dialog-card p { margin: 12px 0 0; line-height: 1.5; white-space: pre-line; }
 .workflow-dialog-card .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; position: sticky; bottom: calc(-1 * var(--foot)); margin: 12px calc(-1 * var(--pad)) calc(-1 * var(--foot)); padding: 12px var(--pad) var(--foot); background: var(--board); }
+.workflow-dialog-card .is-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px 14px; position: static; }
+.is-people .btn { justify-content: flex-start; padding-block: 8px; text-align: left; line-height: 1.25; }
+.is-people .btn:first-child { grid-column: 1 / -1; order: 1; justify-content: center; }
 .import-preview-table { max-height: min(260px, 26vh); margin-top: 16px; overflow: auto; }
 .import-notes { max-height: min(200px, 20vh); margin-top: 14px; padding: 10px 14px; overflow: auto; border-radius: 14px; background: #fff1c4; font-size: 16px; line-height: 1.4; }
 .import-notes.is-whole { max-height: none; }

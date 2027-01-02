@@ -94,39 +94,43 @@
       delete connections[REHEARSAL_DB];
       indexedDB.deleteDatabase(REHEARSAL_DB);
     },
+    // One winner, or an array with everybody of one turn. All of them are saved, or none. The first one carries the ID of the open draw.
     async commitWinner(winner) {
-      var outcome = {};
+      var group = [].concat(winner), outcome = {};
       // A conflict can never succeed on retry, unlike a disk/quota failure.
       function conflict(transaction, message) { outcome.conflict = new Error(message); outcome.conflict.unrecoverable = true; transaction.abort(); }
       try { await this.atomic(['employees', 'prizes', 'winners', 'settings'], function (transaction) {
         var employees = transaction.objectStore('employees'), winners = transaction.objectStore('winners');
-        winners.get(winner.id).onsuccess = function (event) {
-          if (event.target.result) { outcome.winner = event.target.result; return; }
+        winners.getAll().onsuccess = function (event) {
+          var records = event.target.result;
+          var saved = group.map(function (w) { return records.find(function (r) { return r.id === w.id; }); });
+          if (saved[0]) { outcome.saved = saved.filter(Boolean); return; }
           // Only the draw that is still open may be saved: another tab may have finished it, and its result may be deleted since.
           transaction.objectStore('settings').get('pendingDraw').onsuccess = function (event) {
-          if (!event.target.result || event.target.result.value.id !== winner.id) { conflict(transaction, 'Lượt quay này đã được xử lý ở tab khác.'); return; }
-          employees.get(winner.employeeId).onsuccess = function (event) {
-            var employee = event.target.result;
-            if (!employee || employee.isWinner) { conflict(transaction, employee ? 'Người này đã có kết quả trước đó.' : 'Nhân viên này không còn trong danh sách.'); return; }
-            transaction.objectStore('prizes').get(winner.prizeId).onsuccess = function (event) {
+          if (!event.target.result || event.target.result.value.id !== group[0].id) { conflict(transaction, 'Lượt quay này đã được xử lý ở tab khác.'); return; }
+          employees.getAll().onsuccess = function (event) {
+            var people = group.map(function (w) { return event.target.result.find(function (e) { return e.id === w.employeeId; }); });
+            if (people.some(function (e) { return !e; })) { conflict(transaction, 'Nhân viên này không còn trong danh sách.'); return; }
+            if (people.some(function (e) { return e.isWinner; })) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
+            transaction.objectStore('prizes').get(group[0].prizeId).onsuccess = function (event) {
               var prize = event.target.result;
-              winners.getAll().onsuccess = function (event) {
-                var records = event.target.result;
-                if (!prize) { conflict(transaction, 'Giải này không còn trong danh sách.'); return; }
-                if (records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length >= prize.quantity) { conflict(transaction, 'Giải này đã trao đủ số suất.'); return; }
-                if (Lottery.resultFinder(records)(employee)) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
-                winner.winnerOrder = records.filter(function (w) { return w.prizeId === prize.id; }).length + 1;
-                employee.isWinner = true; employee.winnerPrizeId = prize.id; employee.winnerStatus = 'won';
-                employees.put(employee); winners.put(winner);
-                transaction.objectStore('settings').delete('pendingDraw');
-                outcome.winner = winner;
-              };
+              if (!prize) { conflict(transaction, 'Giải này không còn trong danh sách.'); return; }
+              if (records.filter(function (w) { return w.prizeId === prize.id && w.status !== 'yielded'; }).length + group.length > prize.quantity) { conflict(transaction, 'Giải này đã trao đủ số suất.'); return; }
+              for (var i = 0; i < group.length; i++) {
+                if (Lottery.resultFinder(records)(people[i])) { conflict(transaction, 'Người này đã có kết quả trước đó.'); return; }
+                group[i].winnerOrder = records.filter(function (w) { return w.prizeId === prize.id; }).length + 1;
+                records.push(group[i]);
+                Object.assign(people[i], { isWinner: true, winnerPrizeId: prize.id, winnerStatus: 'won' });
+                employees.put(people[i]); winners.put(group[i]);
+              }
+              transaction.objectStore('settings').delete('pendingDraw');
+              outcome.saved = group;
             };
           };
           };
         };
       }); } catch (error) { throw outcome.conflict || error; }
-      return outcome.winner;
+      return Array.isArray(winner) ? outcome.saved : outcome.saved[0];
     },
     async getAll(storeName) {
       var store = await tx(storeName, 'readonly');

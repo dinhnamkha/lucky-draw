@@ -16,7 +16,7 @@
   function $(id) { return document.getElementById(id); }
   function icon(name) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; }
 
-  var editingPrizeId = null;
+  var editingPrizeId = null, editingPersonId = null;
 
   // Says why nothing can be changed right now, before asking the admin to confirm anything.
   function locked() {
@@ -47,7 +47,7 @@
   }
   function forgetDrafts(fields) { Object.keys(fields).forEach(function (id) { delete filled[id]; }); fillFields(fields); showDraftHint(); }
   // Drops what was typed and not saved; the next refresh fills the forms from the stored event.
-  global.resetAdminForms = function () { forgetDrafts(EVENT_FIELDS); resetPrizeForm(); };
+  global.resetAdminForms = function () { forgetDrafts(EVENT_FIELDS); resetPrizeForm(); resetPersonForm(); };
   function showDraftHint() { $('adminSettingsDraft').classList.toggle('hidden', !Object.keys(EVENT_FIELDS).some(isDraft)); }
 
   function fillSettingsForm() {
@@ -84,19 +84,109 @@
     countEl.textContent = norm ? 'Tìm thấy ' + filtered.length + '/' + employees.length : employees.length + ' nhân viên';
     var clearBtn = $('adminClearEmployeesBtn');
     clearBtn.disabled = !employees.length;
+    $('adminPersonPlaces').innerHTML = Array.from(new Set(employees.map(function (e) { return e.department; }))).sort().map(function (d) { return '<option value="' + escapeHtml(d) + '"></option>'; }).join('');
+    if (editingPersonId && !editedPerson()) resetPersonForm(); // replaced, removed or drawn since
     clearBtn.querySelector('span').textContent = employees.length ? 'Xóa cả ' + employees.length + ' nhân viên' : 'Xóa cả danh sách'; // never just the ones found
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="empty-hint">' + (employees.length ? 'Không tìm thấy ai. Thử mã nhân viên hoặc một phần tên.' : 'Chưa có nhân viên nào. Bấm Nhập từ Excel để thêm.') + '</div>';
+      listEl.innerHTML = '<div class="empty-hint">' + (employees.length ? 'Không tìm thấy ai. Thử mã nhân viên hoặc một phần tên.' : 'Chưa có nhân viên nào. Bấm Nhập từ Excel, hoặc thêm từng người.') + '</div>';
       return;
     }
     listEl.innerHTML = filtered.map(function (e) {
-      return '<div class="admin-emp-row">' +
+      return '<div class="admin-emp-row' + (e.id === editingPersonId ? ' is-editing' : '') + '">' +
         '<span>' + escapeHtml(e.id) + '</span>' +
         '<b>' + escapeHtml(e.name) + '</b>' +
         '<span>' + escapeHtml(e.department) + '</span>' +
-        '<span>' + (!e.isWinner ? '' : e.winnerStatus === 'yielded' ? '<span class="a-tag is-yielded">Đã nhường</span>' : '<span class="a-tag">Đã trúng</span>') + '</span>' +
+        '<span>' + (!e.isWinner ? '<button type="button" class="btn btn-outline" data-person="' + escapeHtml(e.id) + '" aria-label="Sửa ' + escapeHtml(e.name) + '">' + icon('edit') + 'Sửa</button>' : e.winnerStatus === 'yielded' ? '<span class="a-tag is-yielded">Đã nhường</span>' : '<span class="a-tag">Đã trúng</span>') + '</span>' +
         '</div>';
     }).join('');
+  }
+
+  // ---- one person: added at the door, a name to correct, somebody who does not take part ----
+  function editedPerson() { return AppState.employees.find(function (e) { return e.id === editingPersonId && !e.isWinner; }); }
+  function typedPerson() {
+    function text(id) { return $(id).value.normalize('NFC').replace(/\s+/g, ' ').trim(); }
+    // Lists are in capitals as a rule, and phones start with small letters.
+    var id = text('adminPersonId'), list = AppState.employees;
+    if (list.length && !list.some(function (e) { return e.id !== e.id.toUpperCase(); })) id = id.toUpperCase();
+    return { id: id, name: text('adminPersonName'), department: text('adminPersonPlace') };
+  }
+  function showPersonFormMode() {
+    var person = editedPerson();
+    $('adminPersonFormTitle').textContent = person ? 'Sửa một người' : 'Thêm một người';
+    $('adminPersonSubmitBtn').textContent = person ? 'Lưu thay đổi' : '+ Thêm người';
+    $('adminPersonCancelBtn').textContent = person ? 'Hủy sửa' : 'Nhập lại';
+    $('adminPersonDanger').classList.toggle('hidden', !person);
+  }
+  function resetPersonForm() { editingPersonId = null; $('adminPersonForm').reset(); showPersonFormMode(); }
+  function personFormChanged() {
+    var saved = editedPerson() || { id: '', name: '', department: '' }, typed = typedPerson();
+    return typed.id !== saved.id || typed.name !== saved.name || typed.department !== saved.department;
+  }
+  function personRow(id) {
+    var button = Array.from(document.querySelectorAll('#adminEmployeeList [data-person]')).find(function (b) { return b.dataset.person === id; });
+    return button && button.closest('.admin-emp-row');
+  }
+  function showPerson(id) {
+    $('adminEmployeeSearch').value = '';
+    renderEmployeeAdminList('');
+    var row = personRow(id);
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  }
+  // What the admin should know before this person goes in. One person twice on the wheel would have twice the chance.
+  function personDoubts(person, except) {
+    var others = AppState.employees.filter(function (e) { return e !== except; }), doubts = [];
+    var won = Lottery.resultFinder(AppState.winners)(person), name = Lottery.personKey('', person.name);
+    if (won) doubts.push('Mã ' + won.employeeId + ' của ' + won.employeeName + ' đã có kết quả, nên ' + person.name + ' sẽ không được quay.');
+    others.forEach(function (e) {
+      if (Lottery.looseCode(e.id) === Lottery.looseCode(person.id)) doubts.push('Mã gần giống: ' + e.id + ' của ' + e.name + '.');
+      else if (Lottery.personKey('', e.name) === name) doubts.push('Trùng tên: ' + e.name + ', mã ' + e.id + ', ' + e.department + '.');
+    });
+    return doubts;
+  }
+  async function savePerson() {
+    if (locked()) return;
+    var typed = typedPerson(), old = editedPerson(), key = Lottery.personKey(typed.id, typed.name);
+    if (editingPersonId && !old) { resetPersonForm(); showToast('Người này không còn sửa được. Hãy chọn lại trong danh sách.'); return; }
+    if (!typed.id || !typed.name) { showToast('Vui lòng nhập mã nhân viên và họ tên.'); $(typed.id ? 'adminPersonName' : 'adminPersonId').focus(); return; }
+    typed.department = typed.department || 'Chưa phân loại';
+    var same = AppState.employees.find(function (e) { return e !== old && (e.id === typed.id || Lottery.personKey(e.id, e.name) === key); });
+    if (same) { showToast('Chưa lưu: mã ' + same.id + ' đã có trong danh sách, tên ' + same.name + '.'); $('adminPersonId').focus(); return; }
+    var doubts = old && old.id === typed.id && old.name === typed.name ? [] : personDoubts(typed, old);
+    if (doubts.length && !(await Workflow.choose({ title: 'Kiểm tra lại trước khi lưu', message: typed.id + ' ' + typed.name + ', ' + typed.department + '. Nếu là cùng một người, hãy bấm Hủy để người đó không nằm hai lần trên vòng quay.', notes: [{ title: 'Trong danh sách đang có', lines: doubts }], choices: [{ label: 'Hủy', value: null }, { label: old ? 'Vẫn lưu' : 'Vẫn thêm', value: true, primary: true }] }))) return;
+    var row;
+    if (!(await attempt(old ? 'Chưa lưu được' : 'Chưa thêm được', async function () { row = old ? await AppState.updateEmployee(old.id, typed) : await AppState.addEmployee(typed); }))) return;
+    resetPersonForm();
+    showPerson(row.id);
+    $('adminPersonId').focus();
+    showToast((old ? 'Đã lưu ' : 'Đã thêm ') + row.id + ' ' + row.name + (row.isWinner ? '. Người này đã có kết quả nên không được quay.' : ', ' + (old ? 'vòng quay đã cập nhật.' : 'đã có trên vòng quay.')));
+  }
+  async function editPerson(id) {
+    if (id === editingPersonId) { $('adminPersonName').focus(); return; }
+    if (personFormChanged() && (await Workflow.choose({ title: 'Phần đang gõ chưa được lưu', message: 'Nếu sửa người khác, phần đang gõ sẽ mất.', choices: [{ label: 'Ở lại', value: null, primary: true }, { label: 'Bỏ phần đang gõ', value: 'drop' }] })) !== 'drop') return;
+    resetPersonForm(); editingPersonId = id;
+    var person = editedPerson();
+    if (!person) { resetPersonForm(); return; }
+    $('adminPersonId').value = person.id; $('adminPersonName').value = person.name; $('adminPersonPlace').value = person.department;
+    showPersonFormMode();
+    renderEmployeeAdminList($('adminEmployeeSearch').value);
+    $('adminPersonName').focus();
+  }
+  function bindPersonForm() {
+    $('adminPersonForm').addEventListener('submit', function (e) { e.preventDefault(); savePerson(); });
+    $('adminPersonCancelBtn').addEventListener('click', function () {
+      var id = editingPersonId; resetPersonForm(); renderEmployeeAdminList($('adminEmployeeSearch').value);
+      if (id && personRow(id)) personRow(id).querySelector('button').focus(); else $('adminPersonId').focus();
+    });
+    $('adminEmployeeList').addEventListener('click', function (e) { var button = e.target.closest('[data-person]'); if (button) editPerson(button.dataset.person); });
+    $('adminPersonRemoveBtn').addEventListener('click', async function () {
+      var person = editedPerson();
+      if (!person || locked()) return;
+      if (!window.confirm('Bỏ ' + person.name + ' (' + person.id + ') khỏi danh sách?\nNgười này sẽ không có trên vòng quay.')) return;
+      if (!(await attempt('Chưa bỏ được', function () { return AppState.removeEmployee(person.id); }))) return;
+      resetPersonForm(); renderEmployeeAdminList($('adminEmployeeSearch').value);
+      $('adminPersonId').focus();
+      showToast('Đã bỏ ' + person.name + ' khỏi danh sách.');
+    });
   }
 
   function skippedRows(rows, open) {
@@ -174,6 +264,7 @@
   }
 
   function bindEmployeeManagement() {
+    bindPersonForm();
     $('adminImportInput').addEventListener('change', async function (e) {
       var file = e.target.files[0];
       await handleEmployeeExcelFile(file);
@@ -218,7 +309,7 @@
       return '<div class="admin-prize-row' + (p.id === editingPrizeId ? ' is-editing' : '') + '" draggable="true" data-id="' + escapeHtml(p.id) + '">' +
         icon('grip') +
         '<span class="prize-order">' + (i + 1) + '</span>' +
-        '<span class="prize-names"><b>' + name + '</b>' + (p.nameJP ? ' <i lang="ja">' + escapeHtml(p.nameJP) + '</i>' : '') + (p.description ? '<small>' + escapeHtml(p.description) + '</small>' : '') + '</span>' +
+        '<span class="prize-names"><b>' + name + '</b>' + (p.nameJP ? ' <i lang="ja">' + escapeHtml(p.nameJP) + '</i>' : '') + (p.description ? '<small>' + escapeHtml(p.description) + '</small>' : '') + (Lottery.perDraw(p) > 1 ? '<small>Mỗi lượt quay ' + Lottery.perDraw(p) + ' người</small>' : '') + '</span>' +
         '<span class="prize-qty"><b>' + AppState.getPrizeDrawnCount(p.id) + '/' + p.quantity + '</b> đã trao</span>' +
         '<span class="prize-move">' +
         '<button type="button" data-action="up" aria-label="Đưa ' + name + ' lên trước" title="Lên trước" ' + (i === 0 ? 'disabled' : '') + '>' + icon('up') + '</button>' +
@@ -248,7 +339,7 @@
   function prizeFormChanged() {
     var saved = editedPrize() || { nameVN: '', description: '', quantity: 1 };
     return $('adminPrizeNameVN').value.trim() !== saved.nameVN || $('adminPrizeNameJP').value.trim() !== (saved.nameJP || '') ||
-      $('adminPrizeDescription').value.trim() !== (saved.description || '') || $('adminPrizeQuantity').value !== String(saved.quantity);
+      $('adminPrizeDescription').value.trim() !== (saved.description || '') || $('adminPrizeQuantity').value !== String(saved.quantity) || $('adminPrizePerDraw').value !== String(Lottery.perDraw(saved));
   }
   function resetPrizeForm() {
     editingPrizeId = null;
@@ -265,7 +356,7 @@
 
   function bindPrizeManagement() {
     // Scrolling the page over this field must not change the number in it.
-    $('adminPrizeQuantity').addEventListener('wheel', function () { this.blur(); }, { passive: true });
+    ['adminPrizeQuantity', 'adminPrizePerDraw'].forEach(function (id) { $(id).addEventListener('wheel', function () { this.blur(); }, { passive: true }); });
     $('adminPrizeForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       if (locked()) return;
@@ -273,8 +364,10 @@
       var nameJP = $('adminPrizeNameJP').value.trim();
       var description = $('adminPrizeDescription').value.trim();
       var quantity = Lottery.parseQuantity($('adminPrizeQuantity').value);
+      var perDraw = Lottery.parseQuantity($('adminPrizePerDraw').value);
       if (!nameVN) { showToast('Vui lòng nhập tên giải.'); return; }
       if (!quantity) { showToast('Số suất phải là số nguyên từ 1 đến ' + Lottery.MAX_QUANTITY + '.'); $('adminPrizeQuantity').focus(); return; }
+      if (!perDraw || perDraw > Lottery.MAX_PER_DRAW) { showToast('Số người mỗi lượt quay phải là số nguyên từ 1 đến ' + Lottery.MAX_PER_DRAW + '.'); $('adminPrizePerDraw').focus(); return; }
 
       try {
         if (editingPrizeId) {
@@ -285,10 +378,10 @@
             showToast('Giải này đã có ' + drawn + ' người trúng, không thể đặt số lượng nhỏ hơn ' + drawn + '.');
             return;
           }
-          await AppState.updatePrize(Object.assign({}, existing, { nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity }));
+          await AppState.updatePrize(Object.assign({}, existing, { nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity, perDraw: perDraw }));
           showToast('Đã cập nhật giải "' + nameVN + '".');
         } else {
-          await AppState.addPrize({ nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity });
+          await AppState.addPrize({ nameVN: nameVN, nameJP: nameJP, description: description, quantity: quantity, perDraw: perDraw });
           showToast('Đã thêm giải "' + nameVN + '".');
         }
       } catch (err) { showToast('Chưa lưu được giải: ' + err.message); return; } // what was typed stays in the form
@@ -333,6 +426,7 @@
         $('adminPrizeNameJP').value = prize.nameJP || '';
         $('adminPrizeDescription').value = prize.description || '';
         $('adminPrizeQuantity').value = prize.quantity;
+        $('adminPrizePerDraw').value = Lottery.perDraw(prize);
         showPrizeFormMode();
         renderPrizeAdminList();
         $('adminPrizeNameVN').focus();

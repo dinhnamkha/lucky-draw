@@ -29,7 +29,7 @@
     return Array.from(text.children).map(function (el) {
       range.selectNodeContents(el);
       var scale = el.getBoundingClientRect().width / el.offsetWidth || 1;
-      return { half: range.getBoundingClientRect().width / scale / 2, bottom: text.offsetTop + el.offsetTop + el.offsetHeight };
+      return { half: (el.matches('.reveal-group') ? el.offsetWidth : range.getBoundingClientRect().width / scale) / 2, bottom: text.offsetTop + el.offsetTop + el.offsetHeight };
     });
   }
   // World height the balloons may reach on the winner card; inner: where they start, left and right of the middle.
@@ -117,6 +117,8 @@
   function spin() { clearTimeout(resetTimer); zoomed = true; if (in3d()) Stage3D.setState('spin'); else { Effects.stopAmbient(); stopWalk(); goatAt(2); stamp(false); place(false); } }
   function tick(strength) { if (in3d()) Stage3D.tick(strength); }
   function land() { if (in3d()) { Stage3D.setState('land'); Stage3D.landed(); } else stamp(true); }
+  // Off again to the next person of the same turn.
+  function again() { if (in3d()) Stage3D.setState('spin'); else stamp(false); }
   function win() {
     clearTimeout(resetTimer);
     if (in3d()) { Stage3D.setState('win'); Stage3D.celebrate(); zoomed = false; return; }
@@ -134,10 +136,12 @@
   function shrinkToFit(block) {
     if (!block || !block.clientHeight) return;
     var room = parseFloat(getComputedStyle(block).maxHeight);
-    for (var fit = 1; fit >= 0.34; fit -= 0.06) {
+    for (var fit = 1, least = block.querySelector('.reveal-group') ? 0.21 : 0.34; fit >= least; fit -= 0.06) {
       block.style.setProperty('--fit', fit.toFixed(2));
       var used = 0, wide = false;
       for (var i = 0; i < block.children.length; i++) { used += block.children[i].offsetHeight; wide = wide || block.children[i].scrollWidth > block.clientWidth + 1; }
+      // The list of several winners: measured by its lines, because their entrance makes them smaller for a moment.
+      block.querySelectorAll('.reveal-group').forEach(function (list) { var last = list.lastElementChild; wide = wide || last.offsetLeft + last.offsetWidth > list.offsetLeft + list.offsetWidth + 1; });
       if (used <= room && !wide) break;
     }
   }
@@ -165,7 +169,7 @@
 
   global.addEventListener('resize', function () { fitFinale(); fitPrize(); fitWinner(); if (zoomed && !in3d()) place(true); });
   global.StageScene = {
-    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, win: win, rest: rest, framing: framing, balloonTop: balloonTop, covered: covered, behindTitle: behindTitle, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
+    SPIN_WIDTH: SPIN_WIDTH, open: open, close: close, spin: spin, tick: tick, land: land, again: again, win: win, rest: rest, framing: framing, balloonTop: balloonTop, covered: covered, behindTitle: behindTitle, fitPrize: fitPrize, fitWinner: fitWinner, fitFinale: fitFinale,
     setSpinSize: function (factor) { sizeFactor = factor; if (global.Stage3D) Stage3D.setSpinSize(factor); if (zoomed && !in3d()) place(true); }
   };
 })(window);

@@ -67,6 +67,24 @@
     return eligible[idx];
   }
 
+  /**
+   * Several winners for one turn: every pick is uniformly random among the people still left, nobody twice.
+   * Someone who stands in the list under two spellings of one code counts as one person. May return fewer than asked for.
+   */
+  function drawWinners(eligible, count) {
+    var pool = eligible.slice(), chosen = [];
+    while (chosen.length < count && pool.length) {
+      var one = pool[secureRandomInt(pool.length)], key = personKey(one.id, one.name);
+      chosen.push(one);
+      pool = pool.filter(function (e) { return e !== one && personKey(e.id, e.name) !== key; });
+    }
+    return chosen;
+  }
+
+  // How many people one press draws for a prize. 1 unless the admin chose more.
+  var MAX_PER_DRAW = 10;
+  function perDraw(prize) { return Number.isInteger(prize.perDraw) ? Math.max(1, Math.min(MAX_PER_DRAW, prize.perDraw)) : 1; }
+
   // Whole number from 1 to MAX_QUANTITY, otherwise null. "1.9", "2x" and "1.000" are refused, never cut or rounded.
   var MAX_QUANTITY = 9999;
   function parseQuantity(text) {
@@ -85,6 +103,9 @@
     secureRandomInt: secureRandomInt,
     getEligibleEmployees: getEligibleEmployees,
     drawOneWinner: drawOneWinner,
+    drawWinners: drawWinners,
+    perDraw: perDraw,
+    MAX_PER_DRAW: MAX_PER_DRAW,
     canDrawPrize: canDrawPrize,
     codeKey: codeKey,
     looseCode: looseCode,

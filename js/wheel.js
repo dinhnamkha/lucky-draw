@@ -357,6 +357,8 @@
   }
 
   var Easing = {
+    // From one chosen person on to the next: a quick start and a long, soft stop.
+    hop: function (t) { return 1 - Math.pow(1 - Math.pow(t, 1.5), 3); },
     decelerate: function (t) { return 1 - Math.pow(1 - t, 3); },
     wheelSpin: wheelSpinEasing
   };

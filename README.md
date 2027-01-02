@@ -40,9 +40,11 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 - Nếu đã có danh sách cũ, hệ thống hiển thị xem trước, số dòng hợp lệ/trùng/bỏ qua và ba lựa chọn **Thay thế / Thêm vào / Hủy**. Hủy không thay đổi dữ liệu. Trạng thái đã trúng/đã nhường được giữ theo MNV khi import lại.
 - Mã nhập bằng số nhưng Excel hiện có số 0 ở đầu (định dạng `0000`) được đọc đúng như Excel hiện. Nếu nhập lại danh sách mà mã chỉ khác số 0 ở đầu, chữ hoa/thường, dấu cách hoặc dấu gạch và **trùng cả họ tên**, chương trình hiểu là cùng một người, nên người đã trúng không quay lại vòng quay. Nếu mã của người đã trúng nay mang tên người khác, bảng xem trước sẽ báo và mã đó không được quay nữa. Mã gần giống nhau của hai người khác tên vẫn được nhập và có lời nhắc kiểm tra.
 - Danh sách sau khi import hiển thị ngay bên dưới, có ô tìm kiếm theo MNV/tên/bộ phận.
+- **Thêm, sửa, bỏ một người** không cần file Excel: gõ vào khung **Thêm một người**, hoặc bấm **Sửa** ở hàng của người đó (nút **Bỏ khỏi danh sách** nằm dưới khung sửa). Mã hoặc tên gần giống người đã có thì trang hỏi lại trước khi lưu. Người đã có kết quả thì không sửa, không bỏ được.
 
 ### 2. Tạo giải thưởng
 - Mục **Giải thưởng**, ô **Thêm giải mới**: nhập Tên giải, **Chi tiết giải** (mô tả món quà, ví dụ "Tivi Sony 55 inch 4K"), tiếng Nhật tùy chọn, và **Số suất**, bấm **+ Thêm giải**.
+- **Số người mỗi lượt quay** (1 đến 10, mặc định 1): giải nhỏ nhiều suất có thể quay nhiều người trong một lượt. Giải nhập từ Excel luôn là 1 người mỗi lượt, bấm **Sửa** ở hàng giải để đổi.
 - Bấm **Sửa** ở hàng giải để đổi thông tin; nút **Xóa** giải nằm dưới ô sửa. Đổi thứ tự bằng cách **kéo thả** hàng giải hoặc bấm mũi tên lên, xuống.
 - Giải thưởng sẽ hiện theo đúng thứ tự này trong Live Draw Mode, gồm cả tên giải và chi tiết giải.
 
@@ -85,7 +87,9 @@ Trang Quản trị có menu 7 mục, mỗi lần chỉ hiện một mục: **T�
 - Chọn giải cần quay ở ô **Giải …** góc dưới bên trái màn hình (bấm ‹ › để chuyển nhanh). Tên giải và số suất còn lại hiện trên bảng treo phía trên.
 - (Tùy chọn) Bấm **🔀 Trộn vị trí** để xáo trộn ngẫu nhiên vị trí các mã nhân viên trên vòng quay trước khi bắt đầu — chỉ đổi cách hiển thị, không ảnh hưởng xác suất trúng thưởng. Nút này tự khóa trong lúc đang quay.
 - Bấm nút đỏ **Quay ngay** (hoặc phím **SPACE**/**ENTER**).
-- Mỗi lần bấm chỉ chọn **1 người thắng**. Nếu giải có 3 người, MC bấm 3 lần.
+- Mỗi lần bấm chọn **1 người thắng**. Giải có đặt **Số người mỗi lượt quay** thì một lần bấm chọn đủ số người đó: vòng quay dừng ở người đầu, rồi chạy tiếp tới từng người còn lại, cuối cùng hiện một thẻ có tên tất cả. 5 người mất khoảng 20 giây, 10 người khoảng 35 giây.
+- Cả nhóm được chọn và ghi lại trước khi vòng quay chạy. Máy tắt giữa chừng thì bấm **Khôi phục**, vẫn đúng những người đó.
+- Một người trong nhóm nhường giải: bấm **Nhường giải** rồi chọn tên. Những người còn lại giữ giải.
 - Người đã trúng sẽ **không** bao giờ được chọn lại ở các vòng sau.
 - Có thể kéo slider **◐** ở góc trên phải để chỉnh độ trong suốt của vòng quay (50–100%) nếu muốn nhìn rõ ảnh nền phía sau hơn — chỉ làm mờ phần ô/viền vòng quay, không ảnh hưởng chữ, kim chỉ hay hiệu ứng.
 
@@ -110,6 +114,8 @@ Cuối mục **Kết quả**, mở **Xóa dữ liệu, làm lại từ đầu**:
 | Phím | Chức năng |
 |---|---|
 | `SPACE` / `ENTER` | Bắt đầu quay (trong Live Draw Mode) |
+| Nút tới của bút trình chiếu (`Page Down` hoặc `→`) | Bấm một lần để quay. Khi thẻ người trúng đang mở, lần bấm đầu chỉ đóng thẻ (và chuyển sang giải kế tiếp nếu giải đã trao đủ), lần bấm sau mới quay. Bấm trong 2,5 giây đầu của thẻ, hoặc bấm đôi, không có tác dụng. Nút lùi không làm gì |
+| `F5` (nút bắt đầu của bút trình chiếu) | Trong lúc trình chiếu: mở toàn màn hình, không tải lại trang |
 | `F` | Bật/tắt toàn màn hình |
 | `M` | Bật/tắt âm thanh |
 

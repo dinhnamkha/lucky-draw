@@ -19,7 +19,7 @@
         var key = name === 'settings' || name === 'media' ? row.key : row.id;
         if (!text(key) || !key || seen.has(key)) fail(); seen.add(key);
         if (name === 'employees' && (!text(row.name) || !text(row.department) || typeof row.isWinner !== 'boolean')) fail();
-        if (name === 'prizes' && (!text(row.nameVN) || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || !Number.isFinite(row.order))) fail();
+        if (name === 'prizes' && (!text(row.nameVN) || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || !Number.isFinite(row.order) || (row.perDraw !== undefined && !(Number.isInteger(row.perDraw) && row.perDraw >= 1 && row.perDraw <= Lottery.MAX_PER_DRAW)))) fail();
         if (name === 'winners' && (!text(row.employeeId) || !text(row.employeeName) || !text(row.department) || !text(row.prizeId) || !text(row.prizeNameVN) || !Number.isFinite(Date.parse(row.drawTime)) || !['won','yielded'].includes(row.status))) fail();
         if (name === 'settings') {
           if (!['event','liveBackground'].includes(key) || !row.value || typeof row.value !== 'object' || Array.isArray(row.value)) fail();

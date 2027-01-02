@@ -150,14 +150,34 @@
       <section class="a-card">
         <div class="a-spread"><h2>Danh sách</h2><span id="adminEmployeeCount" class="a-badge">0 nhân viên</span></div>
         <input type="search" id="adminEmployeeSearch" class="a-search" aria-label="Tìm nhân viên" placeholder="Tìm theo mã, tên hoặc bộ phận">
-        <div class="admin-emp-row a-table-head"><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span>Trạng thái</span></div>
+        <div class="admin-emp-row a-table-head"><span>MNV</span><span>Họ và tên</span><span>Bộ phận</span><span></span></div>
         <div id="adminEmployeeList" class="a-scroll" tabindex="0" role="region" aria-label="Danh sách nhân viên"></div>
       </section>
+      <div class="a-stack">
+      <form id="adminPersonForm" class="a-card a-form a-person-form">
+        <h2 id="adminPersonFormTitle">Thêm một người</h2>
+        <label>Mã nhân viên *
+          <input type="text" id="adminPersonId" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NV066" required>
+        </label>
+        <label>Họ và tên *
+          <input type="text" id="adminPersonName" maxlength="120" autocomplete="off" autocapitalize="words" spellcheck="false" required>
+        </label>
+        <label>Bộ phận
+          <input type="text" id="adminPersonPlace" maxlength="120" autocomplete="off" spellcheck="false" list="adminPersonPlaces">
+          <datalist id="adminPersonPlaces"></datalist>
+        </label>
+        <div class="a-row a-wide">
+          <button type="submit" id="adminPersonSubmitBtn" class="btn btn-primary">+ Thêm người</button>
+          <button type="button" id="adminPersonCancelBtn" class="btn btn-outline">Nhập lại</button>
+        </div>
+        <div class="a-danger a-wide hidden" id="adminPersonDanger"><button type="button" id="adminPersonRemoveBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Bỏ khỏi danh sách</span></button></div>
+      </form>
       <section class="a-card a-aside">
-        <h2>Cách nhập</h2>
+        <h2>Nhập cả danh sách</h2>
         <p>File Excel (.xlsx) có ba cột <b>MNV</b>, <b>Họ và tên</b>, <b>Bộ phận</b>. Có bảng xem trước rồi mới lưu.</p>
         <div class="a-danger"><button type="button" id="adminClearEmployeesBtn" class="btn btn-danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Xóa cả danh sách</span></button></div>
       </section>
+      </div>
     </section>
 
     <!-- Prizes -->
@@ -182,6 +202,10 @@
         </label>
         <label class="a-qty">Số suất *
           <input type="number" id="adminPrizeQuantity" min="1" max="9999" step="1" value="1" required>
+        </label>
+        <label class="a-qty">Số người mỗi lượt quay
+          <input type="number" id="adminPrizePerDraw" min="1" max="10" step="1" value="1" required aria-describedby="adminPrizePerDrawHint">
+          <small id="adminPrizePerDrawHint">Giải nhỏ nhiều suất có thể quay tới 10 người một lượt.</small>
         </label>
         <label class="a-wide">Chi tiết giải
           <input type="text" id="adminPrizeDescription" placeholder="VD: Tivi Sony 55 inch 4K">
@@ -344,7 +368,7 @@
           <button type="button" id="openCodeCheckBtn" class="btn">Kiểm tra mã số</button>
           <button type="button" id="viewEmployeeListBtn" class="btn">Xem danh sách nhân viên</button>
           <button type="button" id="hideControlsBtn" class="btn">Ẩn công cụ (H)</button>
-          <p class="s27-keys"><kbd>SPACE</kbd> hoặc <kbd>ENTER</kbd> quay, <kbd>ESC</kbd> đóng bảng tên, <kbd>F</kbd> toàn màn hình, <kbd>M</kbd> âm thanh</p>
+          <p class="s27-keys"><kbd>SPACE</kbd>, <kbd>ENTER</kbd> hoặc nút tới của bút trình chiếu: quay. <kbd>ESC</kbd> đóng bảng tên, <kbd>F</kbd> toàn màn hình, <kbd>M</kbd> âm thanh</p>
         </div>
       </details>
       <button id="fullscreenBtn" type="button" class="s27-tool" title="Toàn màn hình (F)" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
