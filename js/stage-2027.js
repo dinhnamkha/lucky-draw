@@ -141,7 +141,7 @@
       var used = 0, wide = false;
       for (var i = 0; i < block.children.length; i++) { used += block.children[i].offsetHeight; wide = wide || block.children[i].scrollWidth > block.clientWidth + 1; }
       // The list of several winners: measured by its lines, because their entrance makes them smaller for a moment.
-      block.querySelectorAll('.reveal-group').forEach(function (list) { var last = list.lastElementChild; wide = wide || last.offsetLeft + last.offsetWidth > list.offsetLeft + list.offsetWidth + 1; });
+      block.querySelectorAll('.reveal-group').forEach(function (list) { var last = list.lastElementChild; wide = wide || last.offsetLeft + last.offsetWidth > list.clientWidth + 1; });
       if (used <= room && !wide) break;
     }
   }
